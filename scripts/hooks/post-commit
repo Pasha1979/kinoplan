@@ -3,7 +3,8 @@
 # Файл остаётся изменённым в рабочем дереве и уходит в следующий коммит —
 # handoff всегда описывает состояние «минус один коммит» (норма).
 # T-20: уведомление об автосохранении контекста — раньше шло молча
-node scripts/brain/gen-handoff.mjs >/dev/null 2>&1 && echo "💾 контекст сохранён: SESSION_HANDOFF обновлён (прежний → _archive/contexts/)" || true
+# T-240: фейлы не глотаем — warning в вывод коммита, чтобы было видно, что контекст не обновился
+node scripts/brain/gen-handoff.mjs >/dev/null 2>&1 && echo "💾 контекст сохранён: SESSION_HANDOFF обновлён (прежний → _archive/contexts/)" || echo "⚠️ brain: gen-handoff упал — контекст НЕ обновлён (запусти вручную: npm run brain:handoff)"
 # T-197 (I-185): авто-checkpoint по бюджету — триггерит CONTEXT_CHECKPOINT при превышении порога
 # (порог настраивается в _ai_workspace/brain.config.json → autoCheckpoint, R-90)
-node scripts/brain/auto-checkpoint.mjs || true
+node scripts/brain/auto-checkpoint.mjs || echo "⚠️ brain: auto-checkpoint упал (запусти вручную: npm run brain:checkpoint)"

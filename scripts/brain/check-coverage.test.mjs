@@ -35,6 +35,40 @@ describe('brain:coverage',()=>{
     const w=analyzeCoverage('',task('T-904','🔄','15.11.2026'),{now:NOW,staleDays:14});
     expect(w.some(x=>x.includes('T-904'))).toBe(false);
   });
+  // T-246: e2e-критерий без spec-файла
+  const planRow=(id,crit)=>`| ${id} | название | ${crit} | — |`;
+  const planNowRow=(id,crit)=>`| 3 | ${id} имя | модуль | ${crit} | — |`;
+  it('ловит ✅ с e2e-критерием в плане, но без T-ID в спеках',()=>{
+    const w=analyzeCoverage('',task('T-910','✅','16.11.2026','—','e2e сделано'),
+      {planMd:planRow('T-910','e2e свернуть/развернуть'),specTexts:'// spec без T-ID'});
+    expect(w.some(x=>x.includes('T-910')&&x.includes('e2e-критерием'))).toBe(true);
+  });
+  it('пропускает ✅ с e2e-критерием, когда T-ID есть в спеке',()=>{
+    const w=analyzeCoverage('',task('T-911','✅','16.11.2026','—','e2e сделано'),
+      {planMd:planRow('T-911','e2e навигация'),specTexts:'// T-911: outline spec'});
+    expect(w.some(x=>x.includes('T-911')&&x.includes('e2e-критерием'))).toBe(false);
+  });
+  it('не ругается на 📅-задачу с e2e-критерием — она ещё не закрыта',()=>{
+    const w=analyzeCoverage('',task('T-912','📅','16.11.2026'),
+      {planMd:planRow('T-912','e2e навигация'),specTexts:''});
+    expect(w.some(x=>x.includes('T-912')&&x.includes('e2e-критерием'))).toBe(false);
+  });
+  it('нарративное упоминание «e2e T-…» в тексте плана — не критерий',()=>{
+    const narrative='**Фаза 2** ✅: **T-913** renumber в той же tr (e2e T-91)';
+    const w=analyzeCoverage('',task('T-913','✅','16.11.2026','—','коммит abc1234'),
+      {planMd:narrative,specTexts:'// spec без T-ID'});
+    expect(w.some(x=>x.includes('T-913')&&x.includes('e2e-критерием'))).toBe(false);
+  });
+  it('e2e-критерий в таблице СЕЙЧАС (№ | T-… | модуль | критерий)',()=>{
+    const w=analyzeCoverage('',task('T-914','✅','16.11.2026','—','e2e сделано'),
+      {planMd:planNowRow('T-914','e2e навигация'),specTexts:''});
+    expect(w.some(x=>x.includes('T-914')&&x.includes('e2e-критерием'))).toBe(true);
+  });
+  it('мета-упоминание «e2e-критерий»/«содержит e2e» в тексте критерия — не флаг',()=>{
+    const row='| T-915 | мета | e2e-критерий задачи → warning | s | 16.11.2026 | мозг | ✅ 16.11 | P1 | — |';
+    const w=analyzeCoverage('',row,{planMd:'',specTexts:'x'});
+    expect(w.some(x=>x.includes('T-915')&&x.includes('e2e-критерием'))).toBe(false);
+  });
   it('чистые реестры → ноль предупреждений',()=>{
     const w=analyzeCoverage(
       [idea('I-905','📅','P1','T-905'),idea('I-906','💭','P3')].join('\n'),
