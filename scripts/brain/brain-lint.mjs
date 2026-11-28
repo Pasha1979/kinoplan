@@ -49,8 +49,10 @@ export function lintRegistries(ideasMd,tasksMd,{now=Date.now(),dupThreshold=0.55
   const age=d=>{const[x,y,z]=String(d).split('.');const p=Date.parse(`${z}-${y}-${x}`);return Number.isNaN(p)?0:now-p};
   for(const t of tasks)if(t.status.startsWith('🔄')&&age(t.date)>staleWipDays*DAY)
     out.stale.push(`${t.id} 🔄 ${Math.round(age(t.date)/DAY)} дн.`);
-  for(const x of ideas)if(x.status.startsWith('💭')&&age(x.date)>staleIdeaDays*DAY)
-    out.stale.push(`${x.id} 💭 ${Math.round(age(x.date)/DAY)} дн. — проверить актуальность`);
+  // T-235: 💭 с меткой «пересмотрено DD.MM.YYYY» в связях считаем свежей от даты пересмотра — бэклог-справочники не протухают
+  const revDate=x=>{const m=x.links.match(/пересмотрено (\d{2}\.\d{2}\.\d{4})/);return m?m[1]:x.date};
+  for(const x of ideas)if(x.status.startsWith('💭')&&age(revDate(x))>staleIdeaDays*DAY)
+    out.stale.push(`${x.id} 💭 ${Math.round(age(revDate(x))/DAY)} дн. — проверить актуальность`);
   return out;
 }
 
