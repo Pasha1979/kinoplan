@@ -1,4 +1,4 @@
-# CONTEXT_CHECKPOINT (автоген) · 2026-11-18 23:25 · `main` · e5a049a T-186 поиск по Помощи + T-161 статистика н
+# CONTEXT_CHECKPOINT (автоген) · 2026-11-27 01:34 · `main` · 4efefbe brain: handoff хвост после Windows-MCP doc
 > Страховка внутри сессии. Перед ответвлением/сменой модуля/потерей нити: npm run brain:checkpoint
 
 ## Текущая задача
