@@ -60,6 +60,7 @@ function OutlineRow({
   const isAuto = !scene.synopsis && !!scene.autoSynopsis
   return (
     <div
+      data-testid="outline-row"
       ref={setNodeRef}
       {...attributes}
       {...listeners}
@@ -170,6 +171,7 @@ export default function OutlineView({
 
   return (
     <div
+      data-testid="outline-view"
       className="absolute inset-0 z-20 flex flex-col overflow-hidden outline-none"
       style={{ background: isDark ? '#0f0f20' : '#f5f5f5' }}
       tabIndex={0}
