@@ -79,8 +79,10 @@ export function analyzeCoverage(ideasMd,tasksMd,{now=Date.now(),staleDays=14,pla
 export function planConsistency(planMd,tasksMd){
   const done=new Set(),open=new Set();
   for(const l of rows(tasksMd)){
-    const id=cell(l,1);
-    (cell(l,7).startsWith('✅')?done:open).add(id);
+    const id=cell(l,1),st=cell(l,7);
+    // ✅ выполнена; ❌ и 🔁 не требуют открытой работы — для консистентности «закрыты»
+    if(st.startsWith('✅'))done.add(id);
+    else if(!st.startsWith('❌')&&!st.startsWith('🔁'))open.add(id);
   }
   const warns=[];
   for(const line of planMd.split('\n')){
@@ -96,6 +98,28 @@ export function planConsistency(planMd,tasksMd){
   return warns;
 }
 
+// T-239: periodic-задачи — статус «🔁 до DD.MM.YYYY», линт флагает просрочку.
+// После прогона задачи дату просто переносят вперёд — механизм без учёта истории.
+export function periodicDue(tasksMd,{now=Date.now()}={}){
+  const warns=[];
+  for(const l of rows(tasksMd)){
+    const m=cell(l,7).match(/^🔁 до (\d{2})\.(\d{2})\.(\d{4})/);
+    if(m&&Date.parse(`${m[3]}-${m[2]}-${m[1]}`)<now)
+      warns.push(`coverage: задача ${cell(l,1)} 🔁 просрочена — срок был ${m[1]}.${m[2]}.${m[3]} — «${cell(l,3).slice(0,50)}»`);
+  }
+  return warns;
+}
+
+// T-233: обратное покрытие — файл/директория src/ без упоминания в реестрах/v4.
+// Базовый уровень: имена файлов фиче-уровня (компоненты, сервисы, сторы, хуки).
+// Существующие файлы подавлены через coverage.baseline — чек ловит НОВЫЕ.
+export function reverseCoverage(srcNames,docsText){
+  return srcNames.filter(n=>{
+    const base=n.split('/').pop();
+    return base&&!docsText.includes(base);
+  }).map(n=>`coverage: код ${n} без упоминания в реестрах/v4 — фича без задачи?`);
+}
+
 export function loadConfig(root='.'){
   const p=join(root,'_ai_workspace','brain.config.json');
   if(!existsSync(p))return {};
@@ -104,9 +128,12 @@ export function loadConfig(root='.'){
 
 // T-236: ключ baseline — «ID:тип», чтобы подавить legacy-варнинг, но не новый по той же задаче
 export const warningKey=w=>{
+  // reverse-варнинги не имеют ID — ключ по имени файла (T-233)
+  if(w.includes('без упоминания в реестрах'))
+    return `${(w.match(/код (\S+)/)||['','?'])[1]}:reverse`;
   const id=(w.match(/\b[ITRDLQ]-\d+/)||['?'])[0];
   const kind=w.includes('без доказательства')?'no-evidence':w.includes('принята')?'no-task'
-    :w.includes('протухла')?'stale':w.includes('e2e')?'e2e':'other';
+    :w.includes('просрочена')?'overdue':w.includes('протухла')?'stale':w.includes('e2e')?'e2e':'other';
   return `${id}:${kind}`;
 };
 
@@ -128,12 +155,30 @@ if(process.argv[1]&&process.argv[1].endsWith('check-coverage.mjs')){
      planMd:existsSync(planPath)?readFileSync(planPath,'utf8'):''});
   // T-234: консистентность статусов план ↔ реестр
   const planText=existsSync(planPath)?readFileSync(planPath,'utf8'):'';
-  const consistency=planText?planConsistency(planText,readFileSync(`${EX}/tasks.md`,'utf8')):[];
+  const tasksText=readFileSync(`${EX}/tasks.md`,'utf8');
+  const consistency=planText?planConsistency(planText,tasksText):[];
+  // T-239: periodic-задачи 🔁 с просроченным сроком
+  const periodic=periodicDue(tasksText);
+  // T-233: обратное покрытие — src/файлы фиче-уровня vs все реестры и v4-доки
+  const SRC_DIRS=['components','store','services','hooks','adapters','lib','pages','layouts','hotkeys','utils','help'];
+  let docsText=planText;
+  for(const d of [EX,'_ai_workspace/v4'])
+    if(existsSync(d))
+      for(const f of readdirSync(d).filter(f=>f.endsWith('.md')))docsText+=readFileSync(join(d,f),'utf8');
+  const srcNames=[];
+  for(const d of SRC_DIRS){
+    const p=join('src',d);
+    if(!existsSync(p))continue;
+    for(const f of readdirSync(p))
+      if(/\.(ts|tsx)$/.test(f)&&!/\.(test|spec)\./.test(f))srcNames.push(`${d}/${f.replace(/\.(ts|tsx)$/,'')}`);
+  }
+  const reverse=reverseCoverage(srcNames,docsText);
   // T-236: baseline — legacy-варнинги подавлены, показываем только новые
   const baseline=new Set(cfg.baseline||[]);
-  const fresh=all.filter(w=>!baseline.has(warningKey(w)));
-  const suppressed=all.length-fresh.length;
-  const warnings=[...fresh,...consistency];
+  const pool=[...all,...reverse];
+  const fresh=pool.filter(w=>!baseline.has(warningKey(w)));
+  const suppressed=pool.length-fresh.length;
+  const warnings=[...fresh,...consistency,...periodic];
   if(!warnings.length&&!suppressed)console.log('✅ check-coverage: покрытие полное — принятые идеи имеют задачи, ✅ с доказательствами, 🔄 свежие');
   else{
     console.log(`⚠️ check-coverage: ${warnings.length} предупреждений${suppressed?` (+${suppressed} baselined — см. brain.config.json)`:''} (не блокирует):`);

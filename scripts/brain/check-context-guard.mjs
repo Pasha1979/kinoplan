@@ -22,4 +22,6 @@ if(process.argv[1]&&process.argv[1].endsWith('check-context-guard.mjs')){
   const warnings=analyze(statsSince(HANDOFF),statsSince(CKPT),loadConfig().contextGuard||{});
   if(!warnings.length)console.log('✅ context-guard: handoff и checkpoint свежие относительно объёма изменений');
   else{console.log(`⚠️ context-guard: ${warnings.length} предупреждений (не блокирует):`);warnings.forEach(w=>console.log('   ⚠️ '+w))}
+  // T-251: чекпоинт по триггеру среды невозможен — напоминаем про самосигнал в конце brain:check
+  console.log('   💡 checkpoint-самосигнал: перед длинным ответом или сменой модуля — npm run brain:checkpoint');
 }

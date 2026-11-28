@@ -1,6 +1,6 @@
 // T-195 (I-183): тесты analyzeCoverage — критерий «тест ловит намеренно протухшую задачу»
 import {describe,it,expect} from 'vitest';
-import {analyzeCoverage} from './check-coverage.mjs';
+import {analyzeCoverage,periodicDue,reverseCoverage,warningKey} from './check-coverage.mjs';
 
 const NOW=Date.parse('2026-11-16');
 const idea=(id,status,prio,links='—')=>`| ${id} | текст | суть | источник | 16.11.2026 | модуль | ${status} | ${prio} | ${links} |`;
@@ -75,5 +75,32 @@ describe('brain:coverage',()=>{
       task('T-905','✅','16.11.2026','I-905','коммит def5678'),
       {now:NOW});
     expect(w).toHaveLength(0);
+  });
+});
+
+describe('T-239: periodic-задачи 🔁',()=>{
+  it('флагает просроченную 🔁 до DD.MM.YYYY',()=>{
+    const w=periodicDue(task('T-910','🔁 до 01.11.2026','16.10.2026'),{now:NOW});
+    expect(w.some(x=>x.includes('T-910')&&x.includes('просрочена'))).toBe(true);
+  });
+  it('не флагает 🔁 со сроком в будущем',()=>{
+    const w=periodicDue(task('T-911','🔁 до 01.01.2027','16.11.2026'),{now:NOW});
+    expect(w).toHaveLength(0);
+  });
+  it('просроченная 🔁 даёт ключ baseline overdue',()=>{
+    const w=periodicDue(task('T-912','🔁 до 01.11.2026','16.10.2026'),{now:NOW});
+    expect(warningKey(w[0])).toBe('T-912:overdue');
+  });
+});
+
+describe('T-233: reverse-coverage',()=>{
+  it('флагает src-файл без упоминания в доках',()=>{
+    const w=reverseCoverage(['components/NewWidget','store/useAuth'],'упоминание useAuth есть');
+    expect(w).toHaveLength(1);
+    expect(w[0]).toContain('components/NewWidget');
+  });
+  it('reverse-варнинг получает ключ baseline по имени файла',()=>{
+    const w=reverseCoverage(['components/NewWidget'],'');
+    expect(warningKey(w[0])).toBe('components/NewWidget:reverse');
   });
 });
