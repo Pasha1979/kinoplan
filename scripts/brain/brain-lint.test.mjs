@@ -30,6 +30,16 @@ describe('brain:lint',()=>{
     const r=lintRegistries(idea('I-6','x','y','📅','16.11.2026','T-777'),'',{now:NOW});
     expect(r.orphans.some(o=>o.includes('T-777'))).toBe(true);
   });
+  it('T-244: ловит дубли в других реестрах (decisions)',()=>{
+    const dec=(id,text)=>`| ${id} | ${text} | суть | s | 01.10.2026 | m | ✅ | — | — |`;
+    const extra={decisions:[
+      dec('D-1','экспорт расписания съёмок в Excel файл для отчётов продакшена'),
+      dec('D-2','экспорт расписания съёмок в Excel файл для отчётов продакшена'),
+      dec('D-3','совершенно другое решение про грим и волосы')].join('\n')};
+    const r=lintRegistries('','',{now:NOW,extra});
+    expect(r.dups.some(d=>d.a==='D-1'&&d.b==='D-2'&&d.reg==='decisions')).toBe(true);
+    expect(r.dups.some(d=>d.b==='D-3')).toBe(false);
+  });
   it('ловит протухшие статусы',()=>{
     const r=lintRegistries(
       idea('I-7','x','y','💭','01.08.2026'),

@@ -5,7 +5,7 @@ import {readFileSync,existsSync,readdirSync} from 'fs';
 import {join} from 'path';
 
 const DAY=864e5;
-const cell=(l,i)=>(l.split('|').map(s=>s.trim())[i]||'');
+const cell=(l,i)=>(l.split(/(?<!\\)\|/).map(s=>s.trim())[i]||'');
 export const rows=md=>md.split('\n').filter(l=>/^\|\s*[ITRDLQ]-\d+/.test(l));
 
 // Доказательство у ✅-задачи: хеш коммита, упоминание теста/e2e или файла
@@ -74,11 +74,41 @@ export function analyzeCoverage(ideasMd,tasksMd,{now=Date.now(),staleDays=14,pla
   return warnings;
 }
 
+// T-234: кросс-файловая консистентность — ✅-метка у T-ID в таблице плана должна совпадать со статусом в tasks.md
+// (класс бага: T-137 был ✅ в quick-wins и 📅 в tasks.md)
+export function planConsistency(planMd,tasksMd){
+  const done=new Set(),open=new Set();
+  for(const l of rows(tasksMd)){
+    const id=cell(l,1);
+    (cell(l,7).startsWith('✅')?done:open).add(id);
+  }
+  const warns=[];
+  for(const line of planMd.split('\n')){
+    if(!/^\s*\|/.test(line))continue;
+    const ids=[...line.matchAll(/\bT-\d+\b/g)].map(m=>m[0]);
+    if(!ids.length)continue;
+    const marked=/✅/.test(line);
+    for(const id of ids){
+      if(marked&&open.has(id))warns.push(`consistency: ${id} ✅ в плане, но не закрыта в tasks.md`);
+      if(!marked&&done.has(id))warns.push(`consistency: ${id} ✅ в tasks.md, но без ✅ в плане — «${line.replace(/\|/g,' ').trim().slice(0,50)}»`);
+    }
+  }
+  return warns;
+}
+
 export function loadConfig(root='.'){
   const p=join(root,'_ai_workspace','brain.config.json');
   if(!existsSync(p))return {};
   try{return JSON.parse(readFileSync(p,'utf8'))}catch{return {}}
 }
+
+// T-236: ключ baseline — «ID:тип», чтобы подавить legacy-варнинг, но не новый по той же задаче
+export const warningKey=w=>{
+  const id=(w.match(/\b[ITRDLQ]-\d+/)||['?'])[0];
+  const kind=w.includes('без доказательства')?'no-evidence':w.includes('принята')?'no-task'
+    :w.includes('протухла')?'stale':w.includes('e2e')?'e2e':'other';
+  return `${id}:${kind}`;
+};
 
 if(process.argv[1]&&process.argv[1].endsWith('check-coverage.mjs')){
   const EX='_ai_workspace/_extracted';
@@ -90,12 +120,23 @@ if(process.argv[1]&&process.argv[1].endsWith('check-coverage.mjs')){
       specTexts+=readFileSync(join('e2e',f),'utf8');
   }catch{/* нет e2e/ — эвристика выключена */}
   const planPath='_ai_workspace/v4/01_ПЛАН.md';
-  const warnings=analyzeCoverage(
+  const all=analyzeCoverage(
     readFileSync(`${EX}/ideas.md`,'utf8'),
     readFileSync(`${EX}/tasks.md`,'utf8'),
     {staleDays:cfg.staleWipDays||14,
      specTexts,
      planMd:existsSync(planPath)?readFileSync(planPath,'utf8'):''});
-  if(!warnings.length)console.log('✅ check-coverage: покрытие полное — принятые идеи имеют задачи, ✅ с доказательствами, 🔄 свежие');
-  else{console.log(`⚠️ check-coverage: ${warnings.length} предупреждений (не блокирует):`);warnings.forEach(w=>console.log('   ⚠️ '+w))}
+  // T-234: консистентность статусов план ↔ реестр
+  const planText=existsSync(planPath)?readFileSync(planPath,'utf8'):'';
+  const consistency=planText?planConsistency(planText,readFileSync(`${EX}/tasks.md`,'utf8')):[];
+  // T-236: baseline — legacy-варнинги подавлены, показываем только новые
+  const baseline=new Set(cfg.baseline||[]);
+  const fresh=all.filter(w=>!baseline.has(warningKey(w)));
+  const suppressed=all.length-fresh.length;
+  const warnings=[...fresh,...consistency];
+  if(!warnings.length&&!suppressed)console.log('✅ check-coverage: покрытие полное — принятые идеи имеют задачи, ✅ с доказательствами, 🔄 свежие');
+  else{
+    console.log(`⚠️ check-coverage: ${warnings.length} предупреждений${suppressed?` (+${suppressed} baselined — см. brain.config.json)`:''} (не блокирует):`);
+    warnings.forEach(w=>console.log('   ⚠️ '+w));
+  }
 }
