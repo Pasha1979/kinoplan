@@ -27,12 +27,26 @@ const norm=p=>p.replace(/\\/g,'/');
 // ── счётчики реестров ──
 const EX='_ai_workspace/_extracted';
 const rows=r=>readFileSync(`${EX}/${r}.md`,'utf8').split('\n').filter(l=>/^\|\s*[A-Z]-\d+/.test(l));
-const cell=(l,i)=>l.split('|').map(s=>s.trim())[i]||'';
+const cell=(l,i)=>l.split(/(?<!\\)\|/).map(s=>s.trim())[i]||'';
 const tasks=rows('tasks');
 const tStat=s=>s.startsWith('✅')?'done':s.startsWith('🔄')?'wip':s.startsWith('📅')?'plan':s.startsWith('⏸️')?'hold':'other';
 const tc={done:0,wip:0,plan:0,hold:0,other:0};for(const l of tasks)tc[tStat(cell(l,7))]++;
 const nIdeas=rows('ideas').length,nDec=rows('decisions').length;
 const openQ=rows('questions').filter(l=>!cell(l,7).startsWith('✅'));
+// ── 🧠 уроки + решения-ограничения → boot-контекст (T-231/T-232/T-243) ──
+const bootCfg=(()=>{try{return JSON.parse(readFileSync('_ai_workspace/brain.config.json','utf8')).boot||{}}catch{return{}}})();
+const clean=s=>String(s||'').replace(/[«»]/g,'').replace(/^\s*РЕШЕНО[^:]*:\s*/i,'').replace(/\s+/g,' ').trim();
+const cut=(s,n)=>{s=clean(s);return s.length>n?s.slice(0,n-1)+'…':s};
+// урок: «суть» если информативна (≥30), иначе цитата; решение: цитата (там текст решения, «суть» — часто мета)
+const lessonTxt=l=>{const b=cell(l,3);return cut(b.length>=30?b:cell(l,2),50)};
+const NO=/не трогать|зон[ае] пользователя|не предлагать|после обсужден|отмен|не делать|запрещ|без команды/i;
+const lessons=rows('lessons').slice(-(bootCfg.lessons||10)).map(l=>`${cell(l,1)}: ${lessonTxt(l)}`);
+const guards=rows('decisions').filter(l=>/^[❌👤⏸️]/.test(cell(l,7))||NO.test(cell(l,2)+' '+cell(l,3)))
+ .slice(-(bootCfg.guardDecisions||6)).map(l=>`${cell(l,1)}: ${cut(cell(l,2),50)}`);
+const brainBlock=`## 🧠 Уроки и решения-ограничения (автоген из реестров)
+- Уроки: ${lessons.join(' · ')}
+- Ограничения: ${guards.join(' · ')}
+`;
 // ── СЕЙЧАС из плана (не встраиваем — check-boot считает её из 01_ПЛАН, дубль раздувает бюджет) ──
 const date=new Date().toISOString().slice(0,10);
 writeFileSync('_ai_workspace/v4/02_СТАТУС.md',`# 02 · СТАТУС (автогенерируемый — НЕ редактировать руками)
@@ -45,6 +59,7 @@ writeFileSync('_ai_workspace/v4/02_СТАТУС.md',`# 02 · СТАТУС (ав�
 ## СЕЙЧАС
 → см. 01_ПЛАН.md «🔴 СЕЙЧАС» · роль: ${getRole()}
 
+${brainBlock}
 ${openQ.length?`## Открытые вопросы\n${openQ.map(l=>`- **${cell(l,1).replace(/\s*\(.*\)/,'')}**: ${cell(l,3)}`).join('\n')}\n`:''}
 ## Git
 - Ветка: \`${branch}\` · незакоммиченных файлов: ${dirty}

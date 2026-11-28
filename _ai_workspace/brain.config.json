@@ -12,5 +12,19 @@
   "coverage": {
     "staleWipDays": 14
   },
+  "boot": {
+    "budget": 9200,
+    "lessons": 10,
+    "guardDecisions": 6,
+    "files": [
+      "SESSION_HANDOFF.md",
+      "CONTEXT_CHECKPOINT.md",
+      "00_ВИДЕНИЕ.md",
+      "TARGET_STATE.md",
+      "02_СТАТУС.md",
+      "04_ПРАВИЛА.md",
+      "01_ПЛАН.md#СЕЙЧАС"
+    ]
+  },
   "role": "superadmin"
 }
