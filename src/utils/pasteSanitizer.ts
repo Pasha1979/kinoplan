@@ -123,6 +123,20 @@ export function sanitizePlainText(text: string): string {
 }
 
 /**
+ * T-287: как sanitizePlainText, но БЕЗ схлопывания пробелов/табов —
+ * отступ строки значим для parseScreenplayText (DIALOG_INDENT, Word-формат).
+ */
+export function sanitizePlainTextKeepIndent(text: string): string {
+  return text
+    .replace(/\uFEFF/g, '')                 // BOM
+    .replace(/\u200B|\u200C|\u200D/g, '')   // zero-width spaces
+    .replace(/\u00AD/g, '')                 // soft hyphen
+    .replace(/\r\n|\r/g, '\n')              // переводы строк → \n
+    .replace(/\n{3,}/g, '\n\n')             // excessive newlines
+    .trim()
+}
+
+/**
  * Check if content looks like a screenplay (has scene headers).
  */
 export function isScreenplayContent(text: string): boolean {

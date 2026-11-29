@@ -18,6 +18,7 @@ import SceneEditModal from './components/SceneEditModal'
 import { spliceSceneHtml } from './components/SceneEditModal'
 import { extractSceneHtml, insertSceneHtml, renumberHeaders, replaceSceneInEditor, setEditorContentNoHistory } from './components/sceneHtmlOps'
 import { mergeCharacters, nameBoundaryRegex, norm } from './components/charMerge'
+import { computeMoveInsertIndex } from './boardMove'
 import { mergeLocations } from './components/locMerge'
 import { deleteCharacterEverywhere, deleteLocationEverywhere } from './components/devDelete'
 import { restoreMove, renumberScenesArr, type BoardUndoEntry } from './components/boardUndo'
@@ -352,8 +353,7 @@ export default function ScriptPage() {
 
     if (from.id === to.id) {
       // тот же скрипт: вырезать → вставить внутрь с поправкой индекса
-      const firstIdx = from.scenes!.findIndex((s) => movedSet.has(s.id))
-      const insertIdx = firstIdx < toIndex ? Math.max(0, toIndex - sceneIds.length) : toIndex
+      const insertIdx = computeMoveInsertIndex(from.scenes!, movedSet, toIndex)
       let content = from.content || ''
       moving.forEach((s) => { content = spliceSceneHtml(content, s.number, 0, '', s.id) })
       content = insertSceneHtml(content, frags, insertIdx)

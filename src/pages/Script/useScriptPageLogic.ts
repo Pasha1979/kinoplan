@@ -8,17 +8,7 @@ import { renumberSceneNumbers } from '../../utils/sceneNumbering'
 import { syncBibleWithScenes } from './components/bibleSync'
 import { useToastStore } from '../../store/toastStore'
 import type { ScriptFormat, TimingSystem, Scene } from '../../store/scriptStore'
-import type { TimeOfDay } from '../../types/scene'
-
-// Время суток сцены из слова в шапке («НОЧЬ»→NIGHT, «УТРО»→DAWN и т.д.)
-const todFromTime = (t: string): TimeOfDay => {
-  const u = t.toUpperCase()
-  if (/НОЧЬ|NIGHT/.test(u)) return 'NIGHT'
-  if (/РАССВЕТ|DAWN|УТРО|MORNING/.test(u)) return 'DAWN'
-  if (/ЗАКАТ|ВЕЧЕР|DUSK|EVENING/.test(u)) return 'DUSK'
-  if (/НЕПРЕРЫВН|CONTINUOUS/.test(u)) return 'CONTINUOUS'
-  return 'DAY'
-}
+import { mergeIncomingScenes } from './sceneMerge'
 
 export type ScriptView = 'empty' | 'editor'
 export type ScriptTab = 'text' | 'title' | 'cards' | 'development' | 'plan' | 'statistics' | 'breakdown'
@@ -110,50 +100,8 @@ export function useScriptPageLogic(opts?: { onBeforeSceneReorder?: (scriptId: st
     if (!currentScriptId) return
 
     // Merge с существующими сценами из scriptStore: сохраняем metadata (synopsis, breakdownElements и т.д.)
-    // Сцены из редактора могут иметь ID по номеру (scene-${number}), а в store — UUID.
-    // Ищем сначала по ID, затем по номеру, чтобы сохранить стабильный persistent ID.
-    const existingById = new Map(currentScript?.scenes.map(s => [s.id, s]) || [])
-    const existingByNumber = new Map(currentScript?.scenes.map(s => [s.number, s]) || [])
-    const mergedScenes: Scene[] = newScenes.map(s => {
-      const existing = existingById.get(s.id) || existingByNumber.get(s.number)
-      return {
-        id: existing?.id ?? s.id,
-        projectId: existing?.projectId || project?.id || '',
-        number: s.number,
-        type: s.type,
-        location: s.location,
-        sublocation: s.sublocation,
-        timeOfDay: s.mode || s.time ? todFromTime(s.mode || s.time) : (existing?.timeOfDay || 'DAY'),
-        time: s.time,
-        mode: s.mode,
-        storyDay: s.storyDay,
-        charCount: s.charCount,
-        duration: s.duration,
-        synopsis: existing?.synopsis || '',
-        pages: s.pages,
-        cast: s.cast,
-        dialogCharacters: s.dialogCharacters || existing?.dialogCharacters || [],
-        breakdownElements: existing?.breakdownElements || [],
-        colorTag: existing?.colorTag,
-        isOmitted: s.omitted || existing?.isOmitted || false,
-        order: existing?.order ?? 0,
-        autoSynopsis: (s as { autoSynopsis?: string }).autoSynopsis,
-        isBookmarked: existing?.isBookmarked,
-        bookmarkColor: existing?.bookmarkColor,
-        bookmarkLabel: existing?.bookmarkLabel,
-        // Поля, которые редактор не знает — берём из существующей сцены, иначе теряются
-        draftStatus: existing?.draftStatus,
-        manualDuration: existing?.manualDuration,
-        shootDate: existing?.shootDate,
-        shootDayNumber: existing?.shootDayNumber,
-        priority: existing?.priority,
-        status: existing?.status,
-        productionNotes: existing?.productionNotes,
-      } as Scene
-    })
-
-    // Удаляем дубликаты по id (на всякий случай) — важно для drag-and-drop
-    const dedupedScenes = Array.from(new Map(mergedScenes.map(s => [s.id, s])).values())
+    // T-288: вынесено в чистую функцию — матч по номеру только для уникальных номеров
+    const dedupedScenes = mergeIncomingScenes(currentScript?.scenes, newScenes, project?.id || '')
 
     // 1. Синхронизируем scriptStore (единый источник истины)
     useScriptStore.getState().updateScript(currentScriptId, { scenes: dedupedScenes })

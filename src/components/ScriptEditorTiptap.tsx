@@ -65,6 +65,7 @@ export default function ScriptEditorTiptap(props: ScriptEditorTiptapProps) {
       setGotoOpen={logic.setGotoOpen}
       gotoScene={logic.gotoScene}
       onBookmarkScene={props.onBookmarkScene}
+      acceptSmartTypeSuggestion={logic.acceptSmartTypeSuggestion}
     />
   )
 }

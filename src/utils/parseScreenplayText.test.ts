@@ -137,3 +137,11 @@ describe('parseScreenplayText — смешанные типы (T-284)', () => {
     expect(blocks[0].type).toBe('sceneHeader')
   })
 })
+
+// ─── T-287: отступные диалоги Word-формата ─────────────────────────────────
+describe('parseScreenplayText — таб-отступ диалога (T-287)', () => {
+  it('«ИВАН\n\n\t\tЯ не пойду.» → реплика sceneDialog', () => {
+    const blocks = parseScreenplayText('ИВАН\n\n\t\tЯ не пойду.')
+    expect(blocks.find((b) => b.type === 'sceneDialog')?.content).toBe('Я не пойду.')
+  })
+})

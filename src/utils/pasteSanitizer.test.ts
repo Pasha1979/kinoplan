@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect } from 'vitest'
-import { sanitizeHtml, sanitizePlainText, isScreenplayContent } from './pasteSanitizer'
+import { sanitizeHtml, sanitizePlainText, sanitizePlainTextKeepIndent, isScreenplayContent } from './pasteSanitizer'
 
 describe('sanitizeHtml', () => {
   it('returns empty string for empty input', () => {
@@ -157,5 +157,20 @@ describe('isScreenplayContent — полный список типов (T-284)',
   })
   it('ИНТ/ЭКСТ-шапка → сценарий', () => {
     expect(isScreenplayContent('1. ИНТ/ЭКСТ. МАШИНА — ДЕНЬ')).toBe(true)
+  })
+})
+
+// ─── T-287: чистка без схлопывания отступов (для сценарного парсера) ────────
+describe('sanitizePlainTextKeepIndent (T-287)', () => {
+  it('табы/пробелы сохранены; BOM, zero-width, soft hyphen убраны; \r\n → \n', () => {
+    const raw = '﻿1. ИНТ. ДОМ — ДЕНЬ\r\n\r\n\t\tИВАН​ идёт­дальше\r  2. ЭКТ. УЛИЦА\n\n\n\nx'
+    const out = sanitizePlainTextKeepIndent(raw)
+    expect(out).not.toContain('\r')
+    expect(out).not.toContain('﻿')
+    expect(out).not.toContain('​')
+    expect(out).not.toContain('­')
+    expect(out).toContain('\n\n\t\tИВАН')
+    expect(out).toContain('  2. ЭКТ. УЛИЦА') // кратные пробелы сохранены
+    expect(out).not.toMatch(/\n{3,}/) // 3+ пустых строк схлопнуты до 2
   })
 })

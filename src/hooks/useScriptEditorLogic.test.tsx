@@ -2,6 +2,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
 import { useScriptEditorLogic } from './useScriptEditorLogic'
+import type { SmartTypeSuggestion } from './useSmartType'
 import { useUiStore } from '../store/uiStore'
 import type { Editor } from '@tiptap/core'
 
@@ -350,6 +351,180 @@ describe('useScriptEditorLogic: авто-переход к составу без
     })
     expect(() => enter(editor)).not.toThrow()
     expect(blockTypes(editor)).toContain('sceneCast')
+    unmount()
+  })
+})
+
+// ─── T-285: Ctrl+D — ровно одно совпадение и только в редакторе ────────────
+describe('useScriptEditorLogic: Ctrl+D без дубля и вне-фокуса (T-285)', () => {
+  const ctrlD = (target: EventTarget) => target.dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'd', code: 'KeyD', ctrlKey: true, bubbles: true, cancelable: true }))
+
+  it('одно нажатие в редакторе → ровно ОДНО совпадение (не два)', async () => {
+    const { result, unmount } = renderHook(() => useScriptEditorLogic(baseOpts))
+    await act(async () => {})
+    const editor = result.current.editor!
+    act(() => {
+      editor.commands.setContent('<div data-type="scene-action">ИВАН ИВАН ИВАН</div>')
+      editor.commands.setTextSelection(2) // внутри первого ИВАН
+      editor.commands.focus()
+    })
+    act(() => { ctrlD(editor.view.dom) })
+    await act(async () => {})
+    // activeCount = исходное выделение + совпадения: одно нажатие → 2,
+    // двойной вызов (старый баг) дал бы 3
+    expect(result.current.multiCursorCount).toBe(2)
+    unmount()
+  })
+
+  it('Ctrl+D при фокусе вне редактора → не перехватывается, совпадений нет', async () => {
+    const { result, unmount } = renderHook(() => useScriptEditorLogic(baseOpts))
+    await act(async () => {})
+    const editor = result.current.editor!
+    act(() => {
+      editor.commands.setContent('<div data-type="scene-action">ИВАН ИВАН ИВАН</div>')
+      editor.commands.blur()
+    })
+    const ev = new KeyboardEvent('keydown', { key: 'd', code: 'KeyD', ctrlKey: true, bubbles: true, cancelable: true })
+    act(() => { document.body.dispatchEvent(ev) })
+    await act(async () => {})
+    expect(ev.defaultPrevented).toBe(false)
+    expect(result.current.multiCursorCount).toBe(0)
+    unmount()
+  })
+})
+
+// ─── T-286: SmartType — мышь и клавиатура дают одинаковый результат ─────────
+describe('useScriptEditorLogic: принятие подсказки — единая логика (T-286)', () => {
+  const mkEditor = async (opts: Record<string, unknown>, html: string) => {
+    const { result, unmount } = renderHook(() => useScriptEditorLogic({ ...baseOpts, ...opts }))
+    await act(async () => {})
+    const editor = result.current.editor!
+    act(() => { editor.commands.setContent(html) })
+    return { result, editor, unmount }
+  }
+  const timeSug: SmartTypeSuggestion = { id: 't1', text: 'ДЕНЬ', type: 'time', frequency: 0 }
+  const daySug: SmartTypeSuggestion = { id: 'd1', text: '32', type: 'day', frequency: 0 }
+  const charSug: SmartTypeSuggestion = { id: 'c1', text: 'ИВАН', type: 'character', frequency: 0 }
+  const locSug: SmartTypeSuggestion = { id: 'l1', text: 'ДОМ', type: 'location', frequency: 0 }
+  type HookResult = ReturnType<typeof useScriptEditorLogic>
+  const openWith = (result: { current: HookResult }, sug: SmartTypeSuggestion) =>
+    act(() => { result.current.smartType.openSuggestions([sug]) })
+  const acceptEnter = (editor: Editor) =>
+    act(() => { editor.view.dom.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })) })
+
+  it('storyDays=true: «ДЕНЬ » (пробел) — клавиатурой и мышью одинаково', async () => {
+    const opts = { projectType: 'film' as const, storyDays: true }
+    const a = await mkEditor(opts, '<div data-type="scene-header">1. ИНТ. ДОМ — Д</div>')
+    act(() => { a.editor.commands.setTextSelection(posInside(a.editor, 'sceneHeader')) })
+    openWith(a.result, timeSug)
+    acceptEnter(a.editor)
+    const viaKey = a.editor.state.doc.firstChild!.textContent
+    a.unmount()
+
+    const b = await mkEditor(opts, '<div data-type="scene-header">1. ИНТ. ДОМ — Д</div>')
+    act(() => { b.editor.commands.setTextSelection(posInside(b.editor, 'sceneHeader')) })
+    act(() => { b.result.current.acceptSmartTypeSuggestion(timeSug) })
+    expect(b.editor.state.doc.firstChild!.textContent).toBe(viaKey)
+    expect(viaKey).toMatch(/ДЕНЬ\s$/)
+    b.unmount()
+  })
+
+  it('storyDays=false: «ДЕНЬ.» обоими путями', async () => {
+    const opts = { projectType: 'film' as const, storyDays: false }
+    const a = await mkEditor(opts, '<div data-type="scene-header">1. ИНТ. ДОМ — Д</div>')
+    act(() => { a.editor.commands.setTextSelection(posInside(a.editor, 'sceneHeader')) })
+    openWith(a.result, timeSug)
+    acceptEnter(a.editor)
+    expect(a.editor.state.doc.firstChild!.textContent).toMatch(/ДЕНЬ\.$/)
+    a.unmount()
+
+    const b = await mkEditor(opts, '<div data-type="scene-header">1. ИНТ. ДОМ — Д</div>')
+    act(() => { b.editor.commands.setTextSelection(posInside(b.editor, 'sceneHeader')) })
+    act(() => { b.result.current.acceptSmartTypeSuggestion(timeSug) })
+    expect(b.editor.state.doc.firstChild!.textContent).toMatch(/ДЕНЬ\.$/)
+    b.unmount()
+  })
+
+  it('day-подсказка → «32.» обоими путями', async () => {
+    const html = '<div data-type="scene-header">1. ИНТ. ДОМ — ДЕНЬ 3</div>'
+    const a = await mkEditor({}, html)
+    act(() => { a.editor.commands.setTextSelection(posInside(a.editor, 'sceneHeader')) })
+    openWith(a.result, daySug)
+    acceptEnter(a.editor)
+    expect(a.editor.state.doc.firstChild!.textContent).toContain('32.')
+    a.unmount()
+
+    const b = await mkEditor({}, html)
+    act(() => { b.editor.commands.setTextSelection(posInside(b.editor, 'sceneHeader')) })
+    act(() => { b.result.current.acceptSmartTypeSuggestion(daySug) })
+    expect(b.editor.state.doc.firstChild!.textContent).toContain('32.')
+    b.unmount()
+  })
+
+  it('character-подсказка → следующий блок sceneDialog, курсор в нём (мышью тоже)', async () => {
+    const html = '<div data-type="scene-character">ИВ</div>'
+    const b = await mkEditor({}, html)
+    act(() => { b.editor.commands.setTextSelection(posInside(b.editor, 'sceneCharacter')) })
+    act(() => { b.result.current.acceptSmartTypeSuggestion(charSug) })
+    const types = blockTypes(b.editor)
+    // trailing paragraph — обязательный хвост документа по схеме редактора
+    expect(types).toEqual(['sceneCharacter', 'sceneDialog', 'paragraph'])
+    expect(b.editor.state.doc.textContent).toContain('ИВАН')
+    expect(b.editor.state.selection.$from.node().type.name).toBe('sceneDialog')
+    b.unmount()
+  })
+
+  it('подлокация: «ДОМ» из «ДОМ.КУХНЯ» → «ДОМ.» + второй уровень (мышью тоже)', async () => {
+    const opts = { smartTypeLocations: ['ДОМ', 'ДОМ.КУХНЯ'] }
+    const b = await mkEditor(opts, '<div data-type="scene-header">1. ИНТ. Д</div>')
+    act(() => { b.editor.commands.setTextSelection(posInside(b.editor, 'sceneHeader')) })
+    act(() => { b.result.current.acceptSmartTypeSuggestion(locSug) })
+    expect(b.editor.state.doc.firstChild!.textContent).toContain('ДОМ.')
+    expect(b.result.current.smartType.isOpen).toBe(true)
+    expect(b.result.current.smartType.suggestions[0]?.insertText).toBe('КУХНЯ')
+    b.unmount()
+  })
+})
+
+// ─── T-287: вставка — внутренний HTML и отступные диалоги ──────────────────
+describe('useScriptEditorLogic: вставка (T-287)', () => {
+  const paste = (editor: Editor, data: Record<string, string>) => {
+    const ev = {
+      clipboardData: { getData: (t: string) => data[t] || '' },
+      preventDefault: () => {},
+    } as unknown as ClipboardEvent
+    const hp = editor.view.someProp('handlePaste')
+    const fns = (Array.isArray(hp) ? hp : [hp]).filter(Boolean) as Array<
+      (v: Editor['view'], e: ClipboardEvent, s?: unknown) => boolean>
+    return fns.some((f) => f(editor.view, ev))
+  }
+
+  it('внутренний HTML с data-type scene-* → типы блоков сохранены', async () => {
+    const { result, unmount } = renderHook(() => useScriptEditorLogic(baseOpts))
+    await act(async () => {})
+    const editor = result.current.editor!
+    act(() => {
+      paste(editor, {
+        'text/html': '<div data-type="scene-character">ИВАН</div><div data-type="scene-dialog">Привет</div>',
+      })
+    })
+    expect(blockTypes(editor)).toContain('sceneCharacter')
+    expect(blockTypes(editor)).toContain('sceneDialog')
+    unmount()
+  })
+
+  it('plain text сценария с таб-отступом → реплика sceneDialog', async () => {
+    const { result, unmount } = renderHook(() => useScriptEditorLogic(baseOpts))
+    await act(async () => {})
+    const editor = result.current.editor!
+    act(() => {
+      // имя после шапки попадает в cast — персонаж отделяем строкой действия
+      paste(editor, { 'text/plain': '1. ИНТ. ДОМ — ДЕНЬ\n\nДействие в комнате.\n\nИВАН\n\n\t\tЯ не пойду.' })
+    })
+    expect(blockTypes(editor)).toContain('sceneDialog')
+    expect(editor.state.doc.textContent).toContain('Я не пойду')
     unmount()
   })
 })

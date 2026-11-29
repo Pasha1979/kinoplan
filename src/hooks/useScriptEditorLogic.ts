@@ -11,7 +11,7 @@ import type { ProjectType } from '../types/project'
 import { SceneHeader, SceneCast, SceneAction, SceneCharacter, SceneDialog, SceneTransition, SceneParenthetical } from '../components/tiptap'
 import { DialogueHighlightExtension, pluginKey as dialogueHighlightPluginKey } from '../components/tiptap/DialogueHighlightExtension'
 import { PovFilterExtension, pluginKey as povFilterPluginKey } from '../components/tiptap/PovFilterExtension'
-import { useSmartType } from './useSmartType'
+import { useSmartType, type SmartTypeSuggestion } from './useSmartType'
 import { useScriptStore } from '../store/scriptStore'
 import { useUiStore } from '../store/uiStore'
 import { typographyTransform } from '../utils/autoTypography'
@@ -27,7 +27,7 @@ import { extractScenesFromDocument } from '../utils/sceneExtractor'
 import { convertToWordCompatibleHtml } from '../utils/wordExport'
 import { useSceneEditorActions } from './useSceneEditorActions'
 import { parseScreenplayText, blocksToHtml } from '../utils/parseScreenplayText'
-import { sanitizeHtml, sanitizePlainText, isScreenplayContent } from '../utils/pasteSanitizer'
+import { sanitizeHtml, sanitizePlainText, sanitizePlainTextKeepIndent, isScreenplayContent } from '../utils/pasteSanitizer'
 import { createSearchPlugin } from './useScriptSearch'
 import { useMultiCursor } from './useMultiCursor'
 import { SCENE_NUMBER } from '../utils/sceneNumber'
@@ -656,6 +656,80 @@ export function useScriptEditorLogic(options: UseScriptEditorLogicOptions) {
     editor.view.dispatch(tr)
   }, [editor])
 
+  // T-286: принятие подсказки SmartType — единая логика для клавиатуры и мыши.
+  // (раньше мышиный onSelect был урезанной копией: без дней, диалога, подлокаций)
+  const acceptSmartTypeSuggestion = useCallback((suggestion: SmartTypeSuggestion) => {
+    const st = smartTypeRef.current
+    if (!suggestion || !editor) return
+    const { state } = editor
+    const { selection } = state
+    const { $from } = selection
+
+    const currentNode = $from.node()
+    const nodeText = currentNode?.textContent || ''
+    const posInNode = selection.from - $from.start()
+
+    const beforeCursor = nodeText.substring(0, posInNode)
+    const match = beforeCursor.match(/[^\s]*$/)
+    const currentWord = match ? match[0] : ''
+
+    if (currentWord || suggestion.insertText) {
+      // Подлокация: удаляем только последний сегмент после точки
+      const isDotted = suggestion.type === 'location' && currentWord.includes('.')
+      const delLen = currentWord ? (isDotted ? currentWord.split('.').pop()!.length : currentWord.length) : 0
+      const wordStartPos = selection.from - delLen
+      const wordEndPos = selection.from
+
+      // Сценарные дни: после режима — пробел (SmartType сам предложит день);
+      // иначе классика — режим + '.' → авто-переход к составу
+      const storyDaysOn =
+        storyDaysRef.current ?? (projectTypeRef.current === 'serial' || projectTypeRef.current === 'film')
+      const textToInsert = suggestion.insertText
+        ?? (isDotted
+          ? suggestion.text.split('.').pop()!
+          : suggestion.type === 'time'
+            ? suggestion.text + (storyDaysOn && currentNode?.type.name === 'sceneHeader' ? ' ' : '.')
+            : suggestion.type === 'day' ? suggestion.text + '.' : suggestion.text)
+
+      const wasCharacterBlock = currentNode?.type.name === 'sceneCharacter'
+
+      editor
+        .chain()
+        .focus()
+        .deleteRange({ from: wordStartPos, to: wordEndPos })
+        .command(({ tr }) => { tr.insertText(textToInsert); return true })
+        .run()
+
+      st.recordUsage(suggestion)
+      st.closeSuggestions()
+
+      // Подлокации: если у выбранной локации есть подобъекты — ставим точку
+      // и сразу открываем подсказки второго уровня
+      if (suggestion.type === 'location' && smartTypeLocations?.length) {
+        const subs = smartTypeLocations.filter(
+          (l) => l.startsWith(suggestion.text + '.'),
+        )
+        if (subs.length) {
+          editor.chain().insertContent('.').run()
+          st.openSuggestions(
+            subs.map((l) => ({
+              id: `sub-${l}`,
+              text: l,
+              insertText: l.slice(suggestion.text.length + 1),
+              type: 'location' as const,
+              frequency: 0,
+            })),
+          )
+        }
+      }
+
+      // Приняли имя персонажа → курсор сразу в блок реплики
+      if (wasCharacterBlock) {
+        editor.chain().splitBlock().setNode('sceneDialog').run()
+      }
+    }
+  }, [editor, smartTypeLocations])
+
   // Устанавливаем актуальные callback'и в refs (предотвращаем stale closures в useEditor)
   // eslint-disable-next-line react-hooks/refs
   handleCopyRef.current = (view, event) => {
@@ -744,75 +818,7 @@ export function useScriptEditorLogic(options: UseScriptEditorLogicOptions) {
     if (st.isOpen && isAccept) {
       event.preventDefault()
       const suggestion = st.suggestions[st.activeIndex]
-      if (suggestion && editor) {
-        const { state } = editor
-        const { selection } = state
-        const { $from } = selection
-        
-        const currentNode = $from.node()
-        const nodeText = currentNode?.textContent || ''
-        const posInNode = selection.from - $from.start()
-        
-        const beforeCursor = nodeText.substring(0, posInNode)
-        const match = beforeCursor.match(/[^\s]*$/)
-        const currentWord = match ? match[0] : ''
-        
-        if (currentWord || suggestion.insertText) {
-          // Подлокация: удаляем только последний сегмент после точки
-          const isDotted = suggestion.type === 'location' && currentWord.includes('.')
-          const delLen = currentWord ? (isDotted ? currentWord.split('.').pop()!.length : currentWord.length) : 0
-          const wordStartPos = selection.from - delLen
-          const wordEndPos = selection.from
-          
-          // Сценарные дни: после режима — пробел (SmartType сам предложит день);
-          // иначе классика — режим + '.' → авто-переход к составу
-          const storyDaysOn =
-            storyDaysRef.current ?? (projectTypeRef.current === 'serial' || projectTypeRef.current === 'film')
-          const textToInsert = suggestion.insertText
-            ?? (isDotted
-              ? suggestion.text.split('.').pop()!
-              : suggestion.type === 'time'
-                ? suggestion.text + (storyDaysOn && currentNode?.type.name === 'sceneHeader' ? ' ' : '.')
-                : suggestion.type === 'day' ? suggestion.text + '.' : suggestion.text)
-          
-          const wasCharacterBlock = currentNode?.type.name === 'sceneCharacter'
-
-          editor
-            .chain()
-            .focus()
-            .deleteRange({ from: wordStartPos, to: wordEndPos })
-            .command(({ tr }) => { tr.insertText(textToInsert); return true })
-            .run()
-
-          st.recordUsage(suggestion)
-          st.closeSuggestions()
-
-          // Подлокации: если у выбранной локации есть подобъекты — ставим точку
-          // и сразу открываем подсказки второго уровня
-          if (suggestion.type === 'location' && smartTypeLocations?.length) {
-            const subs = smartTypeLocations.filter(
-              (l) => l.startsWith(suggestion.text + '.'),
-            )
-            if (subs.length) {
-              editor.chain().insertContent('.').run()
-              st.openSuggestions(
-                subs.map((l) => ({
-                  id: `sub-${l}`,
-                  text: l,
-                  insertText: l.slice(suggestion.text.length + 1),
-                  type: 'location' as const,
-                  frequency: 0,
-                })),
-              )
-            }
-          }
-
-          // Приняли имя персонажа → курсор сразу в блок реплики
-          if (wasCharacterBlock) {
-            editor.chain().splitBlock().setNode('sceneDialog').run()
-          }
-        }
-      }
+      if (suggestion) acceptSmartTypeSuggestion(suggestion)
       return true
     }
     
@@ -1022,7 +1028,11 @@ export function useScriptEditorLogic(options: UseScriptEditorLogicOptions) {
 
   // eslint-disable-next-line react-hooks/refs
   handlePasteRef.current = (_view, event) => {
-    const plainText = sanitizePlainText(event.clipboardData?.getData('text/plain') || '')
+    const rawText = event.clipboardData?.getData('text/plain') || ''
+    const plainText = sanitizePlainText(rawText)
+    // T-287: для сценарного парсера отступы значимы (DIALOG_INDENT) —
+    // sanitizePlainText их схлопывает, поэтому отдельная чистка
+    const keepIndent = sanitizePlainTextKeepIndent(rawText)
     const htmlText = event.clipboardData?.getData('text/html') || ''
 
     const maybeUpdateCast = () => {
@@ -1031,10 +1041,10 @@ export function useScriptEditorLogic(options: UseScriptEditorLogicOptions) {
       }
     }
 
-    // 1. Если plain text похож на сценарий → парсим в блоки
-    if (plainText && isScreenplayContent(plainText)) {
+    // 1. Если plain text похож на сценарий → парсим в блоки (отступы сохранены)
+    if (keepIndent && isScreenplayContent(keepIndent)) {
       event.preventDefault()
-      const blocks = parseScreenplayText(plainText)
+      const blocks = parseScreenplayText(keepIndent)
       if (blocks.length > 0) {
         const html = blocksToHtml(blocks)
         editor?.chain().insertContent(html).run()
@@ -1057,7 +1067,16 @@ export function useScriptEditorLogic(options: UseScriptEditorLogicOptions) {
       return false
     }
 
-    // 4. Для sceneAction / sceneParenthetical → sanitize HTML если есть, иначе plain text
+    // 4. Внутренний copy-paste: фрагменты с data-type scene-* — наш формат,
+    // вставляем как есть (схема Tiptap отбросит всё неизвестное)
+    if (htmlText && /data-type="scene-(header|cast|action|character|dialog|parenthetical|transition)"/.test(htmlText)) {
+      event.preventDefault()
+      editor?.chain().insertContent(htmlText).run()
+      maybeUpdateCast()
+      return true
+    }
+
+    // 5. Для sceneAction / sceneParenthetical → sanitize HTML если есть, иначе plain text
     if (htmlText && htmlText.length > 0 && !htmlText.includes('<html>')) {
       // Вероятно, это HTML из Word — sanitize
       event.preventDefault()
@@ -1211,11 +1230,11 @@ export function useScriptEditorLogic(options: UseScriptEditorLogicOptions) {
   // Перехватываем Ctrl+D на уровне window, чтобы браузер не открывал диалог закладок
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.code === 'KeyD') {
+      // T-285: только глушим диалог закладок и только в фокусе редактора —
+      // addNextMatch выполняет PM handleKeyDown (иначе два совпадения за нажатие);
+      // вне редактора — стандартное поведение браузера
+      if ((e.ctrlKey || e.metaKey) && e.code === 'KeyD' && editor?.isFocused) {
         e.preventDefault()
-        if (editor) {
-          multiCursorRef.current.addNextMatch(editor)
-        }
       }
     }
     window.addEventListener('keydown', handler, true)
@@ -1604,5 +1623,6 @@ export function useScriptEditorLogic(options: UseScriptEditorLogicOptions) {
     setBlockType,
     _format,
     multiCursorCount: multiCursor.activeCount,
+    acceptSmartTypeSuggestion,
   }
 }

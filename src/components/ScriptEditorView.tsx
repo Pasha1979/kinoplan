@@ -38,6 +38,8 @@ export interface ScriptEditorViewProps {
   gotoScene?: (number: string) => boolean
   /** I-150: ПКМ «Закладка» — ScriptPage решает по сцене (id или номер) */
   onBookmarkScene?: (sceneId: string | null, sceneNumber: string | null, x: number, y: number) => void
+  /** T-286: принятие подсказки — единая логика клавиатуры и мыши */
+  acceptSmartTypeSuggestion: (suggestion: SmartTypeSuggestion) => void
 }
 
 export function ScriptEditorView({
@@ -57,6 +59,7 @@ export function ScriptEditorView({
   setGotoOpen,
   gotoScene,
   onBookmarkScene,
+  acceptSmartTypeSuggestion,
 }: ScriptEditorViewProps) {
   const editorContentRef = useRef<HTMLDivElement | null>(null)
   const a4Mode = useUiStore((s) => s.a4Mode)
@@ -332,46 +335,7 @@ export function ScriptEditorView({
         activeIndex={smartType.activeIndex}
         isOpen={smartType.isOpen}
         isDark={isDark}
-        onSelect={(suggestion) => {
-          if (!editor) return
-          
-          const { state } = editor
-          const { selection } = state
-          const { $from } = selection
-          
-          // Получаем текст текущей ноды и позицию внутри неё
-          const currentNode = $from.node()
-          const nodeText = currentNode?.textContent || ''
-          const nodeStartPos = $from.start()
-          const posInNode = selection.from - nodeStartPos
-          
-          // Получаем текущее слово
-          const beforeCursor = nodeText.substring(0, posInNode)
-          const match = beforeCursor.match(/[^\s]*$/)
-          const currentWord = match ? match[0] : ''
-          
-          if (!currentWord) return
-          
-          // Вычисляем позиции для удаления
-          const wordStartPos = selection.from - currentWord.length
-          const wordEndPos = selection.from
-          
-          // Для времени автоматически добавляем точку
-          const textToInsert = suggestion.type === 'time' 
-            ? suggestion.text + '.' 
-            : suggestion.text
-          
-          // Удаляем текущее слово и вставляем подсказку
-          editor
-            .chain()
-            .focus()
-            .deleteRange({ from: wordStartPos, to: wordEndPos })
-            .insertContent(textToInsert)
-            .run()
-
-          smartType.recordUsage(suggestion)
-          smartType.closeSuggestions()
-        }}
+        onSelect={acceptSmartTypeSuggestion}
         onClose={smartType.closeSuggestions}
         onNavigate={smartType.navigateSuggestions}
       />
