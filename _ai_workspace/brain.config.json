@@ -145,7 +145,7 @@
     ]
   },
   "boot": {
-    "budget": 9600,
+    "budget": 9800,
     "lessons": 10,
     "guardDecisions": 6,
     "files": [

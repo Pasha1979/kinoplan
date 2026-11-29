@@ -22,10 +22,12 @@ if(handoff)console.log(handoff.trim(),'\n');
 const plan=read(`${V4}/01_ПЛАН.md`);
 const now=section(plan,'## 🔴 СЕЙЧАС');
 if(now)console.log(now.trim(),'\n');
-// 3. 🧠 уроки и ограничения из статуса
+// 3. 🧠 уроки и ограничения + 🎯 «что дальше» из статуса
 const status=read(`${V4}/02_СТАТУС.md`);
 const brain=section(status,'## 🧠');
 if(brain)console.log(brain.trim(),'\n');
+const next=section(status,'## 🎯');
+if(next)console.log(next.trim(),'\n');
 // 4. варнинги гейта — одной сводкой (coverage + lint + guard)
 for(const [cmd,label] of [
   ['check-coverage.mjs','coverage'],['brain-lint.mjs','lint'],['check-context-guard.mjs','guard']]){

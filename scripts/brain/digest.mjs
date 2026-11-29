@@ -9,7 +9,7 @@ const rows=(md,rx)=>md.split('\n').filter(l=>rx.test(l));
 const DAY=864e5;
 
 export function buildDigest({tasksMd,questionsMd,commits,role='superadmin',now=Date.now(),days=7}){
-  const tasks=rows(tasksMd,/^\|\s*T-\d+/).map(l=>({id:cell(l,1),name:cell(l,2),title:cell(l,3),status:cell(l,7),prio:cell(l,8),mod:cell(l,6)}));
+  const tasks=rows(tasksMd,/^\|\s*T-\d+/).map(l=>({id:cell(l,1),name:cell(l,2),title:cell(l,3),status:cell(l,7),prio:cell(l,8),mod:cell(l,6),deadline:cell(l,10)}));
   const done=tasks.filter(t=>t.status.startsWith('✅'));
   // Статусы пишутся как «✅ DD.MM» (без года) — T-230: год подставляется ближайший ≤ now
   const doneWeek=done.filter(t=>{
@@ -24,7 +24,13 @@ export function buildDigest({tasksMd,questionsMd,commits,role='superadmin',now=D
     .sort((a,b)=>(a.prio||'9').localeCompare(b.prio||'9')).slice(0,5);
   const questions=rows(questionsMd,/^\|\s*Q-\d+/).filter(l=>!cell(l,7).startsWith('✅'))
     .map(l=>({id:cell(l,1),essence:cell(l,3)}));
-  const deadlines=tasks.filter(t=>/дедлайн/i.test(t.name+t.title)&&!t.status.startsWith('✅'));
+  // T-238: дедлайны — реальная дата в колонке 10 («⏰ DD.MM.YYYY»), не keyword по названию
+  const deadlines=tasks
+    .filter(t=>!t.status.startsWith('✅')&&!t.status.startsWith('❌'))
+    .map(t=>{
+      const m=t.deadline.match(/(\d{2})\.(\d{2})\.(\d{4})/);
+      return m?{...t,due:`${m[1]}.${m[2]}.${m[3]}`,overdue:Date.parse(`${m[3]}-${m[2]}-${m[1]}`)<now}:null;
+    }).filter(Boolean).sort((a,b)=>a.overdue===b.overdue?0:a.overdue?-1:1);
   return {role,doneWeek,doneTotal:done.length,next,plannedCount:planned.length,questions,deadlines,commits};
 }
 
@@ -46,5 +52,5 @@ if(process.argv[1]&&process.argv[1].endsWith('digest.mjs')){
   d.questions.slice(0,3).forEach(q=>console.log(`   · ${q.id}: ${q.essence.slice(0,70)}`));
   console.log(`\n⏰ Дедлайны (${d.deadlines.length}):`);
   if(!d.deadlines.length)console.log('   нет задач с дедлайнами');
-  else d.deadlines.forEach(t=>console.log(`   · ${t.id} ${t.title.slice(0,70)}`));
+  else d.deadlines.forEach(t=>console.log(`   · ${t.id} ${t.overdue?'🔴 ПРОСРОЧЕН':t.due} — ${t.title.slice(0,60)}`));
 }

@@ -120,6 +120,29 @@ export function reverseCoverage(srcNames,docsText){
   }).map(n=>`coverage: код ${n} без упоминания в реестрах/v4 — фича без задачи?`);
 }
 
+// T-238: настоящие дедлайны — колонка 10 в tasks.md «⏰ DD.MM.YYYY».
+// Просроченный дедлайн у незакрытой задачи → warning (не блокирует).
+export function deadlineDue(tasksMd,{now=Date.now()}={}){
+  const warns=[];
+  for(const l of rows(tasksMd)){
+    const st=cell(l,7);
+    if(st.startsWith('✅')||st.startsWith('❌'))continue;
+    const m=cell(l,10).match(/(\d{2})\.(\d{2})\.(\d{4})/);
+    if(m&&Date.parse(`${m[3]}-${m[2]}-${m[1]}`)<now)
+      warns.push(`coverage: задача ${cell(l,1)} ⏰ дедлайн просрочен — был ${m[1]}.${m[2]}.${m[3]} — «${cell(l,3).slice(0,50)}»`);
+  }
+  return warns;
+}
+
+// T-266: СЕЙЧАС полностью ✅ — фокус не выбран, план не ведёт дальше
+export function seychasEmpty(planMd){
+  const m=planMd.match(/## 🔴 СЕЙЧАС[\s\S]*?(?=\n## |\n<!-- |$)/);
+  if(!m)return [];
+  const rows=m[0].split('\n').filter(l=>/^\s*\|/.test(l)&&!/Задача|Модуль/.test(l)&&!/^\s*\|[\s\-|:]+\|?\s*$/.test(l));
+  if(!rows.length)return [];
+  return rows.every(l=>l.includes('✅'))?['план: секция СЕЙЧАС полностью выполнена — выберите новый фокус']:[];
+}
+
 // T-262: план-радар — 📅-задача с приоритетом P1/P2, не упомянутая в плане, легко теряется.
 // P3 и ниже — сознательный бэклог, не флагаем. Ключ baseline: «ID:not-in-plan».
 export function planOrphans(planMd,tasksMd){
@@ -148,7 +171,7 @@ export const warningKey=w=>{
     return `${(w.match(/код (\S+)/)||['','?'])[1]}:reverse`;
   const id=(w.match(/\b[ITRDLQ]-\d+/)||['?'])[0];
   const kind=w.includes('без доказательства')?'no-evidence':w.includes('принята')?'no-task'
-    :w.includes('просрочена')?'overdue':w.includes('не в плане')?'not-in-plan'
+    :w.includes('просрочен')||w.includes('просрочена')?'overdue':w.includes('не в плане')?'not-in-plan'
     :w.includes('протухла')?'stale':w.includes('e2e')?'e2e':'other';
   return `${id}:${kind}`;
 };
@@ -177,6 +200,9 @@ if(process.argv[1]&&process.argv[1].endsWith('check-coverage.mjs')){
   const periodic=periodicDue(tasksText);
   // T-262: 📅 P1/P2 задачи вне плана
   const orphans=planOrphans(planText,tasksText);
+  // T-238: просроченные дедлайны (колонка 10) + T-266: СЕЙЧАС без открытого фокуса
+  const deadlines=deadlineDue(tasksText);
+  const seychas=seychasEmpty(planText);
   // T-233: обратное покрытие — src/файлы фиче-уровня vs все реестры и v4-доки
   const SRC_DIRS=['components','store','services','hooks','adapters','lib','pages','layouts','hotkeys','utils','help'];
   let docsText=planText;
@@ -196,7 +222,7 @@ if(process.argv[1]&&process.argv[1].endsWith('check-coverage.mjs')){
   const pool=[...all,...reverse];
   const fresh=pool.filter(w=>!baseline.has(warningKey(w)));
   const suppressed=pool.length-fresh.length;
-  const warnings=[...fresh,...consistency,...periodic,...orphans];
+  const warnings=[...fresh,...consistency,...periodic,...orphans,...deadlines,...seychas];
   if(!warnings.length&&!suppressed)console.log('✅ check-coverage: покрытие полное — принятые идеи имеют задачи, ✅ с доказательствами, 🔄 свежие');
   else{
     console.log(`⚠️ check-coverage: ${warnings.length} предупреждений${suppressed?` (+${suppressed} baselined — см. brain.config.json)`:''} (не блокирует):`);

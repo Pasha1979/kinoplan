@@ -1,6 +1,6 @@
 // T-195 (I-183): тесты analyzeCoverage — критерий «тест ловит намеренно протухшую задачу»
 import {describe,it,expect} from 'vitest';
-import {analyzeCoverage,periodicDue,reverseCoverage,planOrphans,warningKey} from './check-coverage.mjs';
+import {analyzeCoverage,periodicDue,reverseCoverage,planOrphans,deadlineDue,seychasEmpty,warningKey} from './check-coverage.mjs';
 
 const NOW=Date.parse('2026-11-16');
 const idea=(id,status,prio,links='—')=>`| ${id} | текст | суть | источник | 16.11.2026 | модуль | ${status} | ${prio} | ${links} |`;
@@ -122,5 +122,32 @@ describe('T-262: план-радар',()=>{
   it('ключ baseline not-in-plan',()=>{
     const w=planOrphans(plan,task('T-923','📅','20.11.2026'));
     expect(warningKey(w[0])).toBe('T-923:not-in-plan');
+  });
+});
+
+describe('T-238: дедлайны (колонка 10)',()=>{
+  const dl=(id,deadline,status='📅')=>`| ${id} | текст | суть | источник | 01.11.2026 | модуль | ${status} | P1 | — | ⏰ ${deadline} |`;
+  it('флагает просроченный дедлайн у открытой задачи',()=>{
+    const w=deadlineDue(dl('T-930','01.11.2026'),{now:NOW});
+    expect(w.some(x=>x.includes('T-930')&&x.includes('дедлайн просрочен'))).toBe(true);
+  });
+  it('не флагает ✅-задачу с просроченным дедлайном — она закрыта',()=>{
+    const w=deadlineDue(dl('T-931','01.11.2026','✅ 10.11.2026'),{now:NOW});
+    expect(w).toHaveLength(0);
+  });
+  it('не флагает дедлайн в будущем',()=>{
+    const w=deadlineDue(dl('T-932','01.01.2027'),{now:NOW});
+    expect(w).toHaveLength(0);
+  });
+});
+
+describe('T-266: СЕЙЧАС без фокуса',()=>{
+  it('флагает секцию, где все строки ✅ (разделитель таблицы не мешает)',()=>{
+    const p='## 🔴 СЕЙЧАС\n| # | Задача |\n|---|---|\n| 1 | ✅ волна 1 |\n| 2 | ✅ волна 2 |\n\n## ДАЛЬШЕ';
+    expect(seychasEmpty(p).length).toBe(1);
+  });
+  it('не флагает секцию с открытой работой',()=>{
+    const p='## 🔴 СЕЙЧАС\n| # | Задача |\n| 1 | ✅ волна 1 |\n| 2 | работа впереди |\n\n## ДАЛЬШЕ';
+    expect(seychasEmpty(p)).toHaveLength(0);
   });
 });

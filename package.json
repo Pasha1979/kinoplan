@@ -35,7 +35,7 @@
     "brain:ideas": "node scripts/brain/gen-ideas.mjs",
     "vercel:cleanup": "node scripts/vercel-cleanup.mjs",
     "brain:add": "node scripts/brain/add.mjs",
-    "brain:sync": "npm run brain:status && npm run brain:checkpoint && npm run brain:handoff && npm run brain:ideas && npm run brain:refs",
+    "brain:sync": "npm run brain:status && npm run brain:checkpoint && npm run brain:handoff && npm run brain:ideas && npm run brain:refs && npm run brain:trend",
     "prepare": "node scripts/hooks/install.mjs",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",

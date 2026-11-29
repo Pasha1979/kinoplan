@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 import {execSync} from 'child_process';
-import {writeFileSync,readdirSync,readFileSync,statSync} from 'fs';
+import {writeFileSync,readdirSync,readFileSync,statSync,existsSync} from 'fs';
 import {getRole} from './lib/role.mjs';
+import {rankTasks} from './next.mjs';
+import {buildDigest} from './digest.mjs';
 import {join} from 'path';
 const sh=c=>{try{return execSync(c,{encoding:'utf8'}).trim()}catch{return''}};
 const log=sh('git log --oneline -5'),branch=sh('git rev-parse --abbrev-ref HEAD'),
@@ -47,6 +49,17 @@ const brainBlock=`## 🧠 Уроки и решения-ограничения (�
 - Уроки: ${lessons.join(' · ')}
 - Ограничения: ${guards.join(' · ')}
 `;
+// ── 🎯 «что дальше» в boot-контекст (T-265): топ-3 скоринга + дедлайны + прогресс недели ──
+const planMd=existsSync('_ai_workspace/v4/01_ПЛАН.md')?readFileSync('_ai_workspace/v4/01_ПЛАН.md','utf8'):'';
+const targetMd=existsSync('_ai_workspace/v4/TARGET_STATE.md')?readFileSync('_ai_workspace/v4/TARGET_STATE.md','utf8').toLowerCase():'';
+const tasksMd=readFileSync(`${EX}/tasks.md`,'utf8');
+const {queue,focus}=rankTasks(tasksMd,{role:getRole(),planMd,target:targetMd});
+const digest=buildDigest({tasksMd,questionsMd:readFileSync(`${EX}/questions.md`,'utf8'),commits:[],role:getRole()});
+const cutN=(s,n)=>{s=String(s||'').replace(/\s+/g,' ').trim();return s.length>n?s.slice(0,n-1)+'…':s};
+const nextBlock=`## 🎯 Что дальше (автоген brain:next)
+${focus.allDone?'⚠️ СЕЙЧАС выполнен — выбери новый фокус.\n':''}${queue.slice(0,3).map((t,i)=>`${i+1}. ${t.id} [${t.prio||'—'}] ${cutN(t.title||t.name,55)}${t.flags.length?` · ${t.flags[0]}`:''}`).join('\n')||'очередь пуста'}
+${digest.deadlines.length?`⏰ дедлайны: ${digest.deadlines.slice(0,3).map(t=>`${t.id} ${t.overdue?'ПРОСРОЧЕН':t.due}`).join(' · ')}`:'дедлайнов нет'} · ✅ за неделю: ${digest.doneWeek.length}
+`;
 // ── СЕЙЧАС из плана (не встраиваем — check-boot считает её из 01_ПЛАН, дубль раздувает бюджет) ──
 const date=new Date().toISOString().slice(0,10);
 writeFileSync('_ai_workspace/v4/02_СТАТУС.md',`# 02 · СТАТУС (автогенерируемый — НЕ редактировать руками)
@@ -60,6 +73,7 @@ writeFileSync('_ai_workspace/v4/02_СТАТУС.md',`# 02 · СТАТУС (ав�
 → см. 01_ПЛАН.md «🔴 СЕЙЧАС» · роль: ${getRole()}
 
 ${brainBlock}
+${nextBlock}
 ${openQ.length?`## Открытые вопросы\n${openQ.map(l=>`- **${cell(l,1).replace(/\s*\(.*\)/,'')}**: ${cell(l,3)}`).join('\n')}\n`:''}
 ## Git
 - Ветка: \`${branch}\` · незакоммиченных файлов: ${dirty}
