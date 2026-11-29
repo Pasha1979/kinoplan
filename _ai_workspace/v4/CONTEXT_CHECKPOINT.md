@@ -1,4 +1,4 @@
-# CONTEXT_CHECKPOINT (автоген) · 2026-11-29 22:24 · `main` · 234d090 T-268: MCP-коннекторы подключены к протоко
+# CONTEXT_CHECKPOINT (автоген) · 2026-11-29 22:32 · `main` · cebbee5 Удалён мёртвый @vitest/browser-playwright 
 > Страховка внутри сессии. Перед ответвлением/сменой модуля/потерей нити: npm run brain:checkpoint
 
 ## Текущая задача

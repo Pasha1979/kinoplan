@@ -158,6 +158,19 @@ export function planOrphans(planMd,tasksMd){
   return warns;
 }
 
+// T-269: TODO-радар — // TODO/FIXME/XXX/HACK в src без привязки к задаче.
+// Комментарий с T-/I-/D- ID на той же строке = привязан, не флагаем.
+// Связка с todo-tree: долг из панели редактора теперь виден мониторингу. Ключ baseline: «файл:todo».
+export function todoOrphans(fileTodos){
+  const warns=[];
+  for(const {file,hits} of fileTodos){
+    const unbound=hits.filter(h=>!/\b[ITRDLQ]-\d+/.test(h));
+    if(unbound.length)
+      warns.push(`coverage: ${file} — ${unbound.length} TODO без привязки к задаче: ${unbound[0].trim().slice(0,60)}`);
+  }
+  return warns;
+}
+
 export function loadConfig(root='.'){
   const p=join(root,'_ai_workspace','brain.config.json');
   if(!existsSync(p))return {};
@@ -169,6 +182,8 @@ export const warningKey=w=>{
   // reverse-варнинги не имеют ID — ключ по имени файла (T-233)
   if(w.includes('без упоминания в реестрах'))
     return `${(w.match(/код (\S+)/)||['','?'])[1]}:reverse`;
+  if(w.includes('TODO без привязки'))
+    return `${(w.match(/coverage: (\S+)/)||['','?'])[1]}:todo`;
   const id=(w.match(/\b[ITRDLQ]-\d+/)||['?'])[0];
   const kind=w.includes('без доказательства')?'no-evidence':w.includes('принята')?'no-task'
     :w.includes('просрочен')||w.includes('просрочена')?'overdue':w.includes('не в плане')?'not-in-plan'
@@ -217,12 +232,24 @@ if(process.argv[1]&&process.argv[1].endsWith('check-coverage.mjs')){
       if(/\.(ts|tsx)$/.test(f)&&!/\.(test|spec)\./.test(f))srcNames.push(`${d}/${f.replace(/\.(ts|tsx)$/,'')}`);
   }
   const reverse=reverseCoverage(srcNames,docsText);
+  // T-269: TODO-радар — рекурсивный скан src/ на непривязанные TODO/FIXME
+  const fileTodos=[];
+  (function walk(d){
+    for(const e of readdirSync(d,{withFileTypes:true})){
+      const p=join(d,e.name);
+      if(e.isDirectory()){if(e.name!=='node_modules')walk(p);continue}
+      if(!/\.(ts|tsx)$/.test(e.name)||/\.(test|spec)\./.test(e.name))continue;
+      const hits=readFileSync(p,'utf8').split('\n').filter(l=>/\b(TODO|FIXME|XXX|HACK)\b/.test(l));
+      if(hits.length)fileTodos.push({file:p.replace(/\\/g,'/'),hits});
+    }
+  })('src');
+  const todos=todoOrphans(fileTodos);
   // T-236: baseline — legacy-варнинги подавлены, показываем только новые
   const baseline=new Set(cfg.baseline||[]);
   const pool=[...all,...reverse];
   const fresh=pool.filter(w=>!baseline.has(warningKey(w)));
   const suppressed=pool.length-fresh.length;
-  const warnings=[...fresh,...consistency,...periodic,...orphans,...deadlines,...seychas];
+  const warnings=[...fresh,...consistency,...periodic,...orphans,...deadlines,...seychas,...todos];
   if(!warnings.length&&!suppressed)console.log('✅ check-coverage: покрытие полное — принятые идеи имеют задачи, ✅ с доказательствами, 🔄 свежие');
   else{
     console.log(`⚠️ check-coverage: ${warnings.length} предупреждений${suppressed?` (+${suppressed} baselined — см. brain.config.json)`:''} (не блокирует):`);

@@ -1,6 +1,6 @@
 // T-195 (I-183): тесты analyzeCoverage — критерий «тест ловит намеренно протухшую задачу»
 import {describe,it,expect} from 'vitest';
-import {analyzeCoverage,periodicDue,reverseCoverage,planOrphans,deadlineDue,seychasEmpty,warningKey} from './check-coverage.mjs';
+import {analyzeCoverage,periodicDue,reverseCoverage,planOrphans,deadlineDue,seychasEmpty,warningKey,todoOrphans} from './check-coverage.mjs';
 
 const NOW=Date.parse('2026-11-16');
 const idea=(id,status,prio,links='—')=>`| ${id} | текст | суть | источник | 16.11.2026 | модуль | ${status} | ${prio} | ${links} |`;
@@ -149,5 +149,21 @@ describe('T-266: СЕЙЧАС без фокуса',()=>{
   it('не флагает секцию с открытой работой',()=>{
     const p='## 🔴 СЕЙЧАС\n| # | Задача |\n| 1 | ✅ волна 1 |\n| 2 | работа впереди |\n\n## ДАЛЬШЕ';
     expect(seychasEmpty(p)).toHaveLength(0);
+  });
+});
+
+describe('T-269: TODO-радар',()=>{
+  it('флагает TODO без привязки к задаче',()=>{
+    const w=todoOrphans([{file:'src/components/Foo.tsx',hits:['// TODO: переписать рендер']}]);
+    expect(w).toHaveLength(1);
+    expect(w[0]).toContain('Foo.tsx');
+  });
+  it('не флагает TODO с T-ID на той же строке',()=>{
+    const w=todoOrphans([{file:'src/components/Foo.tsx',hits:['// TODO T-123: переписать рендер']}]);
+    expect(w).toHaveLength(0);
+  });
+  it('считает только непривязанные: 1 из 2',()=>{
+    const w=todoOrphans([{file:'src/a.ts',hits:['// FIXME T-9: баг','// TODO: рефактор']}]);
+    expect(w[0]).toContain('1 TODO');
   });
 });
