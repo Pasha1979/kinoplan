@@ -36,6 +36,21 @@ const TYPE_OPTIONS = [
   ...Object.entries(TYPE_LABELS).map(([value, label]) => ({ value, label })),
 ]
 
+// Авто-архив: завершённые или старше 24 месяцев (T-294 — единый хелпер
+// для бейджей и списка, раньше дублировался и счётчик «Все» расходился)
+export const isAutoArchived = (p: Project) =>
+  !!p.isArchived || p.status === 'completed' ||
+  (p.updatedAt ? Date.now() - new Date(p.updatedAt).getTime() > 24 * 30.44 * 864e5 : false)
+
+// T-293: «Дублировать» = проверенный export→import round-trip —
+// раньше копировалась только карточка без сценариев и сцен
+export async function duplicateProjectData(project: Project): Promise<void> {
+  const json = await projectService.exportProjectToJSON(project.id)
+  const obj = JSON.parse(json) as { project: { name: string } }
+  obj.project.name = `${project.name} (копия)`
+  await projectService.importProjectFromJSON(JSON.stringify(obj))
+}
+
 const STATUS_OPTIONS = [
   { value: 'all', label: 'Все статусы' },
   ...Object.entries(STATUS_LABELS).map(([value, label]) => ({ value, label })),
@@ -82,10 +97,8 @@ export default function HomePage() {
 
   const projectList = useMemo(() => Object.values(projects), [projects])
 
-  // Авто-архив: завершённые или старше 24 месяцев
-  const isAutoArchived = (p: Project) =>
-    !!p.isArchived || p.status === 'completed' ||
-    (p.updatedAt ? Date.now() - new Date(p.updatedAt).getTime() > 24 * 30.44 * 864e5 : false)
+  // Бейдж «Все» — только неархивные (как и список на этой вкладке)
+  const allCount = useMemo(() => projectList.filter((p) => !isAutoArchived(p)).length, [projectList])
 
   // Количество недавно открытых проектов (за 6 месяцев, без архива)
   const recentCount = useMemo(() => {
@@ -127,11 +140,6 @@ export default function HomePage() {
     let filtered = projectList.filter((p: Project) =>
       p.name.toLowerCase().includes(search.toLowerCase())
     )
-
-    // Авто-архив: завершённые или старше 24 месяцев
-    const isAutoArchived = (p: Project) =>
-      !!p.isArchived || p.status === 'completed' ||
-      (p.updatedAt ? Date.now() - new Date(p.updatedAt).getTime() > 24 * 30.44 * 864e5 : false)
 
     // Архив показывается только на своей вкладке
     if (activeTab === 'archive') {
@@ -257,9 +265,8 @@ export default function HomePage() {
   }
 
   const handleDuplicate = async (project: Project) => {
-    const { id, createdAt, updatedAt, ...rest } = project
     try {
-      await projectService.createProject({ ...rest, name: `${project.name} (копия)` })
+      await duplicateProjectData(project)
       showToast('Проект продублирован', 'success')
     } catch {
       showToast('Не удалось продублировать проект', 'error')
@@ -453,7 +460,7 @@ export default function HomePage() {
                         : 'text-gray-500 hover:text-gray-700 hover:bg-gray-100'
                   }`}
                 >
-                  Все <span className={`ml-1 text-[10px] opacity-70`}>{projectList.length}</span>
+                  Все <span className={`ml-1 text-[10px] opacity-70`}>{allCount}</span>
                 </button>
                 </LB>
                 <LB id="tab-fav">

@@ -204,6 +204,13 @@ export const pouchStorage: StateStorage = {
     return Promise.resolve()
   },
   removeItem: async (name) => {
+    // T-290: зеркало setItem — чтение документа падало → удалять опасно
+    // (транзиентный сбой мог бы стоить реального документа)
+    if (failedReads.has(name)) {
+      console.warn('storage remove blocked — чтение этого документа падало:', name)
+      warnStorageBlocked()
+      return
+    }
     pendingWrites.delete(name)
     const timer = writeTimers.get(name)
     if (timer) {

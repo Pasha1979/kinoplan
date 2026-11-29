@@ -81,6 +81,9 @@ export function useScriptPageLogic(opts?: { onBeforeSceneReorder?: (scriptId: st
   const formatEditorRef = useRef<(() => string) | null>(null)
   // AbortController для отмены устаревших запросов сохранения
   const abortControllerRef = useRef<AbortController | null>(null)
+  // T-296: вызов сохранения во время isSaving — не пропускаем, а ставим
+  // флаг догоняющего сейва (правки, внесённые во время записи, не теряются)
+  const resaveNeededRef = useRef(false)
   // Ref для актуальной handleSave — чтобы triggerAutoSave всегда вызывал свежую версию
   const handleSaveRef = useRef<() => void>(() => {})
 
@@ -167,12 +170,11 @@ export function useScriptPageLogic(opts?: { onBeforeSceneReorder?: (scriptId: st
 
   // Сохранение сцен (batch) с защитой от повторных запросов
   const handleSave = useCallback(async () => {
-    if (isSaving) return
+    // T-296: guard по ref, а не по state — замыкание handleSaveRef.current
+    // при догоняющем вызове может держать устаревший isSaving
+    if (abortControllerRef.current) { resaveNeededRef.current = true; return }
     const pid = currentProjectId ?? project?.id
     if (!pid) return
-    if (abortControllerRef.current) {
-      abortControllerRef.current.abort()
-    }
     const controller = new AbortController()
     abortControllerRef.current = controller
     setIsSaving(true)
@@ -192,6 +194,11 @@ export function useScriptPageLogic(opts?: { onBeforeSceneReorder?: (scriptId: st
     } finally {
       setIsSaving(false)
       abortControllerRef.current = null
+      // Догоняющий сейв правок, внесённых во время этой записи
+      if (resaveNeededRef.current) {
+        resaveNeededRef.current = false
+        setTimeout(() => handleSaveRef.current(), 0)
+      }
     }
   }, [isSaving, currentProjectId, project?.id, scenes])
   handleSaveRef.current = handleSave

@@ -185,16 +185,28 @@ export const useScriptStore = create<ScriptStore>()(
       // Script CRUD
       addScript: (script) => {
         if (script.content !== undefined) saveScriptContent(script.id, script.content)
-        set((state) => ({ scripts: [...state.scripts, script] }))
+        set((state) => {
+          // T-291: контент записан этим путём → старая ошибка чтения неактуальна
+          const { [script.id]: _cleared, ...restErrors } = state.contentErrors
+          return {
+            scripts: [...state.scripts, script],
+            contentErrors: script.content !== undefined ? restErrors : state.contentErrors,
+          }
+        })
       },
-      
+
       updateScript: (id, updates) => {
         if (updates.content !== undefined) saveScriptContent(id, updates.content)
-        set((state) => ({
-          scripts: state.scripts.map((s) =>
-            s.id === id ? { ...s, ...updates, updatedAt: new Date().toISOString() } : s
-          ),
-        }))
+        set((state) => {
+          // T-291: контент записан этим путём → старая ошибка чтения неактуальна
+          const { [id]: _cleared, ...restErrors } = state.contentErrors
+          return {
+            scripts: state.scripts.map((s) =>
+              s.id === id ? { ...s, ...updates, updatedAt: new Date().toISOString() } : s
+            ),
+            contentErrors: updates.content !== undefined ? restErrors : state.contentErrors,
+          }
+        })
       },
       
       deleteScript: (id) => {

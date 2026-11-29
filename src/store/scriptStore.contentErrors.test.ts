@@ -52,3 +52,29 @@ describe('ensureContentLoaded — error-state (T-97)', () => {
     expect(st.contentErrors['s-ok']).toBeUndefined()
   })
 })
+
+// T-291: contentErrors очищается, когда контент записан другим путём
+// (редактор/доска/импорт) — иначе ложная блокировка удаления/экспорта
+describe('T-291: updateScript/addScript снимают contentErrors при записи контента', () => {
+  beforeEach(() => {
+    useScriptStore.setState({ scripts: [mkScript('s-err'), mkScript('s-new')], contentErrors: {} })
+  })
+
+  it('updateScript(id, {content}) → ошибка этого id исчезает', () => {
+    useScriptStore.setState({ contentErrors: { 's-err': 'старая ошибка чтения' } })
+    useScriptStore.getState().updateScript('s-err', { content: '<div>ok</div>' })
+    expect(useScriptStore.getState().contentErrors['s-err']).toBeUndefined()
+  })
+
+  it('updateScript без content → ошибка сохраняется (не гасим чужие пути)', () => {
+    useScriptStore.setState({ contentErrors: { 's-err': 'старая ошибка чтения' } })
+    useScriptStore.getState().updateScript('s-err', { title: 'Новый тайтл' })
+    expect(useScriptStore.getState().contentErrors['s-err']).toBe('старая ошибка чтения')
+  })
+
+  it('addScript с content → ошибка (если была) снимается', () => {
+    useScriptStore.setState({ contentErrors: { 's-add': 'x' } })
+    useScriptStore.getState().addScript({ ...(mkScript('s-add') as object), content: '<div>ok</div>' } as never)
+    expect(useScriptStore.getState().contentErrors['s-add']).toBeUndefined()
+  })
+})

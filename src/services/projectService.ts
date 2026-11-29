@@ -136,6 +136,28 @@ function validateImportedData(raw: unknown): { project: Partial<Project>; scenes
       if (!s || typeof s !== 'object' || typeof s.title !== 'string') {
         throw new Error(`Скрипт под индексом ${idx} некорректен`)
       }
+      // T-292: массивы внутри скрипта тоже валидируем — битый JSON не должен
+      // ронять UI позже
+      if (s.scenes !== undefined) {
+        if (!Array.isArray(s.scenes)) {
+          throw new Error(`У скрипта под индексом ${idx} поле scenes должно быть массивом`)
+        }
+        s.scenes.forEach((sc, j) => {
+          const bad =
+            !sc || typeof sc !== 'object' ||
+            typeof (sc as { id?: unknown }).id !== 'string' || ((sc as { id: string }).id).trim() === '' ||
+            typeof (sc as { number?: unknown }).number !== 'string' || ((sc as { number: string }).number).trim() === ''
+          if (bad) {
+            throw new Error(`Сцена ${j} скрипта под индексом ${idx} некорректна: нужны непустые строковые id и number`)
+          }
+        })
+      }
+      if (s.characters !== undefined && !Array.isArray(s.characters)) {
+        throw new Error(`У скрипта под индексом ${idx} поле characters должно быть массивом`)
+      }
+      if (s.content !== undefined && typeof s.content !== 'string') {
+        throw new Error(`У скрипта под индексом ${idx} поле content должно быть строкой`)
+      }
       return {
         ...s,
         id: '', // будет перегенерирован при импорте — чужие id не сохраняем
@@ -172,7 +194,7 @@ export const projectService = {
       if (signal?.aborted) { throw new DOMException('Aborted', 'AbortError') }
 
       const newProject: Project = {
-        id: `proj-${Date.now()}`,
+        id: crypto.randomUUID(),
         name: data.name ?? 'Новый проект',
         type: data.type ?? 'film',
         status: data.status ?? 'preproduction',
@@ -418,7 +440,7 @@ export const projectService = {
         shootingDays: [], locationsTotal: 0, locationsApproved: 0, locationsInScout: 0,
         shotMinutes: 0, totalMinutes: 0, conflicts: 0, cloudStorage: 'none',
         ...validatedProj,
-        id: `proj-${Date.now()}`,
+        id: crypto.randomUUID(),
         createdAt: validatedProj.createdAt || new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       } as Project

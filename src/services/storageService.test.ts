@@ -124,3 +124,33 @@ describe('T-271: getItem пробрасывает не-404, setItem блокир
     expect(await pouchStorage.getItem('test-t404')).toBe('after-404')
   })
 })
+
+// T-290: removeItem тоже блокируется при failedReads — транзиентный сбой
+// чтения не должен позволить удалить реальный документ
+describe('T-290: removeItem блокируется при failedReads', () => {
+  it('get {status:500} → removeItem НЕ вызывает db.remove; после успешного getItem удаление работает', async () => {
+    const mod = await import('./storageService')
+    const db = await mod.getDb()
+    // документ существует на «диске»
+    await pouchStorage.setItem('test-t290', 'real-value')
+    await mod.flushWrites('test-t290')
+    expect(await pouchStorage.getItem('test-t290')).toBe('real-value')
+
+    // транзиентный сбой чтения → ключ в failedReads
+    const getSpy = vi.spyOn(db, 'get').mockRejectedValueOnce({ status: 500, message: 'IndexedDB упал' })
+    await expect(pouchStorage.getItem('test-t290')).rejects.toMatchObject({ status: 500 })
+    getSpy.mockRestore()
+
+    const removeSpy = vi.spyOn(db, 'remove')
+    await pouchStorage.removeItem('test-t290')
+    expect(removeSpy).not.toHaveBeenCalled()
+    // документ жив
+    expect(await pouchStorage.getItem('test-t290')).toBe('real-value')
+
+    // успешный getItem снял блокировку — удаление проходит
+    await pouchStorage.removeItem('test-t290')
+    expect(removeSpy).toHaveBeenCalled()
+    expect(await pouchStorage.getItem('test-t290')).toBeNull()
+    removeSpy.mockRestore()
+  })
+})

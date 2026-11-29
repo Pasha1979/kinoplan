@@ -499,3 +499,109 @@ describe('projectService.importProjectFromJSON — закладки (B8)', () =>
     useScriptStore.setState({ scripts: [] })
   })
 })
+
+// T-292: валидация полей скриптов при импорте + UUID вместо Date.now()
+describe('T-292: validateImportedData — поля скриптов; id не от Date.now', () => {
+  const jsonWith = (script: unknown) => JSON.stringify({
+    project: { name: 'Фильм', type: 'film' },
+    scripts: [script],
+  })
+
+  it('scenes не массив → реджект', async () => {
+    await expect(
+      projectService.importProjectFromJSON(jsonWith({ title: 'S', scenes: 'не массив' }))
+    ).rejects.toThrow(/должно быть массивом/)
+  })
+
+  it('scenes:[{без id}] → реджект', async () => {
+    await expect(
+      projectService.importProjectFromJSON(jsonWith({ title: 'S', scenes: [{ number: '1' }] }))
+    ).rejects.toThrow(/id/i)
+  })
+
+  it('scenes:[{id, без number}] → реджект', async () => {
+    await expect(
+      projectService.importProjectFromJSON(jsonWith({ title: 'S', scenes: [{ id: 'a' }] }))
+    ).rejects.toThrow(/number|номер/i)
+  })
+
+  it('characters не массив → реджект', async () => {
+    await expect(
+      projectService.importProjectFromJSON(jsonWith({ title: 'S', characters: 'x' }))
+    ).rejects.toThrow(/должно быть массивом/)
+  })
+
+  it('content не строка → реджект', async () => {
+    await expect(
+      projectService.importProjectFromJSON(jsonWith({ title: 'S', content: 42 }))
+    ).rejects.toThrow(/должно быть строкой/)
+  })
+
+  it('валидный скрипт с массивами проходит', async () => {
+    const imported = await projectService.importProjectFromJSON(jsonWith({
+      title: 'Серия 1',
+      scenes: [{ id: 'sc-1', number: '1' }],
+      characters: [{ id: 'c1', name: 'ИВАН' }],
+      content: '<div data-type="scene-header">1. ИНТ. ДОМ — ДЕНЬ</div>',
+    }))
+    expect(imported.name).toBe('Фильм')
+  })
+
+  it('два createProject подряд → разные id (crypto.randomUUID)', async () => {
+    const a = await projectService.createProject({ name: 'A' })
+    const b = await projectService.createProject({ name: 'B' })
+    expect(a.id).not.toBe(b.id)
+    expect(a.id).not.toBe(`proj-${Date.now()}`)
+    expect(b.id).not.toBe(`proj-${Date.now()}`)
+  })
+})
+
+// T-293: дублирование проекта через export→import — новые id, данные идентичны
+describe('T-293: дублирование проекта (export→import round-trip)', () => {
+  it('дубликат: новые id проекта/скрипта/сцен, content и сцены идентичны, оригинал не тронут', async () => {
+    const { useScriptStore } = await import('../store/scriptStore')
+    const project: Project = {
+      id: 'p-dup', name: 'Оригинал', type: 'film', status: 'preproduction',
+      dailyOutput: 3, shootingGroups: 1, plannedShootingDays: 30, cloudStorage: 'none',
+      createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z',
+      scriptProgress: 0, castingProgress: 0, locationsProgress: 0, scheduleProgress: 0,
+      shotDays: 0, scheduledDays: 0, callSheetsSent: 0, callSheetsConfirmed: 0,
+      shootingDays: [], locationsTotal: 0, locationsApproved: 0, locationsInScout: 0,
+      shotMinutes: 0, totalMinutes: 0, conflicts: 0,
+    }
+    useNormalizedProjectStore.setState({ projects: { 'p-dup': project }, scenes: {}, isLoading: false, error: null })
+    const script = {
+      id: 's-dup', projectId: 'p-dup', title: 'Сценарий', format: 'russian',
+      content: '<div data-type="scene-header">1. ИНТ. ДОМ — ДЕНЬ</div>',
+      scenes: [{ id: 'sc-1', number: '1', type: 'ИНТ', location: 'ДОМ', time: 'ДЕНЬ', cast: [], pages: 1 }],
+      characters: [], createdAt: '', updatedAt: '',
+    }
+    useScriptStore.setState({ scripts: [script] as never, contentErrors: {} })
+
+    const json = await projectService.exportProjectToJSON('p-dup')
+    const obj = JSON.parse(json)
+    obj.project.name = 'Оригинал (копия)'
+    const copy = await projectService.importProjectFromJSON(JSON.stringify(obj))
+
+    expect(copy.id).not.toBe('p-dup')
+    expect(copy.name).toBe('Оригинал (копия)')
+
+    const scripts = useScriptStore.getState().scripts
+    expect(scripts).toHaveLength(2)
+    const copyScript = scripts.find((s) => s.projectId === copy.id)!
+    expect(copyScript).toBeDefined()
+    expect(copyScript.id).not.toBe('s-dup')
+    expect(copyScript.content).toBe(script.content)
+    expect(copyScript.scenes?.[0]?.number).toBe('1')
+    expect(copyScript.scenes?.[0]?.location).toBe('ДОМ')
+    expect(copyScript.scenes?.[0]?.id).not.toBe('sc-1')
+
+    // оригинал не тронут
+    const orig = useScriptStore.getState().scripts.find((s) => s.id === 's-dup')!
+    expect(orig.content).toBe(script.content)
+    expect(orig.scenes?.[0]?.id).toBe('sc-1')
+    expect(useNormalizedProjectStore.getState().projects['p-dup'].name).toBe('Оригинал')
+
+    useScriptStore.setState({ scripts: [], contentErrors: {} })
+  })
+})

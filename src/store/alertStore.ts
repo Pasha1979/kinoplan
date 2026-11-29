@@ -75,7 +75,7 @@ export function computeAlerts(project: Project): SmartAlert[] {
   }
 
   // Сценарий < 50% и до старта < 21 дня
-  if (daysToStart !== null && daysToStart <= 21 && project.scriptProgress < 50) {
+  if (daysToStart !== null && daysToStart <= 21 && daysToStart >= 0 && project.scriptProgress < 50) {
     alerts.push({
       id: 'script_low',
       level: 'warning',
@@ -87,7 +87,7 @@ export function computeAlerts(project: Project): SmartAlert[] {
   }
 
   // Локации < 50% и до старта < 30 дней
-  if (daysToStart !== null && daysToStart <= 30 && project.locationsProgress < 50) {
+  if (daysToStart !== null && daysToStart <= 30 && daysToStart >= 0 && project.locationsProgress < 50) {
     alerts.push({
       id: 'locations_low',
       level: 'warning',

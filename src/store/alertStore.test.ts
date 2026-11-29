@@ -88,3 +88,26 @@ describe('computeAlerts', () => {
     }
   })
 })
+
+// T-297: script_low/locations_low не срабатывают при отрицательном «до старта»
+describe('T-297: daysToStart >= 0 для script_low и locations_low', () => {
+  it('старт в прошлом + scriptProgress<50 → script_low НЕ создаётся', () => {
+    const alerts = computeAlerts(baseProject({ startDate: iso(-5), scriptProgress: 30 }))
+    expect(alerts.find((a) => a.id === 'script_low')).toBeUndefined()
+  })
+
+  it('старт через 10 дней + scriptProgress<50 → script_low создаётся', () => {
+    const alerts = computeAlerts(baseProject({ startDate: iso(10), scriptProgress: 30 }))
+    expect(alerts.find((a) => a.id === 'script_low')).toBeDefined()
+  })
+
+  it('старт в прошлом + locationsProgress<50 → locations_low НЕ создаётся', () => {
+    const alerts = computeAlerts(baseProject({ startDate: iso(-5), locationsProgress: 30 }))
+    expect(alerts.find((a) => a.id === 'locations_low')).toBeUndefined()
+  })
+
+  it('старт через 20 дней + locationsProgress<50 → locations_low создаётся', () => {
+    const alerts = computeAlerts(baseProject({ startDate: iso(20), locationsProgress: 30 }))
+    expect(alerts.find((a) => a.id === 'locations_low')).toBeDefined()
+  })
+})

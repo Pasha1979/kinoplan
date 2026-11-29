@@ -78,3 +78,35 @@ describe('buildPrintableHtml', () => {
     expect(html).not.toContain('<div class="title-page">')
   })
 })
+
+// T-295: пользовательские поля титула/имени — экранируются (self-XSS, ломка разметки)
+describe('T-295: экранирование HTML в титуле и title', () => {
+  it('buildPrintableHtml экранирует поля titlePage и script.title', async () => {
+    const { buildPrintableHtml } = await import('./exportScenes')
+    const evil = 'A&B <script>"x"'
+    const s = {
+      ...script,
+      title: evil,
+      titlePage: {
+        print: true, title: evil, writtenBy: evil, basedOn: evil,
+        director: evil, company: evil, draftNumber: evil, date: evil,
+        email: '', phone: '', address: '',
+      },
+    }
+    const html = buildPrintableHtml(s, scenes, null)
+    expect(html).not.toContain('<script>')
+    expect(html).toContain('A&amp;B &lt;script&gt;')
+  })
+
+  it('buildPrintableHtml без титула тоже экранирует <title>', async () => {
+    const { buildPrintableHtml } = await import('./exportScenes')
+    const html = buildPrintableHtml({ ...script, title: 'T<img>' }, scenes, null)
+    expect(html).toContain('<title>T&lt;img&gt;</title>')
+  })
+
+  it('wrapAsWordDoc экранирует title, но не bodyHtml', async () => {
+    const doc = wrapAsWordDoc('<p>текст</p>', 'T&"<i>')
+    expect(doc).toContain('<title>T&amp;&quot;&lt;i&gt;</title>')
+    expect(doc).toContain('<body><p>текст</p></body>')
+  })
+})

@@ -24,12 +24,23 @@ export function buildScenesExportHtml(
   return convertToWordCompatibleHtml(parts.join(''), format)
 }
 
+// T-295: пользовательские поля в интерполируемом HTML — экранируем
+// (титул/title встраиваются сырыми → self-XSS и ломка разметки)
+function escapeHtml(s: string): string {
+  return s
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+}
+
 /** Оборачивает тело в документ, который Word открывает как .doc.
  *  @page фиксирует геометрию A4/КИТ — без неё Word пагинирует своими дефолтами (T-92). */
 export function wrapAsWordDoc(bodyHtml: string, title: string): string {
   return [
     '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word">',
-    `<head><meta charset="utf-8"><title>${title}</title>`,
+    `<head><meta charset="utf-8"><title>${escapeHtml(title)}</title>`,
     '<style>@page { size: A4; margin: 2.5cm 2.5cm 1.25cm 3.75cm; }</style></head>',
     `<body>${bodyHtml}</body></html>`,
   ].join('')
@@ -137,13 +148,13 @@ export function buildPrintableHtml(
   const tp = script.titlePage
   const titleBlock = tp?.print
     ? `<div class="title-page">
-        <h1>${tp.title || script.title || ''}</h1>
-        ${tp.writtenBy ? `<p>Автор: ${tp.writtenBy}</p>` : ''}
-        ${tp.basedOn ? `<p>${tp.basedOn}</p>` : ''}
-        ${tp.director ? `<p>Режиссёр: ${tp.director}</p>` : ''}
-        ${tp.company ? `<p>${tp.company}</p>` : ''}
-        ${tp.draftNumber ? `<p>Версия: ${tp.draftNumber}</p>` : ''}
-        ${tp.date ? `<p>${tp.date}</p>` : ''}
+        <h1>${escapeHtml(tp.title || script.title || '')}</h1>
+        ${tp.writtenBy ? `<p>Автор: ${escapeHtml(tp.writtenBy)}</p>` : ''}
+        ${tp.basedOn ? `<p>${escapeHtml(tp.basedOn)}</p>` : ''}
+        ${tp.director ? `<p>Режиссёр: ${escapeHtml(tp.director)}</p>` : ''}
+        ${tp.company ? `<p>${escapeHtml(tp.company)}</p>` : ''}
+        ${tp.draftNumber ? `<p>Версия: ${escapeHtml(tp.draftNumber)}</p>` : ''}
+        ${tp.date ? `<p>${escapeHtml(tp.date)}</p>` : ''}
       </div><div class="page-break"></div>`
     : ''
 
@@ -151,7 +162,7 @@ export function buildPrintableHtml(
 <html>
 <head>
 <meta charset="utf-8">
-<title>${script.title || 'Сценарий'}</title>
+<title>${escapeHtml(script.title || 'Сценарий')}</title>
 <style>
   @page { size: A4; margin: 2.5cm 2.5cm 1.25cm 3.75cm; }
   body { font-family: "Courier New", Courier, monospace; font-size: 12pt; line-height: 1.125; color: #000; margin: 0; }
