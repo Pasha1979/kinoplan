@@ -1,4 +1,4 @@
-# CONTEXT_CHECKPOINT (автоген) · 2026-11-29 22:32 · `main` · cebbee5 Удалён мёртвый @vitest/browser-playwright 
+# CONTEXT_CHECKPOINT (автоген) · 2026-11-29 22:44 · `fix/audit-sprint-3` · 1579a7e T-269: автоматизации из окружения — TODO-р
 > Страховка внутри сессии. Перед ответвлением/сменой модуля/потерей нити: npm run brain:checkpoint
 
 ## Текущая задача

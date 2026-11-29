@@ -274,6 +274,22 @@ export const projectService = {
 
   // Удаление с возможностью отмены: снапшот → удаление → тост «Отменить» (10 сек)
   async deleteProjectWithUndo(projectId: string, signal?: AbortSignal): Promise<void> {
+    // T-270: тексты живут в script-content:{id} и лениво грузятся — снапшот
+    // без content при undo потерял бы ВСЕ тексты проекта. Догружаем до удаления.
+    await Promise.all(
+      useScriptStore.getState().scripts
+        .filter((s) => s.projectId === projectId)
+        .map((s) => useScriptStore.getState().ensureContentLoaded(s.id))
+    )
+    // Нельзя удалять то, что не сможем восстановить
+    const { contentErrors } = useScriptStore.getState()
+    const unreadable = useScriptStore.getState().scripts
+      .filter((s) => s.projectId === projectId && contentErrors[s.id])
+    if (unreadable.length) {
+      useToastStore.getState().showToast('Не удалось прочитать тексты сценариев — удаление отменено', 'error')
+      throw new Error('Не удалось прочитать тексты сценариев — удаление отменено')
+    }
+
     const proj = useNormalizedProjectStore.getState().projects[projectId]
     const normScenes = useNormalizedProjectStore.getState().scenes
     const scenesSnapshot = Object.values(normScenes).filter((s) => s.projectId === projectId)
@@ -359,6 +375,16 @@ export const projectService = {
           .filter((s) => s.projectId === projectId)
           .map((s) => useScriptStore.getState().ensureContentLoaded(s.id))
       )
+      // T-272: частичный бэкап запрещён — текст не прочитался → отменяем экспорт целиком
+      const { contentErrors } = useScriptStore.getState()
+      const unreadable = useScriptStore.getState().scripts
+        .filter((s) => s.projectId === projectId && contentErrors[s.id])
+      if (unreadable.length) {
+        throw new Error(
+          `Не удалось прочитать тексты сценариев: ${unreadable.map((s) => s.title).join(', ')}. ` +
+          'Экспорт отменён — повторите после перезагрузки'
+        )
+      }
       const projectScripts = useScriptStore.getState().scripts.filter((s) => s.projectId === projectId)
       const exportData = {
         schemaVersion: 2,

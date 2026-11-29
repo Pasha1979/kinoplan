@@ -90,3 +90,37 @@ describe('pouchStorage — усиленные (B7)', () => {
     expect(await pouchStorage.getItem('test-lw')).toBe('v2')
   })
 })
+
+// T-271: сбой чтения PouchDB не должен затирать документ пустой гидрацией
+describe('T-271: getItem пробрасывает не-404, setItem блокируется', () => {
+  it('get {status:500} → getItem реджектится, setItem не пишет, успешный getItem разблокирует', async () => {
+    const mod = await import('./storageService')
+    const db = await mod.getDb()
+    const getSpy = vi.spyOn(db, 'get').mockRejectedValueOnce({ status: 500, message: 'IndexedDB упал' })
+    await expect(pouchStorage.getItem('test-t271')).rejects.toMatchObject({ status: 500 })
+
+    const putSpy = vi.spyOn(db, 'put')
+    await pouchStorage.setItem('test-t271', '{"empty":true}')
+    await mod.flushWrites('test-t271')
+    await new Promise((r) => setTimeout(r, 1500))
+    expect(putSpy.mock.calls.some((c) => (c[0] as { _id?: string })._id === 'test-t271')).toBe(false)
+
+    getSpy.mockRestore()
+    expect(await pouchStorage.getItem('test-t271')).toBeNull()
+    await pouchStorage.setItem('test-t271', 'real-value')
+    await mod.flushWrites('test-t271')
+    expect(await pouchStorage.getItem('test-t271')).toBe('real-value')
+    putSpy.mockRestore()
+  })
+
+  it('get {status:404} → getItem возвращает null, запись разрешена', async () => {
+    const mod = await import('./storageService')
+    const db = await mod.getDb()
+    const getSpy = vi.spyOn(db, 'get').mockRejectedValueOnce({ status: 404 })
+    expect(await pouchStorage.getItem('test-t404')).toBeNull()
+    getSpy.mockRestore()
+    await pouchStorage.setItem('test-t404', 'after-404')
+    await mod.flushWrites('test-t404')
+    expect(await pouchStorage.getItem('test-t404')).toBe('after-404')
+  })
+})

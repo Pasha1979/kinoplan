@@ -4,7 +4,7 @@ import { useToastStore } from '../store/toastStore'
 
 let dbPromise: Promise<PouchDB.Database> | null = null
 
-function getDb(): Promise<PouchDB.Database> {
+export function getDb(): Promise<PouchDB.Database> {
   if (!dbPromise) {
     dbPromise = (async () => {
       if (typeof indexedDB === 'undefined') {
@@ -155,6 +155,17 @@ export function removeScriptContent(id: string): void {
   void pouchStorage.removeItem(scriptContentKey(id))
 }
 
+// T-271: имена документов, чьё чтение упало с не-404 ошибкой.
+// Запись в такой документ блокируем, пока чтение не восстановится —
+// иначе пустая гидрация первым же setItem затрёт реальные данные.
+const failedReads = new Set<string>()
+let storageWarned = false
+function warnStorageBlocked(): void {
+  if (storageWarned) return
+  storageWarned = true
+  useToastStore.getState().showToast('Хранилище недоступно — изменения не сохраняются, перезагрузите страницу', 'error')
+}
+
 export const pouchStorage: StateStorage = {
   getItem: async (name) => {
     // Незаписанные изменения важнее диска — read-after-write consistency
@@ -162,17 +173,32 @@ export const pouchStorage: StateStorage = {
     if (pending !== undefined) return pending
     try {
       const doc = (await (await getDb()).get(name)) as StoreDoc
+      failedReads.delete(name)
       return doc.value
-    } catch {
-      const legacy = localStorage.getItem(name)
-      if (legacy) {
-        putDoc(name, legacy).catch(() => {})
-        return legacy
+    } catch (e) {
+      // 404 = документа нет — штатный путь (legacy localStorage или null)
+      if (e && typeof e === 'object' && (e as { status?: number }).status === 404) {
+        failedReads.delete(name)
+        const legacy = localStorage.getItem(name)
+        if (legacy) {
+          putDoc(name, legacy).catch(() => {})
+          return legacy
+        }
+        return null
       }
-      return null
+      // T-271: прочие ошибки БД пробрасываем — гидрация получит исключение,
+      // а setItem ниже не даст пустому состоянию затереть реальный документ
+      failedReads.add(name)
+      warnStorageBlocked()
+      throw e
     }
   },
   setItem: (name, value) => {
+    if (failedReads.has(name)) {
+      console.warn('storage write blocked — чтение этого документа падало:', name)
+      warnStorageBlocked()
+      return Promise.resolve()
+    }
     pendingWrites.set(name, value)
     scheduleWrite(name)
     return Promise.resolve()

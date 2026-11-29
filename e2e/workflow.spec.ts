@@ -29,7 +29,7 @@ async function pasteText(page: Page, text: string) {
 
 // C10: перезагрузка сохраняет статус и заметку сцены
 test('перезагрузка: редакционный статус и заметка сцены переживают reload', async ({ page }) => {
-  await openFreshEditor(page, `E2E PersistSt ${Date.now()}`)
+  const editor = await openFreshEditor(page, `E2E PersistSt ${Date.now()}`)
   await editor.click()
   await page.keyboard.type('ИНТ. ДОМ - ДЕНЬ')
   await page.waitForTimeout(1200)
@@ -66,7 +66,7 @@ test('перезагрузка: редакционный статус и зам�
 // C11: навигатор — фильтры и стрелки
 // T-216 область: навигатор
 test('навигатор: фильтр по типу сцены + стрелки листания', async ({ page }) => {
-  await openFreshEditor(page, `E2E NavF ${Date.now()}`)
+  const editor = await openFreshEditor(page, `E2E NavF ${Date.now()}`)
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
   await pasteText(page,
     '1. ИНТ. ДОМ - ДЕНЬ\n\nДействие.\n\n2. ЭКСТ. УЛИЦА - НОЧЬ\n\nДействие.\n\n3. ИНТ. ОФИС - ДЕНЬ\n\nДействие.')
@@ -145,7 +145,7 @@ test('разработка: «Найти дубли» объединяет ИВ�
 // C13: разбивка — тег сцены мостится и отображается
 // T-216 область: разбивка
 test('разбивка: добавление тега к сцене отображается в матрице', async ({ page }) => {
-  await openFreshEditor(page, `E2E Brk ${Date.now()}`)
+  const editor = await openFreshEditor(page, `E2E Brk ${Date.now()}`)
   await editor.click()
   await page.keyboard.type('ИНТ. ДОМ - ДЕНЬ')
   await page.waitForTimeout(1500)
