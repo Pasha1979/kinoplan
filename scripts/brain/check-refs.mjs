@@ -6,6 +6,8 @@ const DOCS=['.windsurfrules'];
 const v4='_ai_workspace/v4';
 for(const f of readdirSync(v4)){if(/^0[0134567]_.*\.md$/.test(f))DOCS.push(join(v4,f))}
 for(const f of readdirSync('.windsurf/workflows')){if(f.endsWith('.md'))DOCS.push(join('.windsurf/workflows',f))}
+// T-267: реестры — тоже доки: ссылки реестр→реестр (I↔T↔D) проверяются так же
+for(const f of readdirSync('_ai_workspace/_extracted')){if(f.endsWith('.md'))DOCS.push(join('_ai_workspace/_extracted',f))}
 // определённые ID из реестров _extracted
 const DEF={I:new Set(),R:new Set(),T:new Set(),D:new Set(),Q:new Set(),L:new Set()};
 const REGS={ideas:'I',rules:'R',tasks:'T',decisions:'D',questions:'Q',lessons:'L'};

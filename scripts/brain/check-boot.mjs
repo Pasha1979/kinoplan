@@ -6,15 +6,16 @@ const V4='_ai_workspace/v4';
 const cfg=(()=>{try{return JSON.parse(readFileSync('_ai_workspace/brain.config.json','utf8')).boot||{}}catch{return{}}})();
 const BUDGET=+(process.env.BOOT_BUDGET||cfg.budget||8000);
 const FILES=cfg.files||['SESSION_HANDOFF.md','CONTEXT_CHECKPOINT.md','00_ВИДЕНИЕ.md','TARGET_STATE.md','02_СТАТУС.md','04_ПРАВИЛА.md','01_ПЛАН.md#СЕЙЧАС'];
-const parts=[];
+const parts=[],missing=[];
 for(const spec of FILES){
  const [f,sec]=spec.split('#');
- if(!existsSync(`${V4}/${f}`)){parts.push([f,0]);continue}
+ if(!existsSync(`${V4}/${f}`)){parts.push([f,0]);missing.push(f);continue}
  const t=readFileSync(`${V4}/${f}`,'utf8');
  if(!sec)parts.push([f,t.length]);
- else if(sec==='СЕЙЧАС'){const m=t.match(/## 🔴 СЕЙЧАС[\s\S]*?(?=\n## (?!🔴)|$)/);parts.push([`${f} «СЕЙЧАС»`,(m?m[0]:'').length])}
- else{const re=new RegExp(`## [^\n]*${sec}[^\n]*[\\s\\S]*?(?=\\n## |$)`);const m=t.match(re);parts.push([`${f} «${sec}»`,(m?m[0]:'').length])}
+ else if(sec==='СЕЙЧАС'){const m=t.match(/## 🔴 СЕЙЧАС[\s\S]*?(?=\n## (?!🔴)|$)/);parts.push([`${f} «СЕЙЧАС»`,(m?m[0]:'').length]);if(!m)missing.push(`${f}#${sec}`)}
+ else{const re=new RegExp(`## [^\n]*${sec}[^\n]*[\\s\\S]*?(?=\\n## |$)`);const m=t.match(re);parts.push([`${f} «${sec}»`,(m?m[0]:'').length]);if(!m)missing.push(`${f}#${sec}`)}
 }
+for(const s of missing)console.log(`   ⚠️ check-boot: секция не найдена — ${s}`);
 const total=parts.reduce((s,[,n])=>s+n,0);
 const max=Math.max(...parts.map(([,n])=>n));
 for(const [f,n] of parts){
