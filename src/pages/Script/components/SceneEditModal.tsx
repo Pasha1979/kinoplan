@@ -68,7 +68,9 @@ function findSceneEls(blocks: Element[], sceneNumber: string, fallbackIndex: num
       if (headNum === num) { startEl = el; break }
     }
   }
-  if (!startEl && headers[fallbackIndex]) startEl = headers[fallbackIndex]
+  // T-277: индексный fallback только в легаси-пути (без sceneId) — иначе при рассинхроне
+  // вырезается чужая сцена (доска вызывает с fallbackIndex=0 → резалась первая)
+  if (!startEl && sceneId === undefined && headers[fallbackIndex]) startEl = headers[fallbackIndex]
   if (!startEl) return { startEl: null, endEl: null }
   let endEl: Element | null = null
   const startIdx = blocks.indexOf(startEl)

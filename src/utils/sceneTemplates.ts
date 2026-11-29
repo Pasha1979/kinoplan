@@ -40,7 +40,8 @@ export const BUILTIN_SCENE_TEMPLATES: SceneTemplate[] = [
   },
   {
     name: 'Монтаж',
-    html: '<div data-type="scene-header">1. МОНТАЖ — РАЗНОЕ</div>' +
+    // T-276: шапка обязана матчиться SCENE_HEADER_RE — иначе сцена-призрак вне экстрактора
+    html: '<div data-type="scene-header">1. ИНТ-ЭКСТ. МОНТАЖ — ДЕНЬ</div>' +
       action('— первый кадр монтажа.') +
       action('— второй кадр монтажа.') +
       action('— третий кадр монтажа.'),

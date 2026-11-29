@@ -81,6 +81,8 @@ interface SceneNavigatorProps {
   onSceneContextMenu?: (sceneId: string, x: number, y: number) => void
   /** D4: маркеры актов текущей серии (act2|mid|climax → sceneId) */
   actMarkers?: Record<string, string | undefined>
+  /** T-275: запрет drag (режим «Все серии» — индексы списка ≠ индексам scenes скрипта) */
+  reorderDisabled?: boolean
 }
 
 function SceneNavigator({
@@ -103,6 +105,7 @@ function SceneNavigator({
   onUpdateScene,
   onSceneContextMenu,
   actMarkers,
+  reorderDisabled = false,
 }: SceneNavigatorProps) {
   const [filter, setFilter] = useState<'all' | 'ИНТ' | 'ЭКСТ' | 'ПАВ'>('all')
   const [search, setSearch] = useState('')
@@ -902,8 +905,8 @@ function SortableSceneCard(props: Omit<SceneCardProps, 'dragStyle' | 'dragRef' |
               {search || extraFiltersCount > 0 || filter !== 'all' ? 'Ничего не найдено по фильтрам' : 'Нет сцен'}
             </p>
           </div>
-        ) : filter !== 'all' || extraFiltersCount > 0 || search.trim() !== '' ? (
-          // При активном фильтре — plain список без drag-and-drop
+        ) : filter !== 'all' || extraFiltersCount > 0 || search.trim() !== '' || reorderDisabled ? (
+          // При активном фильтре или запрещённом reorder — plain список без drag-and-drop
           renderSceneRows((scene, timing) => {
             const isActive = activeSceneId === scene.id
             const isExpanded = expandedScenes.has(scene.id)

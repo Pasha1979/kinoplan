@@ -161,13 +161,15 @@ export function mergeScenes(editor: Ed, pos: number, dir: 'prev' | 'next'): bool
   const other = dir === 'next' ? ranges[hit.index + 1] : ranges[hit.index - 1]
   if (!other) return false
 
-  // Удаляем шапку соседней сцены + её блок состава (если сразу за шапкой)
+  // T-273: при 'prev' удаляем шапку ТЕКУЩЕЙ сцены — её контент вливается
+  // в предыдущую; при 'next' — шапку следующей (контент текущей остаётся первым)
+  const delFrom = dir === 'next' ? other.start : hit.range.start
   const tr = state.tr
-  const headerEnd = other.start + (doc.nodeAt(other.start)?.nodeSize ?? 0)
+  const headerEnd = delFrom + (doc.nodeAt(delFrom)?.nodeSize ?? 0)
   let delTo = headerEnd
   const afterHeader = doc.nodeAt(headerEnd)
   if (afterHeader && afterHeader.type.name === 'sceneCast') delTo += afterHeader.nodeSize
-  tr.delete(other.start, delTo)
+  tr.delete(delFrom, delTo)
   renumberStructural(tr)
   viewOf(editor).dispatch(tr.scrollIntoView())
   return true
@@ -192,6 +194,8 @@ export function sceneHtmlAt(e: Ed, pos: number): string | null {
   const slice = state.doc.slice(hit.range.start, hit.range.end)
   const wrap = document.createElement('div')
   wrap.appendChild(DOMSerializer.fromSchema(state.schema).serializeFragment(slice.content))
+  // T-274: чистый шаблон — без data-scene-id оригинала (иначе вставка даст двойника)
+  wrap.querySelectorAll('[data-scene-id]').forEach((el) => el.removeAttribute('data-scene-id'))
   return wrap.innerHTML
 }
 
@@ -209,7 +213,15 @@ export function insertSceneFromHtml(e: Ed, pos: number, sceneHtml: string): bool
   )
   const dom = new window.DOMParser().parseFromString(numbered, 'text/html')
   const slice = PMDOMParser.fromSchema(state.schema).parseSlice(dom.body)
-  const tr = state.tr.insert(hit.range.end, slice.content)
+  // T-274: шаблон может нести data-scene-id оригинала (старые сохранённые в uiStore) —
+  // каждой вставляемой шапке новый UUID, иначе двойник ломает навигацию/закладки/разбивку
+  const fresh: PMNode[] = []
+  slice.content.forEach((node) => {
+    fresh.push(isHeader(node)
+      ? node.type.create({ ...node.attrs, sceneId: crypto.randomUUID() }, node.content, node.marks)
+      : node.copy(node.content))
+  })
+  const tr = state.tr.insert(hit.range.end, fresh)
   renumberStructural(tr)
   tr.setSelection(TextSelection.near(tr.doc.resolve(Math.min(hit.range.end + 2, tr.doc.content.size))))
   viewOf(e).dispatch(tr.scrollIntoView())

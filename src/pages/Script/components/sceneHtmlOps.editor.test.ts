@@ -4,7 +4,7 @@ import { Editor } from '@tiptap/core'
 import StarterKit from '@tiptap/starter-kit'
 import { SceneHeader, SceneCast, SceneAction, SceneCharacter, SceneDialog, SceneTransition, SceneParenthetical } from '../../../components/tiptap'
 import { replaceSceneInEditor, setEditorContentNoHistory, extractSceneHtml } from './sceneHtmlOps'
-import { spliceSceneHtml } from './SceneEditModal'
+import { extractSceneHtml as extractSceneHtmlModal, spliceSceneHtml } from './SceneEditModal'
 
 const exts = [
   StarterKit.configure({
@@ -143,5 +143,21 @@ describe('setEditorContentNoHistory (T-107)', () => {
     expect(editor.getHTML()).not.toContain('НАПЕЧАТАНО')
     expect(editor.can().undo()).toBe(false)
     editor.destroy()
+  })
+})
+
+// T-277: индексный fallback жив только в легаси-пути (без sceneId)
+describe('findSceneEls fallback (T-277)', () => {
+  it('sceneId передан и не найден → extract пусто, первая сцена не трогается', () => {
+    expect(extractSceneHtmlModal(DOC, '999', 0, 'missing-id')).toBe('')
+  })
+
+  it('sceneId передан и не найден → splice — no-op, контент не изменился', () => {
+    expect(spliceSceneHtml(DOC, '999', 0, '<div data-type="scene-header">9. X</div>', 'missing-id')).toBe(DOC)
+  })
+
+  it('легаси без sceneId — fallback по индексу жив (вторая сцена)', () => {
+    expect(extractSceneHtmlModal(DOC, '999', 1)).toContain('Сцена 2.')
+    expect(extractSceneHtmlModal(DOC, '999', 1)).not.toContain('Сцена 3.')
   })
 })

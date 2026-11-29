@@ -772,6 +772,8 @@ export default function ScriptPage() {
 
   /** Перестановка сцены с проверкой сценарного дня: конфликт → диалог с рекомендацией. */
   const requestSceneReorder = useCallback((fromIndex: number, toIndex: number) => {
+    // T-275: в режиме «Все серии» индексы навигатора не совпадают с scenes — стоп
+    if (viewAllSeries) return
     const sc = scenes[fromIndex]
     if (!sc || !storyDaysEnabled(project) || sc.storyDay?.kind !== 'normal' || sc.storyDay.value == null) {
       handleSceneReorder(fromIndex, toIndex)
@@ -785,7 +787,7 @@ export default function ScriptPage() {
     const analysis = analyzeSceneMove(sc, prev, next)
     if (analysis.fits) handleSceneReorder(fromIndex, toIndex)
     else setMoveConflict({ scene: sc, fromIndex, toIndex, analysis })
-  }, [scenes, project, handleSceneReorder])
+  }, [scenes, project, handleSceneReorder, viewAllSeries])
 
   /** Пересчёт дней: применяет план — переписывает токены дня в шапках текущей серии. */
   const applyRenumber = useCallback(() => {
@@ -1225,6 +1227,7 @@ export default function ScriptPage() {
               onUpdateScene={handleUpdateScene}
               onSceneContextMenu={(sceneId, x, y) => setNavCtxMenu({ sceneId, x, y })}
               actMarkers={actMarkersByEp[currentSeries]}
+              reorderDisabled={viewAllSeries}
             />}
 
             {/* ─── Split Screen container ─── */}

@@ -5,7 +5,10 @@ import { createTestEditor } from '../test-utils/createTestEditor'
 import {
   allSceneRanges, sceneAtPos, nextLetteredNumber,
   duplicateScene, splitScene, mergeScenes, deleteScene, moveScene,
+  sceneHtmlAt, insertSceneFromHtml,
 } from './sceneOps'
+import { BUILTIN_SCENE_TEMPLATES } from './sceneTemplates'
+import { extractScenesFromDocument } from './sceneExtractor'
 
 const DOC = [
   '<div data-type="scene-header">5. ИНТ. ДОМ — ДЕНЬ</div>',
@@ -353,4 +356,109 @@ describe('sceneOps — согласованная нумерация после 
     expect(headers(e)).toEqual(before)
     e.destroy()
   })
+})
+
+// T-273: merge 'prev' — удаляется шапка ТЕКУЩЕЙ, её контент вливается в предыдущую
+describe('T-273: merge prev — контент вливается в предыдущую сцену', () => {
+  const DOC3 = [
+    '<div data-type="scene-header">1. ИНТ. ЛОК1 — ДЕНЬ</div>',
+    '<div data-type="scene-action">действие1</div>',
+    '<div data-type="scene-header">2. ИНТ. ЛОК2 — ДЕНЬ</div>',
+    '<div data-type="scene-action">действие2</div>',
+    '<div data-type="scene-header">3. ИНТ. ЛОК3 — ДЕНЬ</div>',
+    '<div data-type="scene-action">действие3</div>',
+  ].join('')
+
+  it('курсор в сцене 2: обе первые сцены склеены под шапкой ЛОК1, undo атомарен', () => {
+    const e = createTestEditor({ content: DOC3 })
+    expect(mergeScenes(e, posInScene(e, 1), 'prev')).toBe(true)
+    const h = headers(e)
+    expect(h).toEqual(['1. ИНТ. ЛОК1 — ДЕНЬ', '2. ИНТ. ЛОК3 — ДЕНЬ'])
+    const txt = e.state.doc.textContent
+    const i1 = txt.indexOf('действие1'), i2 = txt.indexOf('действие2')
+    const h3 = txt.indexOf('ЛОК3'), i3 = txt.indexOf('действие3')
+    // действие1 и действие2 оба ДО шапки ЛОК3 (внутри первой сцены)
+    expect(i1).toBeGreaterThanOrEqual(0)
+    expect(i2).toBeGreaterThan(i1)
+    expect(i2).toBeLessThan(h3)
+    expect(i3).toBeGreaterThan(h3)
+    // один undo — все 3 сцены с исходными текстами обратно
+    e.commands.undo()
+    expect(headers(e)).toHaveLength(3)
+    const t2 = e.state.doc.textContent
+    expect(t2).toContain('действие1'); expect(t2).toContain('действие2'); expect(t2).toContain('действие3')
+    expect(t2).toContain('ЛОК2')
+    e.destroy()
+  })
+
+  it('cast-блок ТЕКУЩЕЙ сцены удаляется, cast предыдущей сохраняется', () => {
+    const e = ed([
+      '<div data-type="scene-header">1. ИНТ. ЛОК1 — ДЕНЬ</div>',
+      '<div data-type="scene-cast">ИВАН</div>',
+      '<div data-type="scene-action">действие1</div>',
+      '<div data-type="scene-header">2. ИНТ. ЛОК2 — ДЕНЬ</div>',
+      '<div data-type="scene-cast">ПЁТР</div>',
+      '<div data-type="scene-action">действие2</div>',
+    ].join(''))
+    expect(mergeScenes(e, posInScene(e, 1), 'prev')).toBe(true)
+    const txt = e.state.doc.textContent
+    expect(txt).toContain('ИВАН')
+    expect(txt).not.toContain('ПЁТР')
+    expect(txt).toContain('действие2')
+    e.destroy()
+  })
+})
+
+// T-274: вставка из шаблона — у каждой шапки свой UUID, data-scene-id не дублируется
+describe('T-274: вставка из шаблона — уникальные sceneId', () => {
+  it('sceneHtmlAt → insertSceneFromHtml: все шапки с уникальными sceneId', () => {
+    const e = ed()
+    const srcIds = allSceneRanges(e.state.doc).map((r) => r.sceneId)
+    const html = sceneHtmlAt(e, posInScene(e, 0))!
+    expect(insertSceneFromHtml(e, posInScene(e, 0), html)).toBe(true)
+    const ids = allSceneRanges(e.state.doc).map((r) => r.sceneId)
+    expect(ids.every(Boolean)).toBe(true)
+    expect(new Set(ids).size).toBe(ids.length)
+    // вставка в конец сцены 0 → новая сцена вторая; id оригиналов не изменились
+    expect(ids[0]).toBe(srcIds[0])
+    expect(ids.slice(2)).toEqual(srcIds.slice(1))
+    expect(srcIds).not.toContain(ids[1])
+    e.destroy()
+  })
+
+  it('«старый» шаблон с data-scene-id существующей сцены → новый UUID, дублей нет', () => {
+    const e = ed()
+    const srcId = allSceneRanges(e.state.doc)[0].sceneId!
+    const stale = `<div data-type="scene-header" data-scene-id="${srcId}">1. ИНТ. ЧУЖАЯ — ДЕНЬ</div><div data-type="scene-action">x</div>`
+    expect(insertSceneFromHtml(e, posInScene(e, 0), stale)).toBe(true)
+    const ids = allSceneRanges(e.state.doc).map((r) => r.sceneId)
+    expect(new Set(ids).size).toBe(ids.length)
+    e.destroy()
+  })
+
+  it('в HTML из sceneHtmlAt нет data-scene-id (чистый шаблон)', () => {
+    const e = ed()
+    const html = sceneHtmlAt(e, posInScene(e, 0))!
+    expect(html).not.toContain('data-scene-id')
+    e.destroy()
+  })
+})
+
+// T-276: регрессия — каждый встроенный шаблон виден и хирургии, и экстрактору
+describe('T-276: все встроенные шаблоны валидны', () => {
+  for (const t of BUILTIN_SCENE_TEMPLATES) {
+    it(`шаблон «${t.name}»: allSceneRanges == extractScenesFromDocument == 2`, () => {
+      const e = ed('<div data-type="scene-header">1. ИНТ. БАЗА — ДЕНЬ</div><div data-type="scene-action">x</div>')
+      expect(insertSceneFromHtml(e, posInScene(e, 0), t.html)).toBe(true)
+      const byOps = allSceneRanges(e.state.doc).length
+      const byExtractor = extractScenesFromDocument({
+        doc: e.state.doc, precisePagesFallback: 1, timingSystem: 'page', genreCoefficient: 1,
+      }).scenes.length
+      expect(byOps).toBe(2)
+      expect(byExtractor).toBe(2)
+      const nums = new Set(allSceneRanges(e.state.doc).map((r) => r.number))
+      expect(nums.size).toBe(2)
+      e.destroy()
+    })
+  }
 })

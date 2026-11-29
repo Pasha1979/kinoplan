@@ -10,6 +10,7 @@ import type {
 import { extractSceneHtml } from './sceneHtmlOps'
 import { SceneTextEditor } from './SceneDetailModal'
 import { findCharDuplicates, norm, type DupPair } from './charMerge'
+import { mergeImportedNames } from './devImport'
 import { findLocDuplicates, type LocDupPair } from './locMerge'
 import { countDialogues } from './devDelete'
 import ContextMenu from '../../Home/ContextMenu'
@@ -180,31 +181,18 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
     ids.reduce((min, id) => Math.min(min, sceneOrder.get(id) ?? Infinity), Infinity)
 
   /* ── Импорт ── */
+  // T-278: иммутабельно — элементы стора заморожены (immer), мутация бросала TypeError
   const importChars = () => {
-    const existing = new Set(dev.characters.map((c) => norm(c.name)))
-    const fresh: DevCharacter[] = [...dev.characters]
-    charNamesInText.forEach((sceneIds, name) => {
-      if (existing.has(name)) {
-        const cur = fresh.find((c) => norm(c.name) === name)
-        if (cur) cur.sceneIds = sceneIds
-      } else {
-        fresh.push({ id: uid(), name, type: 'secondary', sceneIds })
-      }
+    setDev({
+      characters: mergeImportedNames(dev.characters, charNamesInText,
+        (name, sceneIds) => ({ id: uid(), name, type: 'secondary', sceneIds })),
     })
-    setDev({ characters: fresh })
   }
   const importLocs = () => {
-    const existing = new Set(dev.locations.map((l) => norm(l.name)))
-    const fresh: DevLocation[] = [...dev.locations]
-    locNamesInText.forEach((sceneIds, name) => {
-      if (existing.has(name)) {
-        const cur = fresh.find((l) => norm(l.name) === name)
-        if (cur) cur.sceneIds = sceneIds
-      } else {
-        fresh.push({ id: uid(), name, sceneIds })
-      }
+    setDev({
+      locations: mergeImportedNames(dev.locations, locNamesInText,
+        (name, sceneIds) => ({ id: uid(), name, sceneIds })),
     })
-    setDev({ locations: fresh })
   }
 
   /* ── Фильтры + сортировка ── */
