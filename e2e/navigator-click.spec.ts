@@ -18,6 +18,7 @@ async function openFreshEditor(page: Page, projectName: string) {
   return editor
 }
 
+// T-216 область: навигатор
 test('навигатор: клик по карточке сцены скроллит сценарий к ней', async ({ page }) => {
   const editor = await openFreshEditor(page, `E2E NavClick ${Date.now()}`)
 

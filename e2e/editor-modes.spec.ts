@@ -28,6 +28,7 @@ async function pasteText(page: Page, editor: ReturnType<typeof page.locator>, te
 }
 
 // C6: поиск + замена через UI
+// T-216 область: поиск UI
 test('поиск и замена: находит кириллицу, заменяет все вхождения', async ({ page }) => {
   const editor = await openFreshEditor(page, `E2E Search ${Date.now()}`)
   await pasteText(page, editor, '1. ИНТ. ДОМ - ДЕНЬ\n\nИВАН идёт по дому. Иван садится.')
@@ -58,6 +59,7 @@ test('поиск и замена: находит кириллицу, замен�
 })
 
 // C7: split-screen — правка во втором окне → честный статус сохранения
+// T-216 область: split-screen
 test('split-screen: правка справа → статус «Сохранение…»/сохранено', async ({ page }) => {
   const editor = await openFreshEditor(page, `E2E Split ${Date.now()}`)
   await editor.click()
@@ -87,6 +89,7 @@ test('split-screen: правка справа → статус «Сохране�
 })
 
 // C8: focus/dialogue/POV режимы
+// T-216 область: режимы
 test('режимы: Focus прячет панели, Dialogue выбирает персонажа, POV фильтрует', async ({ page }) => {
   const editor = await openFreshEditor(page, `E2E Modes ${Date.now()}`)
   await pasteText(page, editor, '1. ИНТ. ДОМ - ДЕНЬ\n\nИВАН\nПривет!\n\n2. ЭКСТ. ДВОР - НОЧЬ\n\nМАША\nОтвет!')
@@ -121,6 +124,7 @@ test('режимы: Focus прячет панели, Dialogue выбирает �
 })
 
 // C9: авто-типографика при наборе + Shift+Enter мягкий перенос
+// T-216 область: типографика
 test('авто-типографика: «--»→«—» при наборе, Shift+Enter без смены блока', async ({ page }) => {
   const editor = await openFreshEditor(page, `E2E Typo ${Date.now()}`)
   await editor.click()

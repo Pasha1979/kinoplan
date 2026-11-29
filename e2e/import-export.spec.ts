@@ -50,6 +50,7 @@ async function makeDocx(text: string): Promise<string> {
 }
 
 // C1: round-trip — экспорт JSON → импорт → сцены и статусы идентичны
+// T-216 область: round-trip импорт/экспорт
 test('round-trip: экспорт → импорт проекта сохраняет контент и статусы', async ({ page }) => {
   const projectName = `E2E Round ${Date.now()}`
   const marker = `RT_${Date.now()}`
@@ -104,6 +105,7 @@ test('round-trip: экспорт → импорт проекта сохраня�
 })
 
 // C2: DOCX-импорт — валидный файл
+// T-216 область: DOCX-импорт
 test('DOCX-импорт: валидный файл → сцены в редакторе', async ({ page }) => {
   const docxPath = await makeDocx('1. ИНТ. ОФИС - ДЕНЬ\n\nИВАН\nПривет!\n\n2. ЭКСТ. УЛИЦА - НОЧЬ')
   await openFreshEditor(page, `E2E Docx ${Date.now()}`)
@@ -138,6 +140,7 @@ test('DOCX-импорт: битый файл → тост ошибки, прил
 
 // C4: титул — правка → печатный HTML (PDF-экспорт) содержит титульный лист.
 // .doc-экспорт содержит только сцены — титул идёт через кнопку «PDF» (printHtmlAsPdf).
+// T-216 область: титул
 test('титул: правка титульной страницы → в печатном HTML есть название', async ({ page }) => {
   await openFreshEditor(page, `E2E Title ${Date.now()}`)
   const editor = await createScript(page)
@@ -152,7 +155,7 @@ test('титул: правка титульной страницы → в печ
   await titleInput.fill('МОЙ ФИЛЬМ-ТЕСТ')
 
   // Переключатель «Печатать» — включить если выключен
-  const printToggle = page.getByText('Не печатать').or(page.getByText('Печатать'))
+  void page.getByText('Не печатать').or(page.getByText('Печатать'))
   if (await page.getByText('Не печатать').first().isVisible().catch(() => false)) {
     await page.getByText('Не печатать').first().click()
   }
@@ -194,6 +197,7 @@ test('титул: правка титульной страницы → в печ
 })
 
 // C5: бэкап — настройки → «Скачать» → файл скачивается
+// T-216 область: бэкап
 test('бэкап: настройки проекта → резервная копия скачивается', async ({ page }) => {
   const projectName = `E2E Backup ${Date.now()}`
   await openFreshEditor(page, projectName)
