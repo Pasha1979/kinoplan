@@ -219,3 +219,137 @@ describe('useScriptEditorLogic: спецсимволы и Shift+Enter', () => {
     unmount()
   })
 })
+
+// ─── T-279: НАТ и смешанные типы — детект и автонумерация ──────────────────
+describe('useScriptEditorLogic: НАТ и смешанные типы (T-279)', () => {
+  it('film: «НАТ. УЛИЦА — ДЕНЬ» → «1. НАТ. УЛИЦА — ДЕНЬ»', async () => {
+    const { result, unmount } = renderHook(() => useScriptEditorLogic({ ...baseOpts, projectType: 'film' }))
+    await act(async () => {})
+    const editor = result.current.editor!
+    act(() => {
+      editor.commands.setContent('<div data-type="scene-header"></div>')
+      editor.commands.insertContent('НАТ. УЛИЦА — ДЕНЬ')
+    })
+    await act(async () => { await new Promise((r) => setTimeout(r, 150)) })
+    expect(editor.state.doc.firstChild?.textContent).toMatch(/^1\.\s*НАТ\.\s*УЛИЦА/)
+    unmount()
+  })
+
+  it('«НАТ/ИНТ. МАШИНА — ДЕНЬ» детектится как шапка и нумеруется', async () => {
+    const { result, unmount } = renderHook(() => useScriptEditorLogic({ ...baseOpts, projectType: 'film' }))
+    await act(async () => {})
+    const editor = result.current.editor!
+    act(() => {
+      editor.commands.setContent('<div data-type="scene-action"></div>')
+      editor.commands.insertContent('НАТ/ИНТ. МАШИНА — ДЕНЬ')
+    })
+    await act(async () => { await new Promise((r) => setTimeout(r, 150)) })
+    expect(editor.state.doc.firstChild?.type.name).toBe('sceneHeader')
+    expect(editor.state.doc.firstChild?.textContent).toMatch(/^\d+\.\s*НАТ\/ИНТ\./)
+    unmount()
+  })
+
+  it('serial (серия 2): «НАТ. …» → «2-1. НАТ. …», «5. НАТ. …» → «2-5. НАТ. …»', async () => {
+    const { result, unmount } = renderHook(() =>
+      useScriptEditorLogic({ ...baseOpts, projectType: 'serial', currentSeries: 2 })
+    )
+    await act(async () => {})
+    const editor = result.current.editor!
+    act(() => {
+      editor.commands.setContent('<div data-type="scene-header"></div>')
+      editor.commands.insertContent('НАТ. УЛИЦА — ДЕНЬ')
+    })
+    await act(async () => { await new Promise((r) => setTimeout(r, 150)) })
+    expect(editor.state.doc.firstChild?.textContent).toMatch(/^2-1\.\s*НАТ\./)
+    unmount()
+
+    const t2 = renderHook(() =>
+      useScriptEditorLogic({ ...baseOpts, projectType: 'serial', currentSeries: 2 })
+    )
+    await act(async () => {})
+    const editor2 = t2.result.current.editor!
+    act(() => {
+      editor2.commands.setContent('<div data-type="scene-header"></div>')
+      editor2.commands.insertContent('5. НАТ. УЛИЦА — ДЕНЬ')
+    })
+    await act(async () => { await new Promise((r) => setTimeout(r, 150)) })
+    expect(editor2.state.doc.firstChild?.textContent).toMatch(/^2-5\.\s*НАТ\./)
+    t2.unmount()
+  })
+
+  it('«ИНТРИГА героя» в действии НЕ становится шапкой (ложный детект)', async () => {
+    const { result, unmount } = renderHook(() => useScriptEditorLogic(baseOpts))
+    await act(async () => {})
+    const editor = result.current.editor!
+    act(() => { editor.commands.setContent('<div data-type="scene-action"></div>') })
+    act(() => { editor.commands.insertContent('ИНТРИГА героя') })
+    await act(async () => { await new Promise((r) => setTimeout(r, 150)) })
+    expect(editor.state.doc.firstChild?.type.name).toBe('sceneAction')
+    unmount()
+  })
+
+  it('round-trip: «1. ИНТ/ЭКСТ. ДОМ — ДЕНЬ» → экстрактор видит сцену типа ИНТ-ЭКСТ', async () => {
+    const { createTestEditor } = await import('../test-utils/createTestEditor')
+    const { extractScenesFromDocument } = await import('../utils/sceneExtractor')
+    const e = createTestEditor({ content: '<div data-type="scene-header">1. ИНТ/ЭКСТ. ДОМ — ДЕНЬ</div>' })
+    const scenes = extractScenesFromDocument({
+      doc: e.state.doc, forcedPages: 1.0, precisePagesFallback: 1.0,
+      timingSystem: 'page', genreCoefficient: 1.0,
+    }).scenes
+    expect(scenes).toHaveLength(1)
+    expect(scenes[0].type).toBe('ИНТ-ЭКСТ')
+    e.destroy()
+  })
+})
+
+// ─── T-283: авто-переход к составу не плодит дубли cast ────────────────────
+describe('useScriptEditorLogic: авто-переход к составу без дублей (T-283)', () => {
+  it('шапка + существующий sceneCast → переход в него, второго cast нет', async () => {
+    const { result, unmount } = renderHook(() => useScriptEditorLogic(baseOpts))
+    await act(async () => {})
+    const editor = result.current.editor!
+    act(() => {
+      editor.commands.setContent(
+        '<div data-type="scene-header">1. ИНТ. ДОМ — ДЕНЬ</div><div data-type="scene-cast">ИВАН</div>')
+    })
+    // перенабор точки в конце шапки → триггер авто-перехода
+    act(() => {
+      editor.commands.setTextSelection(posInside(editor, 'sceneHeader'))
+      editor.commands.insertContent('.')
+    })
+    await act(async () => { await new Promise((r) => setTimeout(r, 150)) })
+    const casts = blockTypes(editor).filter((t) => t === 'sceneCast')
+    expect(casts).toHaveLength(1)
+    expect(editor.state.doc.textContent).toContain('ИВАН')
+    // курсор ушёл в cast-блок
+    expect(editor.state.selection.$from.node().type.name).toBe('sceneCast')
+    unmount()
+  })
+
+  it('шапка без cast → авто-переход создаёт cast (регрессия)', async () => {
+    const { result, unmount } = renderHook(() => useScriptEditorLogic(baseOpts))
+    await act(async () => {})
+    const editor = result.current.editor!
+    act(() => {
+      editor.commands.setContent('<div data-type="scene-header">1. ИНТ. ДОМ — ДЕНЬ</div>')
+      editor.commands.setTextSelection(posInside(editor, 'sceneHeader'))
+      editor.commands.insertContent('.')
+    })
+    await act(async () => { await new Promise((r) => setTimeout(r, 150)) })
+    expect(blockTypes(editor)).toContain('sceneCast')
+    unmount()
+  })
+
+  it('Enter в шапке-последнем блоке документа → не бросает, создаёт cast', async () => {
+    const { result, unmount } = renderHook(() => useScriptEditorLogic(baseOpts))
+    await act(async () => {})
+    const editor = result.current.editor!
+    act(() => {
+      editor.commands.setContent('<div data-type="scene-header">1. ИНТ. ДОМ — ДЕНЬ</div>')
+      editor.commands.setTextSelection(posInside(editor, 'sceneHeader'))
+    })
+    expect(() => enter(editor)).not.toThrow()
+    expect(blockTypes(editor)).toContain('sceneCast')
+    unmount()
+  })
+})

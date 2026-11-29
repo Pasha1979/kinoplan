@@ -22,7 +22,8 @@ export interface ScreenplayBlock {
   content: string
 }
 
-const HEADER_PATTERN = new RegExp(`^(${SCENE_NUMBER}\\.\\s*)?(ИНТ\\.|ЭКСТ\\.|ИНТ-ЭКСТ\\.|ИНТ-НАТ\\.|ПАВ\\.|НАТ\\.|НАТ\\/ИНТ\\.|ИНТ\\/НАТ\\.)`, 'i')
+// T-284: все 9 типов шапки (добавлен ИНТ/ЭКСТ — мёртвая ветка экстрактора теперь живая)
+const HEADER_PATTERN = new RegExp(`^(${SCENE_NUMBER}\\.\\s*)?(ИНТ\\.|ЭКСТ\\.|ИНТ-ЭКСТ\\.|ИНТ-НАТ\\.|ПАВ\\.|НАТ\\.|НАТ\\/ИНТ\\.|ИНТ\\/НАТ\\.|ИНТ\\/ЭКСТ\\.)`, 'i')
 
 const TRANSITION_PATTERN = /^(РАССВЕТ|ЗАТЕМНЕНИЕ|ПЕРЕХОД|СМЕНА|CUT TO|FADE IN|FADE OUT|DISSOLVE TO)$/i
 

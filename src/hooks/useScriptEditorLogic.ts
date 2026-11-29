@@ -31,6 +31,10 @@ import { sanitizeHtml, sanitizePlainText, isScreenplayContent } from '../utils/p
 import { createSearchPlugin } from './useScriptSearch'
 import { useMultiCursor } from './useMultiCursor'
 import { SCENE_NUMBER } from '../utils/sceneNumber'
+
+// T-279: полный список типов шапки (9) — единый источник для детекта и автонумерации.
+// Точка после типа обязательна во всех паттернах («ИНТ» внутри «ИНТРИГА» не шапка).
+const SCENE_TYPE_ALT = 'ИНТ-ЭКСТ|ИНТ-НАТ|НАТ/ИНТ|ИНТ/НАТ|ИНТ/ЭКСТ|ИНТ|ЭКСТ|ПАВ|НАТ'
 import { centerCursorBlock } from '../utils/typewriterScroll'
 import { RU_TO_EN_REPLACEMENTS, EN_TO_RU_REPLACEMENTS } from '../utils/formatRules'
 
@@ -265,7 +269,7 @@ export function useScriptEditorLogic(options: UseScriptEditorLogicOptions) {
 
     // --- Определение типа: шапка ---
     if (shouldDetectType) {
-      const headerPattern = new RegExp(`^(${SCENE_NUMBER}\\.\\s*)?(ИНТ\\.|ЭКСТ\\.|ИНТ-ЭКСТ\\.|ПАВ\\.|НАТ\\.)`, 'i')
+      const headerPattern = new RegExp(`^(${SCENE_NUMBER}\\.\\s*)?(?:${SCENE_TYPE_ALT})\\.`, 'i')
       if (headerPattern.test(textContent) && currentType !== 'sceneHeader') {
         editorInstance.chain().setNode('sceneHeader').command(({ tr }) => { tr.setMeta('addToHistory', false); return true }).run()
         return
@@ -339,8 +343,8 @@ export function useScriptEditorLogic(options: UseScriptEditorLogicOptions) {
       const upperText = textContent.toUpperCase()
 
       if (projectType === 'film') {
-        const noNumberPattern = /^(ИНТ\.|ЭКСТ\.|ИНТ-ЭКСТ\.|ПАВ\.)/i
-        const alreadyNumbered = /^\d+\.\s*(ИНТ\.|ЭКСТ\.|ИНТ-ЭКСТ\.|ПАВ\.)/i
+        const noNumberPattern = new RegExp(`^(?:${SCENE_TYPE_ALT})\\.`, 'i')
+        const alreadyNumbered = new RegExp(`^\\d+\\.\\s*(?:${SCENE_TYPE_ALT})\\.`, 'i')
         if (noNumberPattern.test(upperText) && !alreadyNumbered.test(upperText)) {
           const nextNumber = getNextSceneNumber(editorInstance.state.doc)
           const newText = `${nextNumber}. ${upperText}`
@@ -361,10 +365,10 @@ export function useScriptEditorLogic(options: UseScriptEditorLogicOptions) {
       }
 
       if (projectType === 'serial' && currentSeries > 0) {
-        const alreadyHasSeries = /^\d+-\d+\.\s*(ИНТ\.|ЭКСТ\.|ИНТ-ЭКСТ\.|ПАВ\.)/i.test(upperText)
+        const alreadyHasSeries = new RegExp(`^\\d+-\\d+\\.\\s*(?:${SCENE_TYPE_ALT})\\.`, 'i').test(upperText)
         if (!alreadyHasSeries) {
-          const numbered = /^(\d+)\.\s*(ИНТ\.|ЭКСТ\.|ИНТ-ЭКСТ\.|ПАВ\.)/i.test(upperText)
-          const bare = /^(ИНТ\.|ЭКСТ\.|ИНТ-ЭКСТ\.|ПАВ\.)/i.test(upperText)
+          const numbered = new RegExp(`^(\\d+)\\.\\s*(?:${SCENE_TYPE_ALT})\\.`, 'i').test(upperText)
+          const bare = new RegExp(`^(?:${SCENE_TYPE_ALT})\\.`, 'i').test(upperText)
           // «5. ИНТ. …» → «S-5. ИНТ. …»; голое «ИНТ. …» → «S-N. ИНТ. …» (как в фильме + серия)
           const newText = numbered
             ? `${currentSeries}-${upperText}`
@@ -903,7 +907,9 @@ export function useScriptEditorLogic(options: UseScriptEditorLogicOptions) {
         event.preventDefault()
         // Если следующий блок уже sceneCast — переходим в него, а не плодим дубли
         const parent = $from.node(-1)
-        const nextNode = parent?.child($from.index(-1) + 1)
+        const nextIdx = $from.index(-1) + 1
+        // T-283: Fragment.child за границами бросает RangeError (шапка — последний блок)
+        const nextNode = parent && nextIdx < parent.childCount ? parent.child(nextIdx) : null
         if (nextNode?.type.name === 'sceneCast') {
           editor?.chain().setTextSelection($from.after() + 1).run()
         } else {
@@ -1130,7 +1136,16 @@ export function useScriptEditorLogic(options: UseScriptEditorLogicOptions) {
       const text = node?.textContent || ''
       const atEnd = $from.parentOffset === (node?.content.size ?? -1)
       if (atEnd && new RegExp(`(ДЕНЬ|НОЧЬ|УТРО|ВЕЧЕР|РАССВЕТ|ЗАКАТ|РАННЕЕ УТРО|ПОЗДНЯЯ НОЧЬ)(?:[\\s.]+(?:${DAY_TOKEN_SRC}))?\\s*\\.\\s*$`, 'i').test(text)) {
-        editorInstance.chain().splitBlock().setNode('sceneCast').run()
+        // T-283: следующий блок уже sceneCast — идём в него, второй не плодим
+        // (зеркало Enter-обработчика; экстрактор читает только первый cast)
+        const parent = $from.node(-1)
+        const nextIdx = $from.index(-1) + 1
+        const nextNode = parent && nextIdx < parent.childCount ? parent.child(nextIdx) : null
+        if (nextNode?.type.name === 'sceneCast') {
+          editorInstance.chain().setTextSelection($from.after() + 1).run()
+        } else {
+          editorInstance.chain().splitBlock().setNode('sceneCast').run()
+        }
       }
     }
   }

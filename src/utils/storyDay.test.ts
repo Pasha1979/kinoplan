@@ -8,6 +8,7 @@ import {
   fixTimeSlot,
   storyDaysEnabled,
   storyDayBadgeLabel,
+  SCENE_HEADER_RE,
 } from './storyDay'
 import { extractScenesFromDocument } from './sceneExtractor'
 import { validateFormatBlocks } from './formatValidation'
@@ -580,5 +581,87 @@ describe('стресс: 96 сцен × 3 серии — парсер и пере
       analyzeSceneMove(s, scenes[i - 1], scenes[i + 1])
     })
     expect(performance.now() - t0).toBeLessThan(200)
+  })
+})
+
+// ─── T-280: локации с несколькими тире не обрезаются ────────────────────────
+describe('parseHeaderTail — локации с несколькими тире (T-280)', () => {
+  it('«БОЛЬНИЦА - КОРИДОР - ДЕНЬ» → локация «БОЛЬНИЦА - КОРИДОР», режим ДЕНЬ', () => {
+    const p = parseHeaderTail('БОЛЬНИЦА - КОРИДОР - ДЕНЬ')
+    expect(p.location).toBe('БОЛЬНИЦА - КОРИДОР')
+    expect(p.mode).toBe('ДЕНЬ')
+  })
+  it('«КВАРТИРА — СПАЛЬНЯ — НОЧЬ 3» → локация «КВАРТИРА — СПАЛЬНЯ», день 3', () => {
+    const p = parseHeaderTail('КВАРТИРА — СПАЛЬНЯ — НОЧЬ 3')
+    expect(p.location).toBe('КВАРТИРА — СПАЛЬНЯ')
+    expect(p.mode).toBe('НОЧЬ')
+    expect(p.day?.value).toBe(3)
+  })
+  it('«УЛИЦА — ДЕНЬ 32. ОСИНА, ДИМКА» → локация «УЛИЦА», хвост-состав цел', () => {
+    const p = parseHeaderTail('УЛИЦА — ДЕНЬ 32. ОСИНА, ДИМКА')
+    expect(p.location).toBe('УЛИЦА')
+    expect(p.tail).toBe('ОСИНА, ДИМКА')
+  })
+  it('регрессия: «ДОМ — ДЕНЬ» → локация «ДОМ»', () => {
+    expect(parseHeaderTail('ДОМ — ДЕНЬ').location).toBe('ДОМ')
+  })
+})
+
+// ─── T-281: rewriteHeaderDay — все варианты тире и шапки без слота ──────────
+describe('rewriteHeaderDay — тире и отсутствие слота (T-281)', () => {
+  it('регрессия: «1. ИНТ. ДОМ — ДЕНЬ» + (УТРО,5) → «1. ИНТ. ДОМ — УТРО 5.»', () => {
+    expect(rewriteHeaderDay('1. ИНТ. ДОМ — ДЕНЬ', 'УТРО', 5))
+      .toBe('1. ИНТ. ДОМ — УТРО 5.')
+  })
+  it('дефис-тире: «1. ИНТ. ДОМ - ДЕНЬ» + (УТРО,5) → «1. ИНТ. ДОМ — УТРО 5.»', () => {
+    expect(rewriteHeaderDay('1. ИНТ. ДОМ - ДЕНЬ', 'УТРО', 5))
+      .toBe('1. ИНТ. ДОМ — УТРО 5.')
+  })
+  it('без временного слота: «1. ИНТ. ДОМ» + (ДЕНЬ,1) → «1. ИНТ. ДОМ — ДЕНЬ 1.»', () => {
+    expect(rewriteHeaderDay('1. ИНТ. ДОМ', 'ДЕНЬ', 1))
+      .toBe('1. ИНТ. ДОМ — ДЕНЬ 1.')
+  })
+  it('состав и тайминг целы: «…ДЕНЬ 32. ОСИНА, ДИМКА (02:08)» + (НОЧЬ,3)', () => {
+    expect(rewriteHeaderDay('1. ИНТ. ДОМ — ДЕНЬ 32. ОСИНА, ДИМКА (02:08)', 'НОЧЬ', 3))
+      .toBe('1. ИНТ. ДОМ — НОЧЬ 3. ОСИНА, ДИМКА (02:08)')
+  })
+  it('не-шапка → без изменений (безопасный no-op)', () => {
+    expect(rewriteHeaderDay('Просто текст без шапки', 'ДЕНЬ', 1)).toBe('Просто текст без шапки')
+  })
+  it('round-trip: переписанная шапка парсится — новые режим и день видны', () => {
+    const out = rewriteHeaderDay('1. ИНТ. ДОМ - ДЕНЬ', 'НОЧЬ', 7)
+    const m = out.match(SCENE_HEADER_RE)
+    expect(m).toBeTruthy()
+    const p = parseHeaderTail(m![3], m![1])
+    expect(p.mode).toBe('НОЧЬ')
+    expect(p.day?.value).toBe(7)
+  })
+})
+
+// ─── T-282: fixTimeSlot на 3+ токенах — без краша, обобщённый «оставить один»
+describe('fixTimeSlot — 3+ токена (T-282)', () => {
+  it('keep-day: «НОЧЬ 32 33 34» → «НОЧЬ 32» / «НОЧЬ 33» / «НОЧЬ 34»', () => {
+    const p = parseTimeSlot('НОЧЬ 32 33 34')
+    expect(fixTimeSlot('НОЧЬ 32 33 34', p, { type: 'keep-day', index: 0 })).toBe('НОЧЬ 32')
+    expect(fixTimeSlot('НОЧЬ 32 33 34', p, { type: 'keep-day', index: 1 })).toBe('НОЧЬ 33')
+    expect(fixTimeSlot('НОЧЬ 32 33 34', p, { type: 'keep-day', index: 2 })).toBe('НОЧЬ 34')
+  })
+  it('keep-mode: «УТРО ДЕНЬ НОЧЬ» index 1 → «ДЕНЬ»', () => {
+    const p = parseTimeSlot('УТРО ДЕНЬ НОЧЬ')
+    expect(fixTimeSlot('УТРО ДЕНЬ НОЧЬ', p, { type: 'keep-mode', index: 1 })).toBe('ДЕНЬ')
+  })
+  it('keep-day: «НОЧЬ 32 33 Х» index 2 → «НОЧЬ Х» (спец-токен жив)', () => {
+    const p = parseTimeSlot('НОЧЬ 32 33 Х')
+    expect(fixTimeSlot('НОЧЬ 32 33 Х', p, { type: 'keep-day', index: 2 })).toBe('НОЧЬ Х')
+  })
+  it('formatValidation на «НОЧЬ 32 33 34» не бросает, даёт 3 suggestion', () => {
+    let issues: ReturnType<typeof validateFormatBlocks> = []
+    expect(() => {
+      issues = validateFormatBlocks(
+        [{ id: 'x', type: 'scene_header', content: '1. ИНТ. ДОМ — НОЧЬ 32 33 34' }],
+        'russian', { storyDays: true })
+    }).not.toThrow()
+    const dd = issues.find((i) => i.id.endsWith('-dday'))
+    expect(dd?.suggestions).toHaveLength(3)
   })
 })

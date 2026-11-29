@@ -47,7 +47,7 @@ const FLASH_NUMBER_RE = /-(ФБ|ФФ|FB|FF)\s*(?:\([^)]*\))?$/i
 // Общий regex шапки сцены — единый источник для экстрактора и валидатора
 import { SCENE_NUMBER } from './sceneNumber'
 // Тип: «НАТ  ИНТ» (двойной), «ИНТ .» (пробел перед точкой) — терпим
-export const SCENE_TYPE_TOKEN = '(?:ИНТ-ЭКСТ|ИНТ-НАТ|НАТ\\/ИНТ|ИНТ\\/НАТ|ИНТ|ЭКСТ|ПАВ|НАТ)(?:\\s+(?:ИНТ|ЭКСТ|НАТ|ПАВ)(?![А-ЯЁа-яёA-Za-z]))?\\s*\\.?'
+export const SCENE_TYPE_TOKEN = '(?:ИНТ-ЭКСТ|ИНТ-НАТ|НАТ\\/ИНТ|ИНТ\\/НАТ|ИНТ\\/ЭКСТ|ИНТ|ЭКСТ|ПАВ|НАТ)(?:\\s+(?:ИНТ|ЭКСТ|НАТ|ПАВ)(?![А-ЯЁа-яёA-Za-z]))?\\s*\\.?'
 export const SCENE_HEADER_RE = new RegExp(`^(${SCENE_NUMBER})\\s*\\.\\s*(${SCENE_TYPE_TOKEN})\\s+(.+)$`, 'i')
 
 export interface ModeToken { word: string; start: number; end: number }
@@ -224,7 +224,10 @@ export function parseHeaderTail(text: string, sceneNumber?: string): HeaderTailP
   if (dashParts.length >= 2) {
     const slotIdx = body.lastIndexOf(dashParts[dashParts.length - 1])
     const p = parseTimeSlot(body.slice(slotIdx), sceneNumber)
-    return { ...p, omitted: omitted || p.omitted, location: dashParts[0].replace(/[\s.,;]+$/, '').trim(), zoneStart: slotIdx, slotText: body.slice(slotIdx), suffix, timingSec }
+    // T-280: локация — ВСЁ до слота (средние тире-части не теряются):
+    // срезаем только хвостовой разделитель, внутренние — как написаны
+    const location = body.slice(0, slotIdx).replace(/[\s—–-]+$/, '').replace(/[\s.,;]+$/, '').trim()
+    return { ...p, omitted: omitted || p.omitted, location, zoneStart: slotIdx, slotText: body.slice(slotIdx), suffix, timingSec }
   }
 
   // 2) Первое слово-режим: «УЛИЦЫ…. ДЕНЬ 32. СОСТАВ»
@@ -301,13 +304,24 @@ export function fixTimeSlot(slot: string, p: TimeSlotParse, fix: SlotFix): strin
   const tail = slot.slice(p.zoneEnd).replace(/^[ \t]{2,}/, ' ')
   switch (fix.type) {
     case 'keep-mode': {
-      const t = p.modes[1 - fix.index]
-      return collapse(zone.slice(0, t.start) + zone.slice(t.end)) + tail
+      // T-282: убираем ВСЕ режимы кроме index (раньше — только «парный», краш на 3+)
+      const keep = p.modes[fix.index]
+      if (!keep) return slot
+      let out = zone
+      for (const t of [...p.modes].sort((a, b) => b.start - a.start)) {
+        if (t !== keep) out = out.slice(0, t.start) + out.slice(t.end)
+      }
+      return collapse(out) + tail
     }
     case 'keep-day': {
-      const normals = p.dayTokens.filter((d) => d.kind === 'normal')
-      const t = normals[1 - fix.index] ?? p.dayTokens[1 - fix.index]
-      return collapse(zone.slice(0, t.start) + zone.slice(t.end)) + tail
+      // T-282: то же по dayTokens — индекс как у formatValidation, без normals-фильтра
+      const keep = p.dayTokens[fix.index]
+      if (!keep) return slot
+      let out = zone
+      for (const t of [...p.dayTokens].sort((a, b) => b.start - a.start)) {
+        if (t !== keep) out = out.slice(0, t.start) + out.slice(t.end)
+      }
+      return collapse(out) + tail
     }
     case 'add-mode':
       return `${fix.mode} ${collapse(zone)}` + tail
@@ -438,16 +452,16 @@ export function planDayRenumber(
 }
 
 /** Переписать слот «режим день» в хвосте шапки: новый режим+день.
- *  Если дня не было — вставляет после режима; режима нет — добавляет оба. */
+ *  Если дня не было — вставляет после режима; режима нет — добавляет оба.
+ *  T-281: разбор через SCENE_HEADER_RE + parseHeaderTail — понимает « - »/« – »,
+ *  шапки без слота и много-тиречные локации; не-шапка — безопасный no-op. */
 export function rewriteHeaderDay(headerText: string, mode: string, day: number): string {
-  // Тайминг (мм:сс) — не день: срезаем до парсинга, возвращаем в конец
-  const tm = headerText.match(/\s*\(\d{1,2}:\d{2}(?::\d{2})?\)\s*\.?\s*$/)
-  const timing = tm ? ` ${tm[0].trim()}` : ''
-  const body = tm ? headerText.slice(0, headerText.length - tm[0].length) : headerText
-  const dash = body.lastIndexOf(' — ')
-  const head = dash >= 0 ? body.slice(0, dash) : body
-  const slot = dash >= 0 ? body.slice(dash + 3) : body
-  const p = parseTimeSlot(slot)
-  const tail = slot.slice(p.zoneEnd).replace(/^[\s.,;]+|[\s.,;]+$/g, '')
-  return `${head} — ${mode.toUpperCase()} ${day}.${tail ? ` ${tail}` : ''}${timing}`
+  const m = headerText.match(SCENE_HEADER_RE)
+  if (!m) return headerText
+  const [ , num, rawType, tailText ] = m
+  const type = rawType.replace(/\s+/g, ' ').trim()
+  const p = parseHeaderTail(tailText, num)
+  const loc = p.location ? ` ${p.location}` : ''
+  const tail = p.tail ? ` ${p.tail}` : ''
+  return `${num}. ${type}${loc} — ${mode.toUpperCase()} ${day}.${tail}${p.suffix}`
 }

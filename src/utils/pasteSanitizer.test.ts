@@ -147,3 +147,15 @@ describe('isScreenplayContent', () => {
       expect(sanitizeHtml('<strong><span style="color:red" class="x">текст</span></strong>')).toBe('<b>текст</b>')
     })
 })
+// ─── T-284: ПАВ/ИНТ-НАТ/ИНТ-ЭКСТ в детекте вставки ─────────────────────────
+describe('isScreenplayContent — полный список типов (T-284)', () => {
+  it('ПАВ-шапка → сценарий', () => {
+    expect(isScreenplayContent('1. ПАВ. СТУДИЯ — ДЕНЬ')).toBe(true)
+  })
+  it('ИНТ/НАТ-шапка → сценарий', () => {
+    expect(isScreenplayContent('1. ИНТ/НАТ. КРЫЛЬЦО — УТРО')).toBe(true)
+  })
+  it('ИНТ/ЭКСТ-шапка → сценарий', () => {
+    expect(isScreenplayContent('1. ИНТ/ЭКСТ. МАШИНА — ДЕНЬ')).toBe(true)
+  })
+})

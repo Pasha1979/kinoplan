@@ -128,6 +128,7 @@ export function sanitizePlainText(text: string): string {
 export function isScreenplayContent(text: string): boolean {
   const lines = text.split('\n').map(l => l.trim()).filter(Boolean)
   return lines.some(l =>
-    new RegExp(`^(?:${SCENE_NUMBER}[\\.\\s]+)?(?:ИНТ|НАТ|ЭКСТ|ИНТ-НАТ|ИНТ-ЭКСТ|НАТ\\/ИНТ)[\\.\\s]`, 'i').test(l)
+    // T-284: полный список типов (9) — согласован с SCENE_TYPE_ALT редактора
+    new RegExp(`^(?:${SCENE_NUMBER}[\\.\\s]+)?(?:ИНТ-ЭКСТ|ИНТ-НАТ|НАТ\\/ИНТ|ИНТ\\/НАТ|ИНТ\\/ЭКСТ|ИНТ|ЭКСТ|ПАВ|НАТ)[\\.\\s]`, 'i').test(l)
   )
 }

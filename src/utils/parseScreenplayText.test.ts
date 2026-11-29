@@ -126,3 +126,14 @@ describe('blocksToHtml', () => {
       expect(blocks.find(b => b.content === 'Ещё действие слева.')?.type).toBe('sceneAction')
     })
 })
+// ─── T-284: ПАВ/ИНТ-ЭКСТ в HEADER_PATTERN ──────────────────────────────────
+describe('parseScreenplayText — смешанные типы (T-284)', () => {
+  it('ПАВ-шапка → sceneHeader', () => {
+    const blocks = parseScreenplayText('1. ПАВ. СТУДИЯ — ДЕНЬ')
+    expect(blocks[0].type).toBe('sceneHeader')
+  })
+  it('ИНТ/ЭКСТ-шапка → sceneHeader', () => {
+    const blocks = parseScreenplayText('1. ИНТ/ЭКСТ. МАШИНА — ДЕНЬ')
+    expect(blocks[0].type).toBe('sceneHeader')
+  })
+})
