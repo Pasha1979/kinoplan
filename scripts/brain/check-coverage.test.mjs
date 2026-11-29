@@ -1,6 +1,6 @@
 // T-195 (I-183): тесты analyzeCoverage — критерий «тест ловит намеренно протухшую задачу»
 import {describe,it,expect} from 'vitest';
-import {analyzeCoverage,periodicDue,reverseCoverage,warningKey} from './check-coverage.mjs';
+import {analyzeCoverage,periodicDue,reverseCoverage,planOrphans,warningKey} from './check-coverage.mjs';
 
 const NOW=Date.parse('2026-11-16');
 const idea=(id,status,prio,links='—')=>`| ${id} | текст | суть | источник | 16.11.2026 | модуль | ${status} | ${prio} | ${links} |`;
@@ -102,5 +102,25 @@ describe('T-233: reverse-coverage',()=>{
   it('reverse-варнинг получает ключ baseline по имени файла',()=>{
     const w=reverseCoverage(['components/NewWidget'],'');
     expect(warningKey(w[0])).toBe('components/NewWidget:reverse');
+  });
+});
+
+describe('T-262: план-радар',()=>{
+  const plan='| T-920 | в плане | да | — |';
+  it('флагает 📅 P1-задачу вне плана',()=>{
+    const w=planOrphans(plan,task('T-921','📅','20.11.2026'));
+    expect(w.some(x=>x.includes('T-921')&&x.includes('не в плане'))).toBe(true);
+  });
+  it('не флагает задачу, которая в плане',()=>{
+    const w=planOrphans(plan,task('T-920','📅','20.11.2026'));
+    expect(w).toHaveLength(0);
+  });
+  it('P3-бэклог не флагается — осознанный бэклог',()=>{
+    const t=task('T-922','📅','20.11.2026').replace('| P1 |','| P3 |');
+    expect(planOrphans(plan,t)).toHaveLength(0);
+  });
+  it('ключ baseline not-in-plan',()=>{
+    const w=planOrphans(plan,task('T-923','📅','20.11.2026'));
+    expect(warningKey(w[0])).toBe('T-923:not-in-plan');
   });
 });

@@ -120,6 +120,21 @@ export function reverseCoverage(srcNames,docsText){
   }).map(n=>`coverage: код ${n} без упоминания в реестрах/v4 — фича без задачи?`);
 }
 
+// T-262: план-радар — 📅-задача с приоритетом P1/P2, не упомянутая в плане, легко теряется.
+// P3 и ниже — сознательный бэклог, не флагаем. Ключ baseline: «ID:not-in-plan».
+export function planOrphans(planMd,tasksMd){
+  if(!planMd)return [];
+  const warns=[];
+  for(const l of rows(tasksMd)){
+    if(!cell(l,7).startsWith('📅'))continue;
+    if(!/^P[12]$/.test(cell(l,8)))continue;
+    const id=cell(l,1);
+    if(!planMd.includes(id))
+      warns.push(`coverage: задача ${id} 📅 ${cell(l,8)} не в плане — «${cell(l,3).slice(0,50)}»`);
+  }
+  return warns;
+}
+
 export function loadConfig(root='.'){
   const p=join(root,'_ai_workspace','brain.config.json');
   if(!existsSync(p))return {};
@@ -133,7 +148,8 @@ export const warningKey=w=>{
     return `${(w.match(/код (\S+)/)||['','?'])[1]}:reverse`;
   const id=(w.match(/\b[ITRDLQ]-\d+/)||['?'])[0];
   const kind=w.includes('без доказательства')?'no-evidence':w.includes('принята')?'no-task'
-    :w.includes('просрочена')?'overdue':w.includes('протухла')?'stale':w.includes('e2e')?'e2e':'other';
+    :w.includes('просрочена')?'overdue':w.includes('не в плане')?'not-in-plan'
+    :w.includes('протухла')?'stale':w.includes('e2e')?'e2e':'other';
   return `${id}:${kind}`;
 };
 
@@ -159,6 +175,8 @@ if(process.argv[1]&&process.argv[1].endsWith('check-coverage.mjs')){
   const consistency=planText?planConsistency(planText,tasksText):[];
   // T-239: periodic-задачи 🔁 с просроченным сроком
   const periodic=periodicDue(tasksText);
+  // T-262: 📅 P1/P2 задачи вне плана
+  const orphans=planOrphans(planText,tasksText);
   // T-233: обратное покрытие — src/файлы фиче-уровня vs все реестры и v4-доки
   const SRC_DIRS=['components','store','services','hooks','adapters','lib','pages','layouts','hotkeys','utils','help'];
   let docsText=planText;
@@ -178,7 +196,7 @@ if(process.argv[1]&&process.argv[1].endsWith('check-coverage.mjs')){
   const pool=[...all,...reverse];
   const fresh=pool.filter(w=>!baseline.has(warningKey(w)));
   const suppressed=pool.length-fresh.length;
-  const warnings=[...fresh,...consistency,...periodic];
+  const warnings=[...fresh,...consistency,...periodic,...orphans];
   if(!warnings.length&&!suppressed)console.log('✅ check-coverage: покрытие полное — принятые идеи имеют задачи, ✅ с доказательствами, 🔄 свежие');
   else{
     console.log(`⚠️ check-coverage: ${warnings.length} предупреждений${suppressed?` (+${suppressed} baselined — см. brain.config.json)`:''} (не блокирует):`);

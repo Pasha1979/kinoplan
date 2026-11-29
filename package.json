@@ -27,7 +27,7 @@
     "brain:digest": "node scripts/brain/digest.mjs",
     "brain:lint": "node scripts/brain/brain-lint.mjs",
     "brain:role": "node scripts/brain/role-info.mjs",
-    "brain:check": "npm run brain:links && npm run brain:regs && npm run brain:refs && npm run brain:boot && npm run brain:handoff-check && npm run brain:coverage && npm run brain:guard",
+    "brain:check": "npm run brain:links && npm run brain:regs && npm run brain:lint && npm run brain:refs && npm run brain:boot && npm run brain:handoff-check && npm run brain:coverage && npm run brain:guard",
     "gate": "npm run build && npm run test && npm run test:e2e && npm run brain:check",
     "brain:handoff-check": "node scripts/brain/check-handoff.mjs",
     "brain:checkpoint": "node scripts/brain/gen-checkpoint.mjs",
@@ -38,7 +38,11 @@
     "brain:sync": "npm run brain:status && npm run brain:checkpoint && npm run brain:handoff && npm run brain:ideas && npm run brain:refs",
     "prepare": "node scripts/hooks/install.mjs",
     "storybook": "storybook dev -p 6006",
-    "build-storybook": "storybook build"
+    "build-storybook": "storybook build",
+    "brain:set": "node scripts/brain/set.mjs",
+    "brain:link": "node scripts/brain/set.mjs",
+    "brain:plan": "node scripts/brain/plan-add.mjs",
+    "brain:start": "node scripts/brain/start.mjs"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
