@@ -300,8 +300,12 @@ function collapse(zone: string): string {
 
 /** Применяет фикс к временному слоту, возвращает новую строку слота (с хвостом). */
 export function fixTimeSlot(slot: string, p: TimeSlotParse, fix: SlotFix): string {
-  const zone = slot.slice(0, p.zoneEnd)
-  const tail = slot.slice(p.zoneEnd).replace(/^[ \t]{2,}/, ' ')
+  // T-300: позиции токенов в p посчитаны по normalizeSplitModes —
+  // срезаем по тому же нормализованному тексту, иначе «ДЕН Ь» съезжает.
+  // Идемпотентна: уже нормализованный слот возвращается как есть.
+  const normalized = normalizeSplitModes(slot)
+  const zone = normalized.slice(0, p.zoneEnd)
+  const tail = normalized.slice(p.zoneEnd).replace(/^[ \t]{2,}/, ' ')
   switch (fix.type) {
     case 'keep-mode': {
       // T-282: убираем ВСЕ режимы кроме index (раньше — только «парный», краш на 3+)

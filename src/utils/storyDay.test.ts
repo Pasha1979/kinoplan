@@ -665,3 +665,24 @@ describe('fixTimeSlot — 3+ токена (T-282)', () => {
     expect(dd?.suggestions).toHaveLength(3)
   })
 })
+
+// T-300: fixTimeSlot на разорванных режимах («ДЕН Ь») — позиции по
+// normalizeSplitModes, срезы должны идти по тому же тексту
+describe('T-300: fixTimeSlot — нормализация разорванных режимов', () => {
+  it('keep-day 0 на «ДЕН Ь 32 33» → «ДЕНЬ 32» (без сдвига)', () => {
+    const p = parseTimeSlot('ДЕН Ь 32 33')
+    expect(fixTimeSlot('ДЕН Ь 32 33', p, { type: 'keep-day', index: 0 })).toBe('ДЕНЬ 32')
+  })
+  it('keep-day 1 на «ДЕН Ь 32 33» → «ДЕНЬ 33»', () => {
+    const p = parseTimeSlot('ДЕН Ь 32 33')
+    expect(fixTimeSlot('ДЕН Ь 32 33', p, { type: 'keep-day', index: 1 })).toBe('ДЕНЬ 33')
+  })
+  it('keep-mode на разорванных режимах корректен: «УТР О НОЧ Ь» index 0 → «УТРО»', () => {
+    const p = parseTimeSlot('УТР О НОЧ Ь')
+    expect(fixTimeSlot('УТР О НОЧ Ь', p, { type: 'keep-mode', index: 0 })).toBe('УТРО')
+  })
+  it('уже нормализованный слот — поведение прежнее', () => {
+    const p = parseTimeSlot('НОЧЬ 32 33')
+    expect(fixTimeSlot('НОЧЬ 32 33', p, { type: 'keep-day', index: 0 })).toBe('НОЧЬ 32')
+  })
+})

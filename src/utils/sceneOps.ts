@@ -6,9 +6,7 @@ import type { EditorView } from '@tiptap/pm/view'
 import { DOMParser as PMDOMParser, DOMSerializer, type Node as PMNode } from '@tiptap/pm/model'
 import { TextSelection, type Transaction } from '@tiptap/pm/state'
 import { SCENE_NUMBER } from './sceneNumber'
-import { renumberSceneNumbers } from './sceneNumbering'
-
-const CYR = 'АБВГДЕЖЗИКЛМНОПРСТУФХЦЧШЭЮЯ'
+import { renumberSceneNumbers, LETTERS } from './sceneNumbering'
 
 export interface SceneRange {
   /** позиция перед узлом шапки */
@@ -78,8 +76,8 @@ export function nextLetteredNumber(number: string): string {
   if (!m) return `${core}-А`
   const letters = m[1]
   const last = letters[letters.length - 1]
-  const idx = CYR.indexOf(last)
-  const next = idx >= 0 && idx < CYR.length - 1 ? CYR[idx + 1] : `${last}2`
+  const idx = LETTERS.indexOf(last)
+  const next = idx >= 0 && idx < LETTERS.length - 1 ? LETTERS[idx + 1] : `${last}2`
   return core.slice(0, -1) + next
 }
 

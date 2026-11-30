@@ -462,3 +462,20 @@ describe('T-276: все встроенные шаблоны валидны', () 
     })
   }
 })
+
+// T-301: литерные алфавиты sceneOps и sceneNumbering должны совпадать
+describe('T-301: nextLetteredNumber — канонический LETTERS из sceneNumbering', () => {
+  it('«5-Н»→«5-П» (был «5-О» по CYR с лишней О)', () => {
+    expect(nextLetteredNumber('5-Н')).toBe('5-П')
+  })
+  it('«5-Щ»→«5-Э» — Щ входит в алфавит канона', () => {
+    expect(nextLetteredNumber('5-Щ')).toBe('5-Э')
+  })
+  it('литера дубликата согласована с renumberSceneNumbers', () => {
+    // «5-Н»→«5-П» — та же литера, что дал бы renumberSceneNumbers
+    // на наборе с Н (канон LETTERS из sceneNumbering)
+    expect(nextLetteredNumber('5-Н')).toBe('5-П')
+    // регрессия: обычные переходы не сломаны
+    expect(nextLetteredNumber('5-А')).toBe('5-Б')
+  })
+})

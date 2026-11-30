@@ -362,7 +362,9 @@ export function useScriptStats(
     characters.forEach((ch) => {
       if (ch.scenes < 2) return
       const sceneIndices = scenes
-        .map((sc, i) => ((sc.cast || []).some((c) => c.toUpperCase().trim() === ch.name) ? i : -1))
+        // T-298: та же normName, что и при построении charMap —
+        // «ИВАН (З/К)» в cast = «ИВАН»
+        .map((sc, i) => ((sc.cast || []).some((c) => normName(c) === ch.name) ? i : -1))
         .filter((i) => i >= 0)
       for (let i = 1; i < sceneIndices.length; i++) {
         const gap = sceneIndices[i] - sceneIndices[i - 1] - 1
@@ -468,8 +470,10 @@ export function useScriptStats(
 
     // Непрерывность: время суток изменилось без перехода
     for (let i = 1; i < scenes.length; i++) {
-      const prev = scenes[i - 1].time?.trim().toUpperCase()
-      const cur = scenes[i].time?.trim().toUpperCase()
+      // T-299: сравниваем режим суток (mode) без номера дня — «ДЕНЬ 32»→«ДЕНЬ 33»
+      // не смена времени; fallback на сырое time, если mode нет
+      const prev = scenes[i - 1].mode?.trim().toUpperCase() || scenes[i - 1].time?.trim().toUpperCase()
+      const cur = scenes[i].mode?.trim().toUpperCase() || scenes[i].time?.trim().toUpperCase()
       if (prev && cur && prev !== cur) {
         const sameLoc = scenes[i - 1].location?.trim().toUpperCase() === scenes[i].location?.trim().toUpperCase()
         if (sameLoc) {

@@ -52,12 +52,15 @@ const scene = (n: number, lines: number) =>
 // Доказательство против Word — блок «фиделити Word» ниже + unit-тест
 // src/services/pagination.word.test.ts (COM-замеры из fixtures/etalons.ts).
 
-test('регрессия: одна короткая сцена → 0.4 стр. (app-значение)', async ({ page }) => {
+// T-302: базовая линия перемерена после вычета padding контейнера
+// (37.5мм ≈ 0.15 стр.) — фиделити Word (внешний эталон) при этом зелёный,
+// модель стала точнее, а не хуже
+test('регрессия: одна короткая сцена → 0.2 стр. (app-значение)', async ({ page }) => {
   await openFreshEditor(page, `E2E Pages S ${Date.now()}`)
   await pasteScript(page, scene(1, 3))
   const pages = await readPages(page)
-  expect(pages).toBeGreaterThan(0.2)
-  expect(pages).toBeLessThan(0.6)
+  expect(pages).toBeGreaterThan(0.1)
+  expect(pages).toBeLessThan(0.5)
 })
 
 // Геометрия «space before» по стандарту (FD/КИТ, одинарный интерлиньяж):
@@ -65,12 +68,12 @@ test('регрессия: одна короткая сцена → 0.4 стр. (
 // (36px), внутри персонаж→диалог — 0. ~54.5 строк на страницу A4 = канон.
 // Значения перемерены после перевода на одинарный интервал (было 3.1/9.0
 // при полуторном интерлиньяже 24px).
-test('регрессия: 40 ремарок (перенос в ~2 строки) → 2.4 стр. (app-значение)', async ({ page }) => {
+test('регрессия: 40 ремарок (перенос в ~2 строки) → 2.2 стр. (app-значение)', async ({ page }) => {
   await openFreshEditor(page, `E2E Pages M ${Date.now()}`)
   await pasteScript(page, scene(1, 40))
   const pages = await readPages(page)
-  expect(pages).toBeGreaterThan(2.2)
-  expect(pages).toBeLessThan(2.6)
+  expect(pages).toBeGreaterThan(2.0)
+  expect(pages).toBeLessThan(2.5)
 })
 
 test('регрессия: 120 ремарок в двух сценах → 6.8 стр. (app-значение)', async ({ page }) => {
@@ -112,10 +115,10 @@ for (const etalon of ETALONS) {
   })
 }
 
-test('регрессия: 12 диалоговых пар → 2.3 стр. (app-значение)', async ({ page }) => {
+test('регрессия: 12 диалоговых пар → 2.0 стр. (app-значение)', async ({ page }) => {
   await openFreshEditor(page, `E2E Pages D ${Date.now()}`)
   await pasteScript(page, `1. ИНТ. КАБИНЕТ - ДЕНЬ\n\n${Array.from({ length: 12 }, () => DIALOGUE).join('\n\n')}`)
   const pages = await readPages(page)
-  expect(pages).toBeGreaterThan(2.0)
-  expect(pages).toBeLessThan(2.6)
+  expect(pages).toBeGreaterThan(1.8)
+  expect(pages).toBeLessThan(2.4)
 })

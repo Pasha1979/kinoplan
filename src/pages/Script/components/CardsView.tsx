@@ -745,7 +745,11 @@ function CardsView({ isDark, scenes, blocks, isSerial, episodesCount = 8, onScen
                         background: cardBg,
                         borderWidth: 1,
                         borderStyle: 'solid',
-                        borderColor: isDrop ? '#fb923c' : isSel ? 'rgba(249,115,22,0.7)' : isHover ? 'rgba(249,115,22,0.55)' : border,
+                        // T-303: borderColor (shorthand) + borderLeftColor (longhand)
+                        // давали React-конфликт стилей — явные стороны вместо shorthand
+                        borderTopColor: isDrop ? '#fb923c' : isSel ? 'rgba(249,115,22,0.7)' : isHover ? 'rgba(249,115,22,0.55)' : border,
+                        borderRightColor: isDrop ? '#fb923c' : isSel ? 'rgba(249,115,22,0.7)' : isHover ? 'rgba(249,115,22,0.55)' : border,
+                        borderBottomColor: isDrop ? '#fb923c' : isSel ? 'rgba(249,115,22,0.7)' : isHover ? 'rgba(249,115,22,0.55)' : border,
                         borderLeftWidth: 3,
                         borderLeftColor: isDrop ? '#fb923c' : tagColor,
                         cursor: linkFrom ? 'crosshair' : 'grab',

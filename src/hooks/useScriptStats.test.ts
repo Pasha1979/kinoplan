@@ -206,3 +206,52 @@ describe('сценарные дни (T-227)', () => {
     expect(result.current.specialDayScenes).toBe(0)
   })
 })
+
+// T-298: «персонаж пропал» — имена с уточнениями в скобках не дают ложных алертов
+describe('T-298: missing-character alert — нормализация cast', () => {
+  it('«ИВАН (З/К)» в cast матчится с «ИВАН» — ложного алерта нет', () => {
+    const scenes = Array.from({ length: 10 }, (_, i) =>
+      sc({ id: `s${i}`, number: `${i + 1}`, cast: i === 0 ? ['ИВАН'] : i === 5 ? ['ИВАН (З/К)'] : ['ПЕТР'] }))
+    const { result } = renderHook(() => useScriptStats(scenes, [], 10, false))
+    const miss = result.current.alerts.filter((a) => a.message.includes('ИВАН'))
+    // индексы 0 и 5: gap=4 < 5, хвост=4 < 5 → алерта быть не должно
+    expect(miss).toEqual([])
+  })
+
+  it('реальный пропуск (имени нет N+ сцен до конца) → алерт создаётся', () => {
+    const scenes = Array.from({ length: 10 }, (_, i) =>
+      sc({ id: `s${i}`, number: `${i + 1}`, cast: i <= 1 ? ['ИВАН'] : ['ПЕТР'] }))
+    const { result } = renderHook(() => useScriptStats(scenes, [], 10, false))
+    expect(result.current.alerts.some((a) => a.id === 'missing-end-ИВАН')).toBe(true)
+  })
+})
+
+// T-299: непрерывность — сравниваем mode (режим без номера дня), не сырое time
+describe('T-299: continuity alert — сравнение по mode', () => {
+  it('«ДЕНЬ 32»→«ДЕНЬ 33» в одной локации → алерта нет', () => {
+    const scenes = [
+      sc({ id: 'a', number: '1', location: 'ДОМ', time: 'ДЕНЬ 32', mode: 'ДЕНЬ' }),
+      sc({ id: 'b', number: '2', location: 'ДОМ', time: 'ДЕНЬ 33', mode: 'ДЕНЬ' }),
+    ]
+    const { result } = renderHook(() => useScriptStats(scenes, [], 2, false))
+    expect(result.current.alerts.filter((a) => a.message.includes('время сменилось'))).toEqual([])
+  })
+
+  it('«ДЕНЬ»→«НОЧЬ» в одной локации → алерт есть', () => {
+    const scenes = [
+      sc({ id: 'a', number: '1', location: 'ДОМ', time: 'ДЕНЬ', mode: 'ДЕНЬ' }),
+      sc({ id: 'b', number: '2', location: 'ДОМ', time: 'НОЧЬ', mode: 'НОЧЬ' }),
+    ]
+    const { result } = renderHook(() => useScriptStats(scenes, [], 2, false))
+    expect(result.current.alerts.some((a) => a.message.includes('время сменилось'))).toBe(true)
+  })
+
+  it('без mode — fallback на сырое time (режим меняется → алерт)', () => {
+    const scenes = [
+      sc({ id: 'a', number: '1', location: 'ДОМ', time: 'ДЕНЬ' }),
+      sc({ id: 'b', number: '2', location: 'ДОМ', time: 'НОЧЬ' }),
+    ]
+    const { result } = renderHook(() => useScriptStats(scenes, [], 2, false))
+    expect(result.current.alerts.some((a) => a.message.includes('время сменилось'))).toBe(true)
+  })
+})

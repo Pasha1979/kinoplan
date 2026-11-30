@@ -105,7 +105,12 @@ export class PageCounter {
     this.container!.innerHTML = styledHtml
 
     // --- total pages (via scrollHeight, same as before) ---
+    // T-302: scrollHeight включает padding контейнера (2.5см+1.25см ≈ 37.5мм) —
+    // это не контент, а поля страницы; вычитаем их из высоты
+    const cs = window.getComputedStyle(this.container!)
     const contentHeightPx = this.container!.scrollHeight
+      - (parseFloat(cs.paddingTop) || 0)
+      - (parseFloat(cs.paddingBottom) || 0)
     const contentHeightMm = contentHeightPx / this.mmToPx
     const usablePageHeightMm = A4_HEIGHT_MM - PAGE_MARGIN_TOP_MM - PAGE_MARGIN_BOTTOM_MM
     // Честный подсчёт: страницы в нашей канонической вёрстке (SCRIPT_STYLES),
