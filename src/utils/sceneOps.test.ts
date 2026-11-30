@@ -8,6 +8,7 @@ import {
   sceneHtmlAt, insertSceneFromHtml,
 } from './sceneOps'
 import { BUILTIN_SCENE_TEMPLATES } from './sceneTemplates'
+import { LETTERS } from './sceneNumbering'
 import { extractScenesFromDocument } from './sceneExtractor'
 
 const DOC = [
@@ -471,6 +472,14 @@ describe('T-301: nextLetteredNumber — канонический LETTERS из sc
   it('«5-Щ»→«5-Э» — Щ входит в алфавит канона', () => {
     expect(nextLetteredNumber('5-Щ')).toBe('5-Э')
   })
+  it('весь алфавит LETTERS: каждый переход литера согласован', () => {
+    for (let i = 0; i < LETTERS.length - 1; i++) {
+      expect(nextLetteredNumber(`5-${LETTERS[i]}`)).toBe(`5-${LETTERS[i + 1]}`)
+    }
+    // последняя литера алфавита → суффикс «2»
+    expect(nextLetteredNumber(`5-${LETTERS[LETTERS.length - 1]}`)).toBe(`5-${LETTERS[LETTERS.length - 1]}2`)
+  })
+
   it('литера дубликата согласована с renumberSceneNumbers', () => {
     // «5-Н»→«5-П» — та же литера, что дал бы renumberSceneNumbers
     // на наборе с Н (канон LETTERS из sceneNumbering)
