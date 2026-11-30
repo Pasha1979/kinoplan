@@ -1,4 +1,4 @@
-# CONTEXT_CHECKPOINT (автоген) · 2026-11-30 01:17 · `fix/audit-sprint-3` · b7146cb chore(brain): handoff после книжной правки
+# CONTEXT_CHECKPOINT (автоген) · 2026-11-30 01:20 · `fix/audit-sprint-3` · 03b3113 chore(brain): задачи T-304..T-309 + Q-7 + 
 > Страховка внутри сессии. Перед ответвлением/сменой модуля/потерей нити: npm run brain:checkpoint
 
 ## Текущая задача
