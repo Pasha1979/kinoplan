@@ -1,10 +1,10 @@
-# HANDOFF (автоген) · 2026-11-30 · `fix/audit-sprint-3` · 7aa38e8 chore(brain): handoff — конец сессии после
+# HANDOFF (автоген) · 2026-11-30 · `fix/audit-sprint-3` · 71545ec chore(brain): handoff regen post-commit
 
 Сделано:
+- 71545ec chore(brain): handoff regen post-commit
 - 7aa38e8 chore(brain): handoff — конец сессии после аудита-сп
 - 03b3113 chore(brain): задачи T-304..T-309 + Q-7 + D-71 — тех
 - b7146cb chore(brain): handoff после книжной правки реестра
-- 0f041ae chore(аудит-3): реестр T-300..T-302 — описания приве
 
 Дальше:
 1. ✅ Волна 1 мозга: T-230 · T-246 · T-240 · T-137 (e2e)
