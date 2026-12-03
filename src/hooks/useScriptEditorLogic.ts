@@ -28,6 +28,7 @@ import { convertToWordCompatibleHtml } from '../utils/wordExport'
 import { useSceneEditorActions } from './useSceneEditorActions'
 import { parseScreenplayText, blocksToHtml } from '../utils/parseScreenplayText'
 import { sanitizeHtml, sanitizePlainText, sanitizePlainTextKeepIndent, isScreenplayContent } from '../utils/pasteSanitizer'
+import { safeGetDocument, safeGetWindow } from '../utils/env'
 import { createSearchPlugin } from './useScriptSearch'
 import { useMultiCursor } from './useMultiCursor'
 import { SCENE_NUMBER } from '../utils/sceneNumber'
@@ -737,7 +738,9 @@ export function useScriptEditorLogic(options: UseScriptEditorLogicOptions) {
     const { selection } = state
     if (selection.empty) return false
 
-    const div = document.createElement('div')
+    const doc = safeGetDocument()
+    if (!doc) return false
+    const div = doc.createElement('div')
     const serializer = DOMSerializer.fromSchema(state.schema)
     div.appendChild(serializer.serializeFragment(selection.content().content))
 
@@ -1237,8 +1240,10 @@ export function useScriptEditorLogic(options: UseScriptEditorLogicOptions) {
         e.preventDefault()
       }
     }
-    window.addEventListener('keydown', handler, true)
-    return () => window.removeEventListener('keydown', handler, true)
+    const win = safeGetWindow()
+    if (!win) return
+    win.addEventListener('keydown', handler, true)
+    return () => win.removeEventListener('keydown', handler, true)
   }, [editor])
 
   // Cleanup: очищаем все timeout и DOM при unmount

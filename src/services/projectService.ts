@@ -3,7 +3,7 @@ import { useScriptStore, type Script } from '../store/scriptStore'
 import { useToastStore } from '../store/toastStore'
 import type { Project } from '../types/project'
 import type { Scene } from '../types/scene'
-import { safeRemoveLocalStorage } from '../utils/env'
+import { safeGetLocalStorage, safeLocalStorageKeys, safeRemoveLocalStorage, safeSetLocalStorage } from '../utils/env'
 
 
 interface ImportProjectPayload {
@@ -321,13 +321,10 @@ export const projectService = {
 
     // Снапшот черновиков редактора из localStorage
     const draftSnapshot: Record<string, string> = {}
-    if (typeof window !== 'undefined') {
-      for (let i = 0; i < localStorage.length; i++) {
-        const key = localStorage.key(i)
-        if (key && key.startsWith(`kinoplan_draft_${projectId}`)) {
-          const v = localStorage.getItem(key)
-          if (v !== null) draftSnapshot[key] = v
-        }
+    for (const key of safeLocalStorageKeys()) {
+      if (key.startsWith(`kinoplan_draft_${projectId}`)) {
+        const v = safeGetLocalStorage(key)
+        if (v !== null) draftSnapshot[key] = v
       }
     }
 
@@ -347,9 +344,7 @@ export const projectService = {
         }
         scriptsSnapshot.forEach((s) => useScriptStore.getState().addScript(s))
         if (prevScriptId) useScriptStore.setState({ currentScriptId: prevScriptId })
-        Object.entries(draftSnapshot).forEach(([k, v]) => {
-          try { localStorage.setItem(k, v) } catch { /* quota */ }
-        })
+        Object.entries(draftSnapshot).forEach(([k, v]) => safeSetLocalStorage(k, v))
         useToastStore.getState().showToast('Проект восстановлен', 'success')
       },
     })

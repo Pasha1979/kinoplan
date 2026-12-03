@@ -1,4 +1,5 @@
 import { useState, useCallback, useRef, useEffect } from 'react'
+import { safeGetWindow } from '../utils/env'
 
 export type SplitPanel = 'left' | 'right'
 
@@ -66,6 +67,7 @@ export function useSplitScreen(defaultSeries = 1) {
 
     const container = containerRef.current
     if (!container) return
+    const win = safeGetWindow()
 
     const onMouseMove = (ev: MouseEvent) => {
       if (!isDraggingRef.current) return
@@ -75,15 +77,15 @@ export function useSplitScreen(defaultSeries = 1) {
     }
     const onMouseUp = () => {
       isDraggingRef.current = false
-      window.removeEventListener('mousemove', onMouseMove)
-      window.removeEventListener('mouseup', onMouseUp)
+      win?.removeEventListener('mousemove', onMouseMove)
+      win?.removeEventListener('mouseup', onMouseUp)
       dragCleanupRef.current = null
     }
-    window.addEventListener('mousemove', onMouseMove)
-    window.addEventListener('mouseup', onMouseUp)
+    win?.addEventListener('mousemove', onMouseMove)
+    win?.addEventListener('mouseup', onMouseUp)
     dragCleanupRef.current = () => {
-      window.removeEventListener('mousemove', onMouseMove)
-      window.removeEventListener('mouseup', onMouseUp)
+      win?.removeEventListener('mousemove', onMouseMove)
+      win?.removeEventListener('mouseup', onMouseUp)
     }
   }, [])
 

@@ -1,4 +1,5 @@
 import { useState, useCallback, useMemo, useEffect, useRef } from 'react'
+import { safeGetLocalStorage, safeSetLocalStorage } from '../utils/env'
 
 const FREQUENCY_KEY = 'smartType_frequency'
 
@@ -8,11 +9,11 @@ const freqStorageKey = (projectId?: string) =>
 
 function loadFrequencies(projectId?: string): Record<string, number> {
   try {
-    const raw = localStorage.getItem(freqStorageKey(projectId))
+    const raw = safeGetLocalStorage(freqStorageKey(projectId))
     if (raw) return JSON.parse(raw)
     // Проектный ключ ещё не создан — стартуем от глобального (старый формат)
     if (projectId) {
-      const global = localStorage.getItem(FREQUENCY_KEY)
+      const global = safeGetLocalStorage(FREQUENCY_KEY)
       return global ? JSON.parse(global) : {}
     }
     return {}
@@ -23,7 +24,7 @@ function loadFrequencies(projectId?: string): Record<string, number> {
 
 function saveFrequencies(freq: Record<string, number>, projectId?: string) {
   try {
-    localStorage.setItem(freqStorageKey(projectId), JSON.stringify(freq))
+    safeSetLocalStorage(freqStorageKey(projectId), JSON.stringify(freq))
   } catch { /* ignore */ }
 }
 

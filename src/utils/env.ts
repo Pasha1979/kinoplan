@@ -11,6 +11,20 @@ export function safeGetLocalStorage(key: string): string | null {
   }
 }
 
+export function safeLocalStorageKeys(): string[] {
+  if (!isBrowser()) return []
+  try {
+    const keys: string[] = []
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i)
+      if (key !== null) keys.push(key)
+    }
+    return keys
+  } catch {
+    return []
+  }
+}
+
 export function safeSetLocalStorage(key: string, value: string): void {
   if (!isBrowser()) return
   try {

@@ -1,15 +1,21 @@
 import { useState, useCallback, useEffect, useRef } from 'react'
+import { safeGetDocument } from '../utils/env'
+
+type DocWithWebkit = Document & {
+  webkitExitFullscreen?: () => void
+  webkitFullscreenElement?: Element
+}
 
 export function useFocusMode() {
   const [isFocused, setIsFocused] = useState(false)
   const containerRef = useRef<HTMLElement | null>(null)
 
   const enter = useCallback(async () => {
-    const el = document.documentElement
+    const el = safeGetDocument()?.documentElement
     try {
-      if (el.requestFullscreen) {
+      if (el?.requestFullscreen) {
         await el.requestFullscreen()
-      } else if ((el as HTMLElement & { webkitRequestFullscreen?: () => Promise<void> }).webkitRequestFullscreen) {
+      } else if (el && (el as HTMLElement & { webkitRequestFullscreen?: () => Promise<void> }).webkitRequestFullscreen) {
         await (el as HTMLElement & { webkitRequestFullscreen: () => Promise<void> }).webkitRequestFullscreen()
       }
     } catch {
@@ -20,12 +26,11 @@ export function useFocusMode() {
 
   const exit = useCallback(() => {
     setIsFocused(false)
-    const doc = document as Document & {
-      webkitExitFullscreen?: () => void
-    }
-    if (document.fullscreenElement) {
-      document.exitFullscreen().catch(() => {})
-    } else if ((doc as Document & { webkitFullscreenElement?: Element }).webkitFullscreenElement) {
+    const doc = safeGetDocument() as DocWithWebkit | null
+    if (!doc) return
+    if (doc.fullscreenElement) {
+      doc.exitFullscreen().catch(() => {})
+    } else if (doc.webkitFullscreenElement) {
       doc.webkitExitFullscreen?.()
     }
   }, [])
@@ -37,18 +42,19 @@ export function useFocusMode() {
 
   // Слушаем выход из fullscreen через браузерную кнопку / Escape браузера
   useEffect(() => {
+    const doc = safeGetDocument() as DocWithWebkit | null
+    if (!doc) return
     const onFullscreenChange = () => {
-      const isFs = !!(document.fullscreenElement ||
-        (document as Document & { webkitFullscreenElement?: Element }).webkitFullscreenElement)
+      const isFs = !!(doc.fullscreenElement || doc.webkitFullscreenElement)
       if (!isFs && isFocused) {
         setIsFocused(false)
       }
     }
-    document.addEventListener('fullscreenchange', onFullscreenChange)
-    document.addEventListener('webkitfullscreenchange', onFullscreenChange)
+    doc.addEventListener('fullscreenchange', onFullscreenChange)
+    doc.addEventListener('webkitfullscreenchange', onFullscreenChange)
     return () => {
-      document.removeEventListener('fullscreenchange', onFullscreenChange)
-      document.removeEventListener('webkitfullscreenchange', onFullscreenChange)
+      doc.removeEventListener('fullscreenchange', onFullscreenChange)
+      doc.removeEventListener('webkitfullscreenchange', onFullscreenChange)
     }
   }, [isFocused])
 
