@@ -1,10 +1,10 @@
-# HANDOFF (автоген) · 2026-12-03 · `fix/audit-sprint-3` · 7bcda5d T-15: арх-контроль оживлён — check-archite
+# HANDOFF (автоген) · 2026-12-03 · `fix/audit-sprint-3` · 2912143 chore(brain): T-15 ✅ + R-30 ✅ + L-75 (ps1 
 
 Сделано:
+- 2912143 chore(brain): T-15 ✅ + R-30 ✅ + L-75 (ps1 без BOM) +
 - 7bcda5d T-15: арх-контроль оживлён — check-architecture.mjs 
 - 9eff611 chore(brain): handoff regen + archive rotation
 - 71545ec chore(brain): handoff regen post-commit
-- 7aa38e8 chore(brain): handoff — конец сессии после аудита-сп
 
 Дальше:
 1. ✅ Волна 1 мозга: T-230 · T-246 · T-240 · T-137 (e2e)

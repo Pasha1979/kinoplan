@@ -1,4 +1,4 @@
-# CONTEXT_CHECKPOINT (автоген) · 2026-12-03 03:04 · `fix/audit-sprint-3` · 9eff611 chore(brain): handoff regen + archive rota
+# CONTEXT_CHECKPOINT (автоген) · 2026-12-03 03:13 · `fix/audit-sprint-3` · 7bcda5d T-15: арх-контроль оживлён — check-archite
 > Страховка внутри сессии. Перед ответвлением/сменой модуля/потерей нити: npm run brain:checkpoint
 
 ## Текущая задача
