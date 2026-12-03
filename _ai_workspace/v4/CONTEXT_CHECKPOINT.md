@@ -1,4 +1,4 @@
-# CONTEXT_CHECKPOINT (автоген) · 2026-11-30 01:20 · `fix/audit-sprint-3` · 03b3113 chore(brain): задачи T-304..T-309 + Q-7 + 
+# CONTEXT_CHECKPOINT (автоген) · 2026-12-03 03:13 · `fix/audit-sprint-3` · 7bcda5d T-15: арх-контроль оживлён — check-archite
 > Страховка внутри сессии. Перед ответвлением/сменой модуля/потерей нити: npm run brain:checkpoint
 
 ## Текущая задача
