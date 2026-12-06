@@ -39,8 +39,8 @@ const TYPE_OPTIONS = [
 // Авто-архив: завершённые или старше 24 месяцев (T-294 — единый хелпер
 // для бейджей и списка, раньше дублировался и счётчик «Все» расходился)
 export const isAutoArchived = (p: Project) =>
-  !!p.isArchived || p.status === 'completed' ||
-  (p.updatedAt ? Date.now() - new Date(p.updatedAt).getTime() > 24 * 30.44 * 864e5 : false)
+  p.archiveOverride ?? (!!p.isArchived || p.status === 'completed' ||
+  (p.updatedAt ? Date.now() - new Date(p.updatedAt).getTime() > 24 * 30.44 * 864e5 : false))
 
 // T-293: «Дублировать» = проверенный export→import round-trip —
 // раньше копировалась только карточка без сценариев и сцен
@@ -274,8 +274,13 @@ export default function HomePage() {
   }
 
   const handleToggleArchive = (project: Project) => {
-    updateProject(project.id, { isArchived: !project.isArchived })
-    showToast(project.isArchived ? 'Проект возвращён из архива' : 'Проект перемещён в архив', 'info')
+    // T-316: решение по isAutoArchived, а не по ручному флагу — иначе
+    // completed/старый проект «возвращался» только на словах
+    const wasArchived = isAutoArchived(project)
+    updateProject(project.id, wasArchived
+      ? { isArchived: false, archiveOverride: false }
+      : { isArchived: true, archiveOverride: true })
+    showToast(wasArchived ? 'Проект возвращён из архива' : 'Проект перемещён в архив', 'info')
   }
 
   const menuItems = contextMenu ? [
@@ -305,8 +310,8 @@ export default function HomePage() {
       onClick: () => { void handleExport(contextMenu.project.id, contextMenu.project.name) },
     },
     {
-      label: contextMenu.project.isArchived ? 'Вернуть из архива' : 'В архив',
-      icon: contextMenu.project.isArchived ? <ArchiveRestore size={14} /> : <Archive size={14} />,
+      label: isAutoArchived(contextMenu.project) ? 'Вернуть из архива' : 'В архив',
+      icon: isAutoArchived(contextMenu.project) ? <ArchiveRestore size={14} /> : <Archive size={14} />,
       onClick: () => handleToggleArchive(contextMenu.project),
     },
     {
@@ -475,7 +480,7 @@ export default function HomePage() {
                   }`}
                 >
                   <Star size={12} fill={activeTab === 'favorites' ? 'currentColor' : 'none'} />
-                  Избранное <span className={`ml-1 text-[10px] opacity-70`}>{projectList.filter(p => p.isFavorite).length}</span>
+                  Избранное <span className={`ml-1 text-[10px] opacity-70`}>{projectList.filter(p => p.isFavorite && !isAutoArchived(p)).length}</span>
                 </button>
                 </LB>
                 <LB id="tab-recent">

@@ -91,8 +91,18 @@ type Ed = Editor | EditorView
 const viewOf = (e: Ed): EditorView => ('view' in e ? e.view : e)
 const stateOf = (e: Ed) => viewOf(e).state
 
+/**
+ * T-314: контекст серийности для перенумерации. Без него serialInfoOf
+ * угадывает по регексу «N-M» — и ломает фильм с акт-сценой «1-14».
+ * isSerial/episode берём из project.type и script.episodeNumber.
+ */
+export interface SceneOpsContext {
+  isSerial?: boolean
+  episode?: number
+}
+
 /** Дублировать сцену под курсором: копия ниже, литерный номер, новый UUID. */
-export function duplicateScene(editor: Ed, pos: number): boolean {
+export function duplicateScene(editor: Ed, pos: number, ctx?: SceneOpsContext): boolean {
   const hit = sceneAtPos(stateOf(editor).doc, pos)
   if (!hit) return false
   const { state } = editor
@@ -115,7 +125,7 @@ export function duplicateScene(editor: Ed, pos: number): boolean {
   })
   if (!nodes.length) return false
   tr.insert(hit.range.end, nodes)
-  renumberStructural(tr)
+  renumberStructural(tr, ctx)
   tr.setSelection(TextSelection.near(tr.doc.resolve(Math.min(hit.range.end + 2, tr.doc.content.size))))
   viewOf(editor).dispatch(tr.scrollIntoView())
   return true
@@ -126,7 +136,7 @@ export function duplicateScene(editor: Ed, pos: number): boolean {
  * сцена с литерным номером и шапкой-копией текущей (та же локация/время).
  * Если курсор в самой шапке — не разделяем.
  */
-export function splitScene(editor: Ed, pos: number): boolean {
+export function splitScene(editor: Ed, pos: number, ctx?: SceneOpsContext): boolean {
   const hit = sceneAtPos(stateOf(editor).doc, pos)
   if (!hit) return false
   const { state } = editor
@@ -143,14 +153,14 @@ export function splitScene(editor: Ed, pos: number): boolean {
     state.schema.text(withNumber(header.textContent, nextLetteredNumber(hit.range.number))),
   )
   const tr = state.tr.insert(blockPos, newHeader)
-  renumberStructural(tr)
+  renumberStructural(tr, ctx)
   tr.setSelection(TextSelection.near(tr.doc.resolve(Math.min(blockPos + newHeader.nodeSize + 1, tr.doc.content.size))))
   viewOf(editor).dispatch(tr.scrollIntoView())
   return true
 }
 
 /** Слить сцену под курсором с соседней: чужая шапка+состав удаляются, контент склеивается. */
-export function mergeScenes(editor: Ed, pos: number, dir: 'prev' | 'next'): boolean {
+export function mergeScenes(editor: Ed, pos: number, dir: 'prev' | 'next', ctx?: SceneOpsContext): boolean {
   const hit = sceneAtPos(stateOf(editor).doc, pos)
   if (!hit) return false
   const { state } = editor
@@ -166,19 +176,48 @@ export function mergeScenes(editor: Ed, pos: number, dir: 'prev' | 'next'): bool
   const headerEnd = delFrom + (doc.nodeAt(delFrom)?.nodeSize ?? 0)
   let delTo = headerEnd
   const afterHeader = doc.nodeAt(headerEnd)
+  // T-319: состав удаляемой сцены не теряем — перенесём в cast выжившей
+  const removedCastText = afterHeader && afterHeader.type.name === 'sceneCast'
+    ? afterHeader.textContent : ''
   if (afterHeader && afterHeader.type.name === 'sceneCast') delTo += afterHeader.nodeSize
   tr.delete(delFrom, delTo)
-  renumberStructural(tr)
+
+  const mergeNames = removedCastText.split(/[,;]+/).map((s) => s.trim()).filter(Boolean)
+  if (mergeNames.length) {
+    // выжившая сцена: при 'next' — текущая, при 'prev' — предыдущая;
+    // её позиции раньше delFrom → delete их не сдвинул
+    const surv = dir === 'next' ? hit.range : other
+    const survHeader = tr.doc.nodeAt(surv.start)
+    if (survHeader) {
+      const castPos = surv.start + survHeader.nodeSize
+      const castNode = tr.doc.nodeAt(castPos)
+      const norm = (s: string) =>
+        s.replace(/\s*\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim().toUpperCase()
+      if (castNode?.type.name === 'sceneCast') {
+        const existing = new Set(castNode.textContent.split(/[,;]+/).map(norm))
+        const fresh = mergeNames.filter((n) => !existing.has(norm(n)))
+        if (fresh.length) {
+          tr.insertText(`, ${fresh.join(', ')}`, castPos + castNode.nodeSize - 1)
+        }
+      } else {
+        const CastType = state.schema.nodes['sceneCast']
+        if (CastType) {
+          tr.insert(castPos, CastType.create(null, state.schema.text(mergeNames.join(', '))))
+        }
+      }
+    }
+  }
+  renumberStructural(tr, ctx)
   viewOf(editor).dispatch(tr.scrollIntoView())
   return true
 }
 
 /** Удалить сцену под курсором целиком (от шапки до следующей). */
-export function deleteScene(editor: Ed, pos: number): boolean {
+export function deleteScene(editor: Ed, pos: number, ctx?: SceneOpsContext): boolean {
   const hit = sceneAtPos(stateOf(editor).doc, pos)
   if (!hit) return false
   const tr = stateOf(editor).tr.delete(hit.range.start, hit.range.end)
-  renumberStructural(tr)
+  renumberStructural(tr, ctx)
   tr.setSelection(TextSelection.near(tr.doc.resolve(Math.min(hit.range.start, tr.doc.content.size))))
   viewOf(editor).dispatch(tr.scrollIntoView())
   return true
@@ -201,7 +240,7 @@ export function sceneHtmlAt(e: Ed, pos: number): string | null {
  * Вставить сцену из HTML-шаблона сразу после сцены под курсором.
  * Номер в шапке шаблона подменяется литерным относительно текущей сцены.
  */
-export function insertSceneFromHtml(e: Ed, pos: number, sceneHtml: string): boolean {
+export function insertSceneFromHtml(e: Ed, pos: number, sceneHtml: string, ctx?: SceneOpsContext): boolean {
   const hit = sceneAtPos(stateOf(e).doc, pos)
   if (!hit) return false
   const state = stateOf(e)
@@ -220,7 +259,7 @@ export function insertSceneFromHtml(e: Ed, pos: number, sceneHtml: string): bool
       : node.copy(node.content))
   })
   const tr = state.tr.insert(hit.range.end, fresh)
-  renumberStructural(tr)
+  renumberStructural(tr, ctx)
   tr.setSelection(TextSelection.near(tr.doc.resolve(Math.min(hit.range.end + 2, tr.doc.content.size))))
   viewOf(e).dispatch(tr.scrollIntoView())
   return true
@@ -265,10 +304,14 @@ function serialInfoOf(nums: string[]): { isSerial: boolean; episode: number } {
  * в той же транзакции, undo атомарен. Убирает дырки и гарантирует уникальность:
  * литеры уплотняются по порядку документа, второй «5-А» не образуется.
  */
-function renumberStructural(tr: Transaction) {
+function renumberStructural(tr: Transaction, ctx?: SceneOpsContext) {
   const nums: string[] = []
   tr.doc.forEach((node) => { if (isHeader(node)) nums.push(numberOf(node)) })
-  const { isSerial, episode } = serialInfoOf(nums)
+  const inferred = serialInfoOf(nums)
+  // T-314: явный контекст проекта важнее регекса по номерам; серия —
+  // из скрипта, фоллбэк — из номеров документа (старые данные без типа)
+  const isSerial = ctx?.isSerial ?? inferred.isSerial
+  const episode = ctx?.episode || inferred.episode
   renumberHeadersInTr(tr, isSerial, episode)
 }
 

@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useMemo } from 'react'
 import type { Editor } from '@tiptap/react'
 import type { ScriptFormat, TimingSystem } from '../store/scriptStore'
 import type { ProjectType } from '../types/project'
@@ -42,6 +42,11 @@ interface ScriptEditorTiptapProps {
 
 export default function ScriptEditorTiptap(props: ScriptEditorTiptapProps) {
   const logic = useScriptEditorLogic(props)
+  // T-314: стабильная ссылка — ScriptEditorView обёрнут в memo
+  const sceneOpsCtx = useMemo(
+    () => ({ isSerial: props.projectType === 'serial', episode: props.currentSeries }),
+    [props.projectType, props.currentSeries],
+  )
 
   useEffect(() => {
     props.onEditorReady?.(logic.editor)
@@ -66,6 +71,7 @@ export default function ScriptEditorTiptap(props: ScriptEditorTiptapProps) {
       gotoScene={logic.gotoScene}
       onBookmarkScene={props.onBookmarkScene}
       acceptSmartTypeSuggestion={logic.acceptSmartTypeSuggestion}
+      sceneOpsCtx={sceneOpsCtx}
     />
   )
 }

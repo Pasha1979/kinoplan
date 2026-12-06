@@ -105,10 +105,19 @@ export const useNormalizedProjectStore = create<NormalizedProjectStore>()(
 
       setScenesBatch: (scenes) =>
         set((state) => {
-          // Удаляем только сцены тех же проектов — сцены чужих проектов не трогаем
-          const projectIds = new Set(scenes.map((s) => s.projectId))
+          // T-315: батч принадлежит конкретному сценарию — заменяем только его
+          // сцены. Ключ (projectId, scriptId): правка одной серии сериала не
+          // затирает нормализованные сцены остальных серий.
+          // Сцены без scriptId (легаси/импорт) — прежняя семантика по projectId.
+          const legacyProjects = new Set(
+            scenes.filter((s) => !s.scriptId).map((s) => s.projectId),
+          )
+          const keys = new Set(scenes.map((s) => `${s.projectId}::${s.scriptId ?? ''}`))
           Object.keys(state.scenes).forEach((id) => {
-            if (projectIds.has(state.scenes[id].projectId)) {
+            const sc = state.scenes[id]
+            if (sc.scriptId
+              ? keys.has(`${sc.projectId}::${sc.scriptId}`)
+              : legacyProjects.has(sc.projectId)) {
               delete state.scenes[id]
             }
           })

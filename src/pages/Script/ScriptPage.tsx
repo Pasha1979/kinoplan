@@ -145,6 +145,8 @@ export default function ScriptPage() {
   const [selectionStats, setSelectionStats] = useState<{ words: number; chars: number } | null>(null)
   // Блок B: правый клик по сцене в навигаторе
   const [navCtxMenu, setNavCtxMenu] = useState<{ sceneId: string; x: number; y: number } | null>(null)
+  // T-314: серийность из типа проекта для операций со сценами в навигаторе
+  const sceneOpsCtxNav = { isSerial: project?.type === 'serial', episode: currentScript?.episodeNumber ?? currentSeries }
   // I-150: ввод имени закладки
   const [bmInput, setBmInput] = useState<{ sceneId: string; x: number; y: number } | null>(null)
   const [bmName, setBmName] = useState('')
@@ -1606,10 +1608,11 @@ export default function ScriptPage() {
               scene?.isBookmarked
                 ? { label: 'Убрать закладку', icon: <Bookmark size={14} />, onClick: () => handleUpdateScene(scene.id, { isBookmarked: false, bookmarkLabel: undefined }) }
                 : { label: 'В закладку…', icon: <Bookmark size={14} />, onClick: () => { setBmName(''); setBmInput({ sceneId: navCtxMenu.sceneId, x: navCtxMenu.x, y: navCtxMenu.y }) } },
-              { label: 'Дублировать сцену', icon: <Copy size={14} />, onClick: () => duplicateScene(editorInstance, pos) },
-              ...(hit.index > 0 ? [{ label: 'Объединить с предыдущей', icon: <ArrowUpToLine size={14} />, onClick: () => mergeScenes(editorInstance, pos, 'prev' as const) }] : []),
-              ...(hit.index < total - 1 ? [{ label: 'Объединить со следующей', icon: <ArrowDownToLine size={14} />, onClick: () => mergeScenes(editorInstance, pos, 'next' as const) }] : []),
-              { label: 'Удалить сцену', icon: <Trash2 size={14} />, danger: true, onClick: () => deleteScene(editorInstance, pos) },
+              // T-314: серийность из типа проекта, не из регекса номера сцены
+              { label: 'Дублировать сцену', icon: <Copy size={14} />, onClick: () => duplicateScene(editorInstance, pos, sceneOpsCtxNav) },
+              ...(hit.index > 0 ? [{ label: 'Объединить с предыдущей', icon: <ArrowUpToLine size={14} />, onClick: () => mergeScenes(editorInstance, pos, 'prev' as const, sceneOpsCtxNav) }] : []),
+              ...(hit.index < total - 1 ? [{ label: 'Объединить со следующей', icon: <ArrowDownToLine size={14} />, onClick: () => mergeScenes(editorInstance, pos, 'next' as const, sceneOpsCtxNav) }] : []),
+              { label: 'Удалить сцену', icon: <Trash2 size={14} />, danger: true, onClick: () => deleteScene(editorInstance, pos, sceneOpsCtxNav) },
             ]}
           />
         )

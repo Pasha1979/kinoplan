@@ -7,6 +7,7 @@ import { useUiStore } from '../store/uiStore'
 import type { ScriptFormat } from '../store/scriptStore'
 import ContextMenu from '../pages/Home/ContextMenu'
 import { allSceneRanges, sceneAtPos, duplicateScene, splitScene, mergeScenes, deleteScene, insertSceneFromHtml, sceneHtmlAt } from '../utils/sceneOps'
+import type { SceneOpsContext } from '../utils/sceneOps'
 import { BUILTIN_SCENE_TEMPLATES } from '../utils/sceneTemplates'
 
 
@@ -40,6 +41,8 @@ export interface ScriptEditorViewProps {
   onBookmarkScene?: (sceneId: string | null, sceneNumber: string | null, x: number, y: number) => void
   /** T-286: принятие подсказки — единая логика клавиатуры и мыши */
   acceptSmartTypeSuggestion: (suggestion: SmartTypeSuggestion) => void
+  /** T-314: серийность проекта для перенумерации после структурных операций со сценами */
+  sceneOpsCtx?: SceneOpsContext
 }
 
 export function ScriptEditorView({
@@ -60,6 +63,7 @@ export function ScriptEditorView({
   gotoScene,
   onBookmarkScene,
   acceptSmartTypeSuggestion,
+  sceneOpsCtx,
 }: ScriptEditorViewProps) {
   const editorContentRef = useRef<HTMLDivElement | null>(null)
   const a4Mode = useUiStore((s) => s.a4Mode)
@@ -261,12 +265,12 @@ export function ScriptEditorView({
                     ...BUILTIN_SCENE_TEMPLATES.map((t) => ({
                       label: t.name,
                       icon: <LayoutTemplate size={14} />,
-                      onClick: () => insertSceneFromHtml(editor, ctxMenu.pos, t.html),
+                      onClick: () => insertSceneFromHtml(editor, ctxMenu.pos, t.html, sceneOpsCtx),
                     })),
                     ...customTemplates.map((t) => ({
                       label: `★ ${t.name}`,
                       icon: <LayoutTemplate size={14} />,
-                      onClick: () => insertSceneFromHtml(editor, ctxMenu.pos, t.html),
+                      onClick: () => insertSceneFromHtml(editor, ctxMenu.pos, t.html, sceneOpsCtx),
                     })),
                     ...(ctxMenu.inScene ? [{
                       label: 'Сохранить эту сцену как шаблон…',
@@ -284,11 +288,11 @@ export function ScriptEditorView({
                     onClick: () => onBookmarkScene?.(ctxMenu.sceneId, ctxMenu.sceneNumber, ctxMenu.x, ctxMenu.y),
                   }] : []),
                   ...(ctxMenu.inScene ? [
-                    { label: 'Дублировать сцену', icon: <Copy size={14} />, onClick: () => duplicateScene(editor, ctxMenu.pos) },
-                    { label: 'Разделить сцену здесь', icon: <Split size={14} />, onClick: () => splitScene(editor, ctxMenu.pos) },
-                    ...(ctxMenu.hasPrev ? [{ label: 'Объединить с предыдущей', icon: <ArrowUpToLine size={14} />, onClick: () => mergeScenes(editor, ctxMenu.pos, 'prev') }] : []),
-                    ...(ctxMenu.hasNext ? [{ label: 'Объединить со следующей', icon: <ArrowDownToLine size={14} />, onClick: () => mergeScenes(editor, ctxMenu.pos, 'next') }] : []),
-                    { label: 'Удалить сцену', icon: <Trash2 size={14} />, danger: true, onClick: () => deleteScene(editor, ctxMenu.pos) },
+                    { label: 'Дублировать сцену', icon: <Copy size={14} />, onClick: () => duplicateScene(editor, ctxMenu.pos, sceneOpsCtx) },
+                    { label: 'Разделить сцену здесь', icon: <Split size={14} />, onClick: () => splitScene(editor, ctxMenu.pos, sceneOpsCtx) },
+                    ...(ctxMenu.hasPrev ? [{ label: 'Объединить с предыдущей', icon: <ArrowUpToLine size={14} />, onClick: () => mergeScenes(editor, ctxMenu.pos, 'prev', sceneOpsCtx) }] : []),
+                    ...(ctxMenu.hasNext ? [{ label: 'Объединить со следующей', icon: <ArrowDownToLine size={14} />, onClick: () => mergeScenes(editor, ctxMenu.pos, 'next', sceneOpsCtx) }] : []),
+                    { label: 'Удалить сцену', icon: <Trash2 size={14} />, danger: true, onClick: () => deleteScene(editor, ctxMenu.pos, sceneOpsCtx) },
                   ] : []),
                 ]
           }

@@ -78,6 +78,9 @@ export interface Project {
   lastOpenedAt?: string       // ISO дата последнего открытия проекта
   isFavorite?: boolean         // Избранный проект
   isArchived?: boolean         // Проект в архиве (скрыт из основных списков)
+  // T-316: явное решение пользователя перекрывает авто-архив
+  // (completed / старше 24 мес.) — без него «Вернуть» не работало
+  archiveOverride?: boolean
   sortOrder?: number           // Ручной порядок сортировки (drag-and-drop)
   // T-227: сценарные дни — undefined = по умолчанию (вкл: serial/film, выкл: остальные)
   storyDays?: boolean

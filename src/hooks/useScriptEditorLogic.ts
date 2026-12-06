@@ -892,7 +892,12 @@ export function useScriptEditorLogic(options: UseScriptEditorLogicOptions) {
       }
 
       const blockTypes = ['sceneHeader', 'sceneCast', 'sceneAction', 'sceneCharacter', 'sceneDialog', 'sceneParenthetical', 'sceneTransition']
-      const idx = blockTypes.indexOf(currentType)
+      // T-317: paragraph — обычный текстовый блок (после Enter-цепочек).
+      // Без него idx=-1 → Tab не ловился и фокус выкидывало из редактора.
+      // Позиция в цикле — перед sceneAction: Tab → ремарка, Shift+Tab → состав.
+      const idx = currentType === 'paragraph'
+        ? blockTypes.indexOf('sceneAction') - 1
+        : blockTypes.indexOf(currentType)
       if (idx !== -1) {
         event.preventDefault()
         const nextIndex = event.shiftKey

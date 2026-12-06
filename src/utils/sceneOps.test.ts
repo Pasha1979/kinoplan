@@ -392,20 +392,52 @@ describe('T-273: merge prev — контент вливается в преды�
     e.destroy()
   })
 
-  it('cast-блок ТЕКУЩЕЙ сцены удаляется, cast предыдущей сохраняется', () => {
+  it('cast-блок ТЕКУЩЕЙ сцены сливается в предыдущую (T-319), дедуп без повторов', () => {
+    const e = ed([
+      '<div data-type="scene-header">1. ИНТ. ЛОК1 — ДЕНЬ</div>',
+      '<div data-type="scene-cast">ИВАН, ПЁТР</div>',
+      '<div data-type="scene-action">действие1</div>',
+      '<div data-type="scene-header">2. ИНТ. ЛОК2 — ДЕНЬ</div>',
+      '<div data-type="scene-cast">ПЁТР, МАРИЯ</div>',
+      '<div data-type="scene-action">действие2</div>',
+    ].join(''))
+    expect(mergeScenes(e, posInScene(e, 1), 'prev')).toBe(true)
+    const txt = e.state.doc.textContent
+    // T-319: состав удалённой сцены перенесён в выжившую — ПЁТР не дублируется
+    expect(txt).toContain('ИВАН, ПЁТР, МАРИЯ')
+    expect(txt).toContain('действие2')
+    e.destroy()
+  })
+
+  it('merge next: cast следующей сцены вливается в текущую', () => {
     const e = ed([
       '<div data-type="scene-header">1. ИНТ. ЛОК1 — ДЕНЬ</div>',
       '<div data-type="scene-cast">ИВАН</div>',
       '<div data-type="scene-action">действие1</div>',
       '<div data-type="scene-header">2. ИНТ. ЛОК2 — ДЕНЬ</div>',
-      '<div data-type="scene-cast">ПЁТР</div>',
+      '<div data-type="scene-cast">МАРИЯ</div>',
       '<div data-type="scene-action">действие2</div>',
     ].join(''))
-    expect(mergeScenes(e, posInScene(e, 1), 'prev')).toBe(true)
+    expect(mergeScenes(e, posInScene(e, 0), 'next')).toBe(true)
+    expect(e.state.doc.textContent).toContain('ИВАН, МАРИЯ')
+    e.destroy()
+  })
+
+  it('выжившая сцена без sceneCast → блок создаётся после шапки', () => {
+    const e = ed([
+      '<div data-type="scene-header">1. ИНТ. ЛОК1 — ДЕНЬ</div>',
+      '<div data-type="scene-action">действие1</div>',
+      '<div data-type="scene-header">2. ИНТ. ЛОК2 — ДЕНЬ</div>',
+      '<div data-type="scene-cast">МАРИЯ</div>',
+      '<div data-type="scene-action">действие2</div>',
+    ].join(''))
+    expect(mergeScenes(e, posInScene(e, 0), 'next')).toBe(true)
     const txt = e.state.doc.textContent
-    expect(txt).toContain('ИВАН')
-    expect(txt).not.toContain('ПЁТР')
-    expect(txt).toContain('действие2')
+    expect(txt).toContain('МАРИЯ')
+    // cast-блок стоит сразу после шапки, до action
+    const h1 = txt.indexOf('ЛОК1'), castIdx = txt.indexOf('МАРИЯ'), actIdx = txt.indexOf('действие1')
+    expect(h1).toBeLessThan(castIdx)
+    expect(castIdx).toBeLessThan(actIdx)
     e.destroy()
   })
 })
@@ -462,6 +494,57 @@ describe('T-276: все встроенные шаблоны валидны', () 
       e.destroy()
     })
   }
+})
+
+// T-314: серийность из контекста проекта, а не из регекса номера.
+// Фильм «1-14, 1-15» (акт-сцена) не должен превращаться в сериал «1-1, 1-2».
+describe('T-314: SceneOpsContext — серийность не по регексу', () => {
+  const FILM_DOC = [
+    '<div data-type="scene-header">1-14. ИНТ. ДОМ — ДЕНЬ</div>',
+    '<div data-type="scene-action">a</div>',
+    '<div data-type="scene-header">1-15. ЭКСТ. УЛИЦА — НОЧЬ</div>',
+    '<div data-type="scene-action">b</div>',
+    '<div data-type="scene-header">1-16. ИНТ. ОФИС — УТРО</div>',
+    '<div data-type="scene-action">c</div>',
+  ].join('')
+
+  it('фильм с «1-14»: deleteScene + ctx isSerial:false → обычная нумерация, не «серия-сцена»', () => {
+    const e = ed(FILM_DOC)
+    expect(deleteScene(e, posInScene(e, 1), { isSerial: false, episode: 0 })).toBe(true)
+    const ns = headers(e).map((h) => h.split('.')[0].trim())
+    // Без контекста регекс увидел бы «1-15» как сериал и дал «1-1, 1-2»
+    expect(ns).toEqual(['1', '2'])
+    e.destroy()
+  })
+
+  it('сериал: ctx isSerial:true episode:3 → «3-N» даже если номера битые', () => {
+    const e = ed(FILM_DOC)
+    expect(deleteScene(e, posInScene(e, 0), { isSerial: true, episode: 3 })).toBe(true)
+    const ns = headers(e).map((h) => h.split('.')[0].trim())
+    expect(ns).toEqual(['3-1', '3-2'])
+    e.destroy()
+  })
+
+  it('без ctx — фоллбэк на регекс (старое поведение сохранено)', () => {
+    const e = ed(FILM_DOC)
+    expect(deleteScene(e, posInScene(e, 1))).toBe(true)
+    const ns = headers(e).map((h) => h.split('.')[0].trim())
+    expect(ns).toEqual(['1-1', '1-2'])
+    e.destroy()
+  })
+
+  it('ctx.episode=0 (режим «все серии») → серия выводится из номеров документа', () => {
+    const e = ed([
+      '<div data-type="scene-header">2-4. ИНТ. ДОМ — ДЕНЬ</div>',
+      '<div data-type="scene-action">a</div>',
+      '<div data-type="scene-header">2-5. ЭКСТ. УЛИЦА — НОЧЬ</div>',
+      '<div data-type="scene-action">b</div>',
+    ].join(''))
+    expect(deleteScene(e, posInScene(e, 0), { isSerial: true, episode: 0 })).toBe(true)
+    const ns = headers(e).map((h) => h.split('.')[0].trim())
+    expect(ns).toEqual(['2-1'])
+    e.destroy()
+  })
 })
 
 // T-301: литерные алфавиты sceneOps и sceneNumbering должны совпадать

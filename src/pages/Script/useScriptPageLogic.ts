@@ -180,9 +180,12 @@ export function useScriptPageLogic(opts?: { onBeforeSceneReorder?: (scriptId: st
     setIsSaving(true)
     setSaveStatus('saving')
     try {
+      // T-315: scriptId — чтобы setScenesBatch заменял сцены только этого
+      // сценария и не затирал остальные серии проекта в нормализованном сторе
       await projectService.saveScenesBatch(pid, scenes.map(s => ({
         ...s,
         projectId: pid,
+        scriptId: currentScriptId ?? undefined,
       })), controller.signal)
       setSaveStatus('saved')
     } catch (error) {
@@ -200,7 +203,7 @@ export function useScriptPageLogic(opts?: { onBeforeSceneReorder?: (scriptId: st
         setTimeout(() => handleSaveRef.current(), 0)
       }
     }
-  }, [isSaving, currentProjectId, project?.id, scenes])
+  }, [isSaving, currentProjectId, project?.id, scenes, currentScriptId])
   handleSaveRef.current = handleSave
 
   // Перестановка сцен из навигатора → scriptStore + редактор

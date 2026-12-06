@@ -68,6 +68,11 @@ interface StatsCtxValue {
   editMode: boolean
   onSceneClick?: (sceneId: string) => void
 }
+// T-324: та же нормализация, что в useScriptStats — «ИВАН (з/к)» в cast
+// матчится со строкой «ИВАН», иначе ячейка теплокарты пустая
+const normCastName = (name: string) =>
+  name.replace(/\s*\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim().toUpperCase()
+
 const StatsCtx = createContext<StatsCtxValue>(null as unknown as StatsCtxValue)
 const useStatsCtx = () => useContext(StatsCtx)
 
@@ -911,8 +916,8 @@ function StatisticsView({ isDark, scenes, blocks, precisePages, onSceneClick, is
                     {ch.name}
                   </div>
                   {filteredScenes.map((sc) => {
-                    const inScene = (sc.cast || []).some((c) => c.toUpperCase().trim() === ch.name)
-                    const speaks = inScene && (sc.dialogCharacters || []).some((c) => c.toUpperCase().trim() === ch.name)
+                    const inScene = (sc.cast || []).some((c) => normCastName(c) === ch.name)
+                    const speaks = inScene && (sc.dialogCharacters || []).some((c) => normCastName(c) === ch.name)
                     return (
                       <div
                         key={`${ch.name}-${sc.id}`}

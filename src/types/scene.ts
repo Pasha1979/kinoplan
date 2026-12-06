@@ -39,6 +39,8 @@ export interface BreakdownElement {
 export interface Scene {
   id: string
   projectId?: string
+  /** T-315: сценарий-владелец в нормализованном сторе — батчи разных серий не затирают друг друга */
+  scriptId?: string
   number: string // «1», «2А», «3» — может быть буквенным
   type: string // 'ИНТ' | 'ЭКСТ' | 'ИНТ-ЭКСТ' | 'ПАВ' (единый формат с editor)
   location: string // «КВАРТИРА ИВАНА»

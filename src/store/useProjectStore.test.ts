@@ -122,3 +122,49 @@ describe('useNormalizedProjectStore — setError / setLoading', () => {
     expect(useNormalizedProjectStore.getState().isLoading).toBe(false)
   })
 })
+
+// T-315: setScenesBatch заменяет сцены только своего сценария —
+// сохранение одной серии сериала не затирает остальные
+describe('T-315: setScenesBatch — изоляция по scriptId', () => {
+  const mk = (id: string, scriptId?: string): Scene =>
+    ({ id, projectId: 'p1', scriptId, number: '1' }) as Scene
+
+  it('батч серии 2 не удаляет сцены серии 1 того же проекта', () => {
+    const store = useNormalizedProjectStore.getState()
+    store.setScenesBatch([mk('s1a', 'script-1'), mk('s1b', 'script-1')])
+    store.setScenesBatch([mk('s2a', 'script-2')])
+    const { scenes } = useNormalizedProjectStore.getState()
+    expect(scenes['s1a']).toBeDefined()
+    expect(scenes['s1b']).toBeDefined()
+    expect(scenes['s2a']).toBeDefined()
+  })
+
+  it('повторный батч того же scriptId заменяет его сцены (удалённые уходят)', () => {
+    const store = useNormalizedProjectStore.getState()
+    store.setScenesBatch([mk('s1a', 'script-1'), mk('s1b', 'script-1')])
+    store.setScenesBatch([mk('s1c', 'script-1')])
+    const { scenes } = useNormalizedProjectStore.getState()
+    expect(scenes['s1a']).toBeUndefined()
+    expect(scenes['s1b']).toBeUndefined()
+    expect(scenes['s1c']).toBeDefined()
+  })
+
+  it('легаси-сцены без scriptId: батч без scriptId чистит их по projectId', () => {
+    const store = useNormalizedProjectStore.getState()
+    store.setScenesBatch([mk('old-1'), mk('old-2')])
+    store.setScenesBatch([mk('new-1')])
+    const { scenes } = useNormalizedProjectStore.getState()
+    expect(scenes['old-1']).toBeUndefined()
+    expect(scenes['old-2']).toBeUndefined()
+    expect(scenes['new-1']).toBeDefined()
+  })
+
+  it('батч со scriptId НЕ трогает легаси-сцены без scriptId', () => {
+    const store = useNormalizedProjectStore.getState()
+    store.setScenesBatch([mk('old-1')])
+    store.setScenesBatch([mk('s1a', 'script-1')])
+    const { scenes } = useNormalizedProjectStore.getState()
+    expect(scenes['old-1']).toBeDefined()
+    expect(scenes['s1a']).toBeDefined()
+  })
+})
