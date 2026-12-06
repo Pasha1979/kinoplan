@@ -605,3 +605,37 @@ describe('T-293: дублирование проекта (export→import round-
     useScriptStore.setState({ scripts: [], contentErrors: {} })
   })
 })
+
+// T-323: валидация импорта и createProject — мусор не протекает в стор
+describe('T-323: санитизация импорта и createProject', () => {
+  it('createProject игнорирует чужие id/createdAt из data', async () => {
+    const created = await projectService.createProject({
+      name: 'Тест',
+      id: 'hacked-id',
+      createdAt: '2000-01-01T00:00:00.000Z',
+    } as never)
+    expect(created.id).not.toBe('hacked-id')
+    expect(created.createdAt).not.toBe('2000-01-01T00:00:00.000Z')
+  })
+
+  it('импорт: невалидные типы полей заменяются дефолтами, а не протекают', async () => {
+    const json = JSON.stringify({
+      project: {
+        name: 'Мусорный проект',
+        type: 'film',
+        status: 'production',        // невалидный статус
+        dailyOutput: 'много',          // строка вместо числа
+        shootingGroups: 9,             // вне 1|2|3
+        fontSize: 'big',               // мусорное поле вообще
+        isFavorite: 'yes',             // не boolean
+      },
+      scenes: [],
+    })
+    const imported = await projectService.importProjectFromJSON(json)
+    expect(imported.status).toBe('preproduction')
+    expect(imported.dailyOutput).toBe(0)       // дефолт импорта, не 'много'
+    expect(imported.shootingGroups).toBe(1)
+    expect((imported as unknown as Record<string, unknown>).fontSize).toBeUndefined()
+    expect(imported.isFavorite).toBeUndefined()
+  })
+})

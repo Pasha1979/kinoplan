@@ -28,6 +28,24 @@ import OutlineView from '../../components/OutlineView'
 import { useUiStore } from '../../store/uiStore'
 import ScriptEditorTiptap from '../../components/ScriptEditorTiptap'
 import { extractBlocksFromHtml, type FormatBlock } from '../../utils/formatBlockExtractor'
+
+// T-321: кэш разбора HTML серии в блоки. episodeScripts пересобирается при
+// любом обновлении скрипта — без кэша сериал из 8 серий парсил ~megabyte
+// HTML DOMParser'ом на каждое сохранение. Ключ — ссылка на строку content:
+// неизменённая серия отдаёт тот же string → кэш-хит без парсинга.
+const episodeBlocksCache = new Map<string, { content: string; blocks: FormatBlock[] }>()
+const episodeBlocksFor = (ep: { id: string; content?: string }): FormatBlock[] => {
+  if (!ep.content) return []
+  const cached = episodeBlocksCache.get(ep.id)
+  if (cached && cached.content === ep.content) return cached.blocks
+  let blocks: FormatBlock[] = []
+  try {
+    blocks = extractBlocksFromHtml(ep.content)
+  } catch { /* битый контент скрипта — пропускаем */ }
+  if (episodeBlocksCache.size > 100) episodeBlocksCache.clear()
+  episodeBlocksCache.set(ep.id, { content: ep.content, blocks })
+  return blocks
+}
 import { isBuiltinStatus, reassignSceneStatus } from '../../utils/draftStatus'
 import { Settings, Copy, ArrowUpToLine, ArrowDownToLine, Trash2, Bookmark, Check } from 'lucide-react'
 import ContextMenu from '../Home/ContextMenu'
@@ -929,10 +947,7 @@ export default function ScriptPage() {
   const allBlocks = useMemo(() => {
     const out: FormatBlock[] = []
     for (const ep of episodeScripts) {
-      if (!ep.content) continue
-      try {
-        out.push(...extractBlocksFromHtml(ep.content))
-      } catch { /* битый контент скрипта — пропускаем */ }
+      out.push(...episodeBlocksFor(ep))
     }
     return out
   }, [episodeScripts])

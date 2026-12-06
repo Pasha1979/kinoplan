@@ -57,6 +57,62 @@ function validateImportedData(raw: unknown): { project: Partial<Project>; scenes
     type: proj.type as Project['type'],
   }
 
+  // T-323: санитизация — поля с неверным типом удаляем, импорт подставит
+  // дефолты. Иначе мусор из JSON (строка вместо числа) протекал в стор
+  // и undefined-поля затирали дефолты импорта при спреде.
+  const NUM_PROJ_FIELDS = [
+    'dailyOutput', 'plannedShootingDays', 'episodesCount', 'episodeDuration',
+    'totalDuration', 'scriptProgress', 'castingProgress', 'locationsProgress',
+    'scheduleProgress', 'shotDays', 'scheduledDays', 'callSheetsSent',
+    'callSheetsConfirmed', 'locationsTotal', 'locationsApproved', 'locationsInScout',
+    'shotMinutes', 'totalMinutes', 'conflicts', 'sortOrder',
+  ] as const
+  NUM_PROJ_FIELDS.forEach((f) => {
+    const v = validatedProject[f]
+    if (v !== undefined && (typeof v !== 'number' || !isFinite(v))) {
+      delete validatedProject[f]
+    }
+  })
+  if (validatedProject.shootingGroups !== undefined && ![1, 2, 3].includes(validatedProject.shootingGroups)) {
+    delete validatedProject.shootingGroups
+  }
+  const VALID_STATUS: Project['status'][] = ['preproduction', 'shooting', 'postproduction', 'completed']
+  if (validatedProject.status !== undefined && !VALID_STATUS.includes(validatedProject.status)) {
+    delete validatedProject.status
+  }
+  const VALID_STORAGE: Project['cloudStorage'][] = ['none', 'yandex', 'vk', 'later']
+  if (validatedProject.cloudStorage !== undefined && !VALID_STORAGE.includes(validatedProject.cloudStorage)) {
+    delete validatedProject.cloudStorage
+  }
+  if (validatedProject.shootingDays !== undefined && !Array.isArray(validatedProject.shootingDays)) {
+    delete validatedProject.shootingDays
+  }
+  if (validatedProject.tags !== undefined &&
+      (!Array.isArray(validatedProject.tags) || !validatedProject.tags.every((t) => typeof t === 'string'))) {
+    delete validatedProject.tags
+  }
+  ;(['isFavorite', 'isArchived', 'archiveOverride'] as const).forEach((f) => {
+    if (validatedProject[f] !== undefined && typeof validatedProject[f] !== 'boolean') {
+      delete validatedProject[f]
+    }
+  })
+  // T-323: белый список ключей Project — посторонние поля (fontSize, timingSystem
+  // и прочий мусор из чужого JSON) в стор не попадают
+  const VALID_PROJ_KEYS = new Set<string>([
+    'name', 'description', 'type', 'status', 'episodesCount', 'episodeDuration',
+    'totalDuration', 'dailyOutput', 'shootingGroups', 'plannedShootingDays',
+    'startDate', 'endDate', 'cloudStorage', 'createdAt', 'updatedAt',
+    'lastOpenedAt', 'isFavorite', 'isArchived', 'archiveOverride', 'sortOrder',
+    'storyDays', 'tags', 'scriptProgress', 'castingProgress', 'locationsProgress',
+    'scheduleProgress', 'shotDays', 'scheduledDays', 'callSheetsSent',
+    'callSheetsConfirmed', 'shootingDays', 'locationsTotal', 'locationsApproved',
+    'locationsInScout', 'shotMinutes', 'totalMinutes', 'conflicts',
+    'development', 'draftStatuses',
+  ])
+  Object.keys(validatedProject).forEach((k) => {
+    if (!VALID_PROJ_KEYS.has(k)) delete (validatedProject as Record<string, unknown>)[k]
+  })
+
   // 2. Валидация сцен (если есть)
   let validatedScenes: Scene[] | undefined
   if ('scenes' in parsed && parsed.scenes !== undefined) {
@@ -158,8 +214,17 @@ function validateImportedData(raw: unknown): { project: Partial<Project>; scenes
       if (s.content !== undefined && typeof s.content !== 'string') {
         throw new Error(`У скрипта под индексом ${idx} поле content должно быть строкой`)
       }
+      // T-323: enum/числовые поля скрипта — невалидные значения сбрасываем в undefined,
+      // чтобы не протекали в стор (format/timingSystem/genreCoefficient/fontSize)
+      const VALID_FORMATS = ['russian', 'hollywood', 'custom']
+      const VALID_TIMING = ['page', 'character', 'flexible', 'manual']
+      const out = { ...s } as Script
+      if (out.format !== undefined && !VALID_FORMATS.includes(out.format)) delete (out as Partial<Script>).format
+      if (out.timingSystem !== undefined && !VALID_TIMING.includes(out.timingSystem)) delete (out as Partial<Script>).timingSystem
+      if (out.genreCoefficient !== undefined && (typeof out.genreCoefficient !== 'number' || !isFinite(out.genreCoefficient))) delete (out as Partial<Script>).genreCoefficient
+      if (out.fontSize !== undefined && (typeof out.fontSize !== 'number' || !isFinite(out.fontSize))) delete (out as Partial<Script>).fontSize
       return {
-        ...s,
+        ...out,
         id: '', // будет перегенерирован при импорте — чужие id не сохраняем
         projectId: '',
       } as Script
@@ -194,7 +259,6 @@ export const projectService = {
       if (signal?.aborted) { throw new DOMException('Aborted', 'AbortError') }
 
       const newProject: Project = {
-        id: crypto.randomUUID(),
         name: data.name ?? 'Новый проект',
         type: data.type ?? 'film',
         status: data.status ?? 'preproduction',
@@ -202,8 +266,6 @@ export const projectService = {
         shootingGroups: data.shootingGroups ?? 1,
         plannedShootingDays: data.plannedShootingDays ?? 30,
         cloudStorage: data.cloudStorage ?? 'none',
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
         scriptProgress: 0,
         castingProgress: 0,
         locationsProgress: 0,
@@ -220,6 +282,11 @@ export const projectService = {
         totalMinutes: 0,
         conflicts: 0,
         ...data,
+        // T-323: id и метки времени — не от вызывающего: createProject не должен
+        // принимать чужие id (коллизия в сторе) или поддельный createdAt
+        id: crypto.randomUUID(),
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
       }
 
       const existing = Object.values(useNormalizedProjectStore.getState().projects)
@@ -435,6 +502,8 @@ export const projectService = {
         shootingDays: [], locationsTotal: 0, locationsApproved: 0, locationsInScout: 0,
         shotMinutes: 0, totalMinutes: 0, conflicts: 0, cloudStorage: 'none',
         ...validatedProj,
+        // T-323: status обязателен — невалидный из файла заменяем дефолтом
+        status: validatedProj.status ?? 'preproduction',
         id: crypto.randomUUID(),
         createdAt: validatedProj.createdAt || new Date().toISOString(),
         updatedAt: new Date().toISOString(),

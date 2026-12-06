@@ -49,6 +49,58 @@ export function wrapAsWordDoc(bodyHtml: string, title: string): string {
 let printPageCounter: PageCounter | null = null
 
 /**
+ * T-322: разрез inline-содержимого блока по числу символов textContent.
+ * cloneNode(false)+textContentуничтожал <strong>/<em>/<u>/<span> в разрезанной
+ * реплике — теперь элементы клонируются, текст делится по границе разреза.
+ */
+function splitInlineNodes(el: HTMLElement, cut: number): { before: Node[]; after: Node[] } {
+  const before: Node[] = []
+  const after: Node[] = []
+  let pos = 0
+  // snapshot: при straddle узлы перемещаются в клоны — live NodeList пропустил бы
+  Array.from(el.childNodes).forEach((child) => {
+    const len = child.textContent?.length ?? 0
+    const end = pos + len
+    if (end <= cut) { before.push(child); pos = end; return }
+    if (pos >= cut) { after.push(child); return }
+    const local = cut - pos
+    pos = end
+    if (child.nodeType === 3) { // TEXT_NODE
+      const t = child.textContent || ''
+      before.push(document.createTextNode(t.slice(0, local)))
+      after.push(document.createTextNode(t.slice(local)))
+    } else if (child.nodeType === 1) { // ELEMENT_NODE
+      const inner = splitInlineNodes(child as HTMLElement, local)
+      const b = child.cloneNode(false) as HTMLElement
+      const a = child.cloneNode(false) as HTMLElement
+      inner.before.forEach((n) => b.appendChild(n))
+      inner.after.forEach((n) => a.appendChild(n))
+      before.push(b)
+      after.push(a)
+    } else {
+      before.push(child)
+    }
+  })
+  return { before, after }
+}
+
+/** Убирает ведущие пробелы из первых текстовых узлов (аналог trimStart). */
+function ltrimNodes(nodes: Node[]): void {
+  for (const n of nodes) {
+    if (n.nodeType === 3) {
+      const trimmed = (n.textContent || '').replace(/^\s+/, '')
+      n.textContent = trimmed
+      if (trimmed) return
+      continue
+    }
+    if (n.textContent && n.textContent.trim()) {
+      ltrimNodes(Array.from(n.childNodes))
+      return
+    }
+  }
+}
+
+/**
  * T-16: вставляет в печатный HTML принудительные разрывы страниц и маркеры
  * «(ПРОДОЛЖЕНИЕ)» — по расчёту PageCounter (та же модель SCRIPT_LAYOUT).
  * Маркер — артефакт пагинации: в сохранённый контент не попадает.
@@ -101,9 +153,13 @@ export function injectPrintPageBreaks(
         let cut = text.lastIndexOf(' ', Math.round(text.length * frac))
         if (cut <= 0) cut = Math.max(1, Math.round(text.length * frac))
 
+        // T-322: разрез по узлам — форматирование обеих частей сохраняется
+        const { before, after } = splitInlineNodes(cur, cut)
         const rest = cur.cloneNode(false) as HTMLElement
-        rest.textContent = text.slice(cut).trimStart()
-        cur.textContent = text.slice(0, cut)
+        while (cur.firstChild) cur.removeChild(cur.firstChild)
+        before.forEach((n) => cur.appendChild(n))
+        ltrimNodes(after)
+        after.forEach((n) => rest.appendChild(n))
 
         if (isContinued) {
           const marker = document.createElement('div')

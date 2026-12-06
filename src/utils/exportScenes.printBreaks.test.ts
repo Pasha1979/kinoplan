@@ -72,6 +72,38 @@ describe('injectPrintPageBreaks (T-16)', () => {
     expect(out).toContain("(CONT'D)")
   })
 
+  it('T-322: разрез внутри <strong> — форматирование живёт в обеих частях', () => {
+    ;(globalThis as Record<string, unknown>).__pcResult = {
+      totalPages: 2,
+      breaks: [{ page: 1, startIndex: 0 }, { page: 2, startIndex: 0, splitOffsetPx: 120 }],
+      blocks: [blk(240, 'scene-dialog')],
+    }
+    const out = injectPrintPageBreaks(
+      HTML('<div data-type="scene-dialog">aa bb <strong>cc dd ee ff gg</strong> hh ii</div>'),
+      'russian'
+    )
+    // strong пересекает границу разреза → два клона, текст не сгорел в textContent
+    expect((out.match(/<strong>/g) || []).length).toBe(2)
+    expect(out).toContain('cc dd')
+    expect(out).toContain('ee ff gg')
+  })
+
+  it('T-322: обычный текст без разметки режется как раньше', () => {
+    ;(globalThis as Record<string, unknown>).__pcResult = {
+      totalPages: 2,
+      breaks: [{ page: 1, startIndex: 0 }, { page: 2, startIndex: 0, splitOffsetPx: 200 }],
+      blocks: [blk(500, 'scene-action')],
+    }
+    const out = injectPrintPageBreaks(
+      HTML('<div data-type="scene-action">раз два три четыре пять шесть семь восемь девять десять</div>'),
+      'russian'
+    )
+    expect(out).not.toContain('ПРОДОЛЖЕНИЕ')
+    expect(out).toMatch(/page-break-before:\s*always/)
+    expect(out).toContain('раз два')
+    expect(out).toContain('десять')
+  })
+
   it('разрыв внутри ремарки — без маркера, блок делится с принудительным разрывом', () => {
     ;(globalThis as Record<string, unknown>).__pcResult = {
       totalPages: 2,
