@@ -70,6 +70,22 @@ export interface UseSmartTypeOptions {
 
 const EMPTY_LIST: string[] = []
 
+/** T-325: чистая замена последнего слова текста на подсказку.
+ *  Вынесено из хука: продакшн-путь (acceptSmartTypeSuggestion) работает
+ *  транзакциями редактора, а этот хелпер нужен только тестам/текстовым вызовам. */
+export function replaceLastWordWithSuggestion(
+  text: string,
+  cursorPos: number,
+  suggestion: SmartTypeSuggestion
+): { newText: string; newCursorPos: number } {
+  const beforeCursor = text.substring(0, cursorPos)
+  const afterCursor = text.substring(cursorPos)
+  const words = beforeCursor.split(/(\s+)/)
+  const lastWord = words[words.length - 1]
+  const newBeforeCursor = beforeCursor.substring(0, beforeCursor.length - lastWord.length) + suggestion.text
+  return { newText: newBeforeCursor + afterCursor, newCursorPos: newBeforeCursor.length }
+}
+
 export function useSmartType(options: UseSmartTypeOptions) {
   const {
     characters: registryCharacters = EMPTY_LIST,
@@ -299,30 +315,6 @@ export function useSmartType(options: UseSmartTypeOptions) {
     setActiveIndex(0)
   }, [allSuggestions, getCurrentWord, minMatchLength, maxSuggestions, dayChoices])
 
-  // Выбрать подсказку
-  const selectSuggestion = useCallback((
-    text: string,
-    cursorPos: number,
-    suggestion: SmartTypeSuggestion
-  ): { newText: string; newCursorPos: number } => {
-    const beforeCursor = text.substring(0, cursorPos)
-    const afterCursor = text.substring(cursorPos)
-    
-    // Находим начало текущего слова
-    const words = beforeCursor.split(/(\s+)/)
-    const lastWord = words[words.length - 1]
-    
-    // Заменяем текущее слово на подсказку
-    const newBeforeCursor = beforeCursor.substring(0, beforeCursor.length - lastWord.length) + suggestion.text
-    const newText = newBeforeCursor + afterCursor
-    const newCursorPos = newBeforeCursor.length
-    
-    setIsOpen(false)
-    setSuggestions([])
-    
-    return { newText, newCursorPos }
-  }, [])
-
   // Открыть попап программно (напр. подлокации после выбора локации)
   const openSuggestions = useCallback((list: SmartTypeSuggestion[]) => {
     setSuggestions(list)
@@ -361,7 +353,6 @@ export function useSmartType(options: UseSmartTypeOptions) {
     isOpen,
     cursorPosition,
     updateSuggestions,
-    selectSuggestion,
     openSuggestions,
     navigateSuggestions,
     closeSuggestions,

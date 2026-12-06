@@ -183,8 +183,10 @@ export function validateFormatBlocks(
     }
 
     if (block.type === 'character') {
-      // Заглавные + дефисы/тире для двойных фамилий (АННА-МАРИЯ) + скобка-пометка (ЗА КАДРОМ, В РАКУРСЕ)
-      if (!/^[А-ЯЁA-Z\s\-–—]+(?:\s*\([^)]*\))?$/.test(content)) {
+      // Заглавные + дефисы/тире для двойных фамилий (АННА-МАРИЯ) + апострофы
+      // (Д'АРТАНЬЯН, О'КОННОР) + скобка-пометка (ЗА КАДРОМ, В РАКУРСЕ)
+      // T-325: апостроф/’ были не в классе → ложное «должно быть ЗАГЛАВНЫМИ»
+      if (!/^[А-ЯЁA-Z\s\-–—'’]+(?:\s*\([^)]*\))?$/.test(content)) {
         issues.push({
           id: `fmt-${block.id}-case`,
           severity: 'warning',
@@ -240,12 +242,14 @@ export function validateFormatBlocks(
     }
 
     if (block.type === 'transition') {
-      if (!/:$/.test(content)) {
+      // T-325: «ЗАТЕМНЕНИЕ.» с точкой — валидный финал, не требуем двоеточие.
+      // Иначе suggestion «ЗАТЕМНЕНИЕ.:» был мусором.
+      if (!/[.:]$/.test(content)) {
         issues.push({
           id: `fmt-${block.id}-colon`,
           severity: 'warning',
           category: 'format',
-          message: 'Переход должен заканчиваться двоеточием',
+          message: 'Переход должен заканчиваться двоеточием или точкой',
           suggestion: `${content}:`,
           autoFixable: true,
           content,

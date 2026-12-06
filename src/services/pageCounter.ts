@@ -16,7 +16,19 @@ import { paginateBlocks, type MeasuredBlock, type PageBreakInfo } from './pagina
  * Это важно: иначе <p> внутри <p> (вложенные параграфы из Tiptap)
  * ломают структуру и браузер добавляет лишние margin'ы.
  */
-function applyScriptStyles(html: string, format: 'russian' | 'hollywood' = 'russian'): string {
+// T-325: шрифт измерительного контейнера — из настроек скрипта
+// (Script.fontFamily/fontSize), а не захардкоженный стек. Дефолт —
+// канонический screenplay Courier 12pt, как у SCRIPT_STYLES.
+const DEFAULT_FONT_FAMILY = '"Courier Prime", "Courier New", Courier, monospace'
+const DEFAULT_FONT_SIZE_PT = 12
+
+function fontCss(font?: { fontFamily?: string; fontSize?: number }): { family: string; size: string; lineHeight: string } {
+  const family = font?.fontFamily?.trim() || DEFAULT_FONT_FAMILY
+  const sizePt = font?.fontSize && font.fontSize > 0 ? font.fontSize : DEFAULT_FONT_SIZE_PT
+  return { family, size: `${sizePt}pt`, lineHeight: '1.125' }
+}
+
+function applyScriptStyles(html: string, format: 'russian' | 'hollywood' = 'russian', font?: { fontFamily?: string; fontSize?: number }): string {
   const parser = new DOMParser()
   const doc = parser.parseFromString(html, 'text/html')
 
@@ -43,12 +55,13 @@ function applyScriptStyles(html: string, format: 'russian' | 'hollywood' = 'russ
   const first = doc.body.firstElementChild
   if (first instanceof HTMLElement) first.style.marginTop = '0'
 
+  const f = fontCss(font)
   const wrapper = document.createElement('div')
   wrapper.innerHTML = doc.body.innerHTML
   wrapper.setAttribute('style',
-    'font-family: "Courier Prime", "Courier New", Courier, monospace; ' +
-    'font-size: 12pt; ' +
-    'line-height: 1.125;'
+    `font-family: ${f.family}; ` +
+    `font-size: ${f.size}; ` +
+    `line-height: ${f.lineHeight};`
   )
 
   return wrapper.outerHTML
@@ -65,16 +78,18 @@ export interface PageResult {
 
 export class PageCounter {
   private container: HTMLDivElement | null = null
+  private containerFontKey = ''
   private mmToPx = 3.7795 // 1 mm ≈ 3.7795 px при 96 dpi
 
   constructor() {
     this.createContainer()
   }
 
-  private createContainer() {
+  private createContainer(font?: { fontFamily?: string; fontSize?: number }) {
     this.container = document.createElement('div')
     // Важно: браузер должен отрендерить контент для корректного scrollHeight.
     // opacity:0 рендерит (в отличие от visibility:hidden или display:none).
+    const f = fontCss(font)
     this.container.style.cssText = `
       position: fixed;
       top: 0;
@@ -82,9 +97,9 @@ export class PageCounter {
       width: ${A4_WIDTH_MM}mm;
       padding: 2.5cm 2.5cm 1.25cm 3.75cm;
       box-sizing: border-box;
-      font-family: "Courier Prime", "Courier New", Courier, monospace;
-      font-size: 12pt;
-      line-height: 1.125;
+      font-family: ${f.family};
+      font-size: ${f.size};
+      line-height: ${f.lineHeight};
       opacity: 0;
       pointer-events: none;
       word-wrap: break-word;
@@ -93,15 +108,27 @@ export class PageCounter {
     document.body.appendChild(this.container)
   }
 
+  private fontKeyOf(font?: { fontFamily?: string; fontSize?: number }): string {
+    return `${font?.fontFamily ?? ''}|${font?.fontSize ?? ''}`
+  }
+
   /**
    * Возвращает точное количество страниц A4 и массив page breaks.
    */
-  calculatePagesWithBreaks(html: string, format: 'russian' | 'hollywood' = 'russian'): PageResult {
+  calculatePagesWithBreaks(html: string, format: 'russian' | 'hollywood' = 'russian', font?: { fontFamily?: string; fontSize?: number }): PageResult {
+    // T-325: шрифт сменился (другой скрипт/настройки) — пересоздаём контейнер,
+    // иначе измерение идёт чужим кеглем
+    const fontKey = this.fontKeyOf(font)
+    if (this.container && this.containerFontKey !== fontKey) {
+      this.destroy()
+      this.container = null
+    }
     if (!this.container) {
-      this.createContainer()
+      this.containerFontKey = fontKey
+      this.createContainer(font)
     }
 
-    const styledHtml = applyScriptStyles(html, format)
+    const styledHtml = applyScriptStyles(html, format, font)
     this.container!.innerHTML = styledHtml
 
     // --- total pages (via scrollHeight, same as before) ---
@@ -146,21 +173,22 @@ export class PageCounter {
   /**
    * Возвращает точное количество страниц A4 для заданного HTML.
    */
-  calculatePages(html: string, format: 'russian' | 'hollywood' = 'russian'): number {
-    return this.calculatePagesWithBreaks(html, format).totalPages
+  calculatePages(html: string, format: 'russian' | 'hollywood' = 'russian', font?: { fontFamily?: string; fontSize?: number }): number {
+    return this.calculatePagesWithBreaks(html, format, font).totalPages
   }
 
   /**
    * Возвращает превью HTML для печати (без скрытых стилей).
    */
-  getPrintPreview(html: string, format: 'russian' | 'hollywood' = 'russian'): string {
-    const styledHtml = applyScriptStyles(html, format)
+  getPrintPreview(html: string, format: 'russian' | 'hollywood' = 'russian', font?: { fontFamily?: string; fontSize?: number }): string {
+    const styledHtml = applyScriptStyles(html, format, font)
     const wrapper = document.createElement('div')
     wrapper.innerHTML = styledHtml
+    const f = fontCss(font)
     wrapper.setAttribute('style',
-      'font-family: "Courier Prime", "Courier New", Courier, monospace; ' +
-      'font-size: 12pt; ' +
-      'line-height: 1.125; ' +
+      `font-family: ${f.family}; ` +
+      `font-size: ${f.size}; ` +
+      `line-height: ${f.lineHeight}; ` +
       'max-width: 21cm; ' +
       'margin: 0 auto;'
     )

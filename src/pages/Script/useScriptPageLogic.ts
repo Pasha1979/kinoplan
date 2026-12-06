@@ -56,7 +56,7 @@ export function useScriptPageLogic(opts?: { onBeforeSceneReorder?: (scriptId: st
   }, [activeTab, currentProjectId])
   const [rightPanelOpen, setRightPanelOpen] = useState(true)
   const [, setSceneCount] = useState(0)
-  const [scriptStats, setScriptStats] = useState({ scenes: 0, pages: 0, duration: 0 })
+  const [scriptStats, setScriptStats] = useState<{ scenes: number; pages: number; duration: number; precisePages?: number }>({ scenes: 0, pages: 0, duration: 0 })
   const [seriesDuration, setSeriesDuration] = useState(0)
   const [seriesPages, setSeriesPages] = useState(0)
   const [enableAutoFix, setEnableAutoFix] = useState(false)
@@ -118,11 +118,13 @@ export function useScriptPageLogic(opts?: { onBeforeSceneReorder?: (scriptId: st
       )
     }
 
-    // Если selectedScene больше нет — выбираем первую
-    if (scenes.length > 0) {
-      const stillExists = selectedScene && scenes.find(s => s.id === selectedScene.id)
+    // Если selectedScene больше нет — выбираем первую.
+    // T-325: проверяем по НОВОМУ массиву dedupedScenes — scenes в замыкании
+    // ещё старый, поэтому при первой загрузке/первой сцене выбор терялся.
+    if (dedupedScenes.length > 0) {
+      const stillExists = selectedScene && dedupedScenes.find(s => s.id === selectedScene.id)
       if (!stillExists) {
-        setSelectedScene(scenes[0])
+        setSelectedScene(dedupedScenes[0])
       }
     } else {
       setSelectedScene(null)
@@ -253,6 +255,12 @@ export function useScriptPageLogic(opts?: { onBeforeSceneReorder?: (scriptId: st
     // Композит «id|номер»: у литерных сцен persistent-id в сторе может не
     // совпадать с sceneId ноды — тогда хук скролла матчит по номеру.
     setFocusSceneId(`${selected.id}|${selected.number}`)
+    // T-325: повторный клик по уже выбранной сцене — focusSceneId не меняется,
+    // эффект скролла не перезапускается. Скроллим напрямую по data-scene-id.
+    requestAnimationFrame(() => {
+      const el = document.querySelector(`[data-scene-id="${CSS.escape(selected.id)}"]`)
+      el?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    })
   }, [scenes])
 
   // T-313: клик по сцене другой серии в режиме «Все серии» — скрипт-владелец

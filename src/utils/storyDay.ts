@@ -359,7 +359,9 @@ export function storyDayBadgeLabel(
       ? sd.raw.toUpperCase()
       : `${mode} ${sd.raw}`
   }
-  return /^[0-9+-]|^[хx]/i.test(sd.raw) ? `ДЕНЬ ${sd.raw}` : sd.raw.toUpperCase()
+  // T-325: '−' (U+2212, типографский минус) — тоже числовой токен,
+  // иначе «ДЕНЬ −3» показывался голым «−3» без префикса режима
+  return /^[0-9+\-−]|^[хx]/i.test(sd.raw) ? `ДЕНЬ ${sd.raw}` : sd.raw.toUpperCase()
 }
 
 // ─── Перенос и пересчёт дней (T-227 ЧАСТЬ 4) ────────────────────────────────
@@ -466,6 +468,11 @@ export function rewriteHeaderDay(headerText: string, mode: string, day: number):
   const type = rawType.replace(/\s+/g, ' ').trim()
   const p = parseHeaderTail(tailText, num)
   const loc = p.location ? ` ${p.location}` : ''
+  // T-325: suffix может начинаться с пунктуации без пробела («.УДАЛЕНА»,
+  // «(02:08)») — иначе получалось «НОЧЬ 5..УДАЛЕНА» или «НОЧЬ 5.(02:08)».
+  // Нормализуем: обрезаем ведущие разделители и ставим один пробел.
+  const suffixRaw = p.suffix.replace(/^[\s.,;]+/, '')
+  const suffix = suffixRaw ? ` ${suffixRaw}` : ''
   const tail = p.tail ? ` ${p.tail}` : ''
-  return `${num}. ${type}${loc} — ${mode.toUpperCase()} ${day}.${tail}${p.suffix}`
+  return `${num}. ${type}${loc} — ${mode.toUpperCase()} ${day}.${tail}${suffix}`
 }

@@ -25,11 +25,17 @@ export interface ScreenplayBlock {
 // T-284: все 9 типов шапки (добавлен ИНТ/ЭКСТ — мёртвая ветка экстрактора теперь живая)
 const HEADER_PATTERN = new RegExp(`^(${SCENE_NUMBER}\\.\\s*)?(ИНТ\\.|ЭКСТ\\.|ИНТ-ЭКСТ\\.|ИНТ-НАТ\\.|ПАВ\\.|НАТ\\.|НАТ\\/ИНТ\\.|ИНТ\\/НАТ\\.|ИНТ\\/ЭКСТ\\.)`, 'i')
 
-const TRANSITION_PATTERN = /^(РАССВЕТ|ЗАТЕМНЕНИЕ|ПЕРЕХОД|СМЕНА|CUT TO|FADE IN|FADE OUT|DISSOLVE TO)$/i
+// T-325: «ЗАТЕМНЕНИЕ.» с точкой — тоже переход (точка в конце стандартна)
+const TRANSITION_PATTERN = /^(РАССВЕТ|ЗАТЕМНЕНИЕ|ПЕРЕХОД|СМЕНА|CUT TO|FADE IN|FADE OUT|DISSOLVE TO)\.?$/i
+
+/** T-325: строка с финальной пунктуацией — предложение/ремарка, не имя.
+ *  Без этого CAPS-строка действия «МУЖЧИНА В ЧЁРНОМ.» становилась персонажем. */
+const END_PUNCT_RE = /[.!?…:;]\s*$/
 
 /** Проверяет, является ли строка именем персонажа */
 function isCharacterName(line: string): boolean {
   const trimmed = line.trim()
+  if (END_PUNCT_RE.test(trimmed)) return false
   // Допускаем расширения типа "РОМА (З.К.)" или "ОСИНА (V.O.)"
   const withoutExtension = trimmed.replace(/\s*\([^)]*\)$/, '')
   if (withoutExtension.length < 2 || withoutExtension.length > 30) return false
@@ -40,6 +46,7 @@ function isCharacterName(line: string): boolean {
 /** Проверяет, является ли строка списком действующих лиц (заглавные + запятые) */
 function isCastLine(line: string): boolean {
   const trimmed = line.trim()
+  if (END_PUNCT_RE.test(trimmed)) return false
   // Расширения (З.К.) в конце одного из имён
   const withoutExtension = trimmed.replace(/\s*\([^)]*\)$/, '')
   if (withoutExtension.length < 2) return false

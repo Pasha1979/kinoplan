@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
-import { useSmartType } from './useSmartType'
+import { useSmartType, replaceLastWordWithSuggestion } from './useSmartType'
 
 const OPTIONS = {
   characters: ['ИВАН', 'МАША'],
@@ -49,10 +49,9 @@ describe('useSmartType', () => {
     expect(texts).not.toContain('ЛЕС')
   })
 
-  it('selectSuggestion заменяет последнее слово', () => {
-    const { result } = renderHook(() => useSmartType(OPTIONS))
+  it('replaceLastWordWithSuggestion заменяет последнее слово', () => {
     const sug = { id: 'x', text: 'ИВАН', type: 'character' as const, frequency: 0 }
-    const r = result.current.selectSuggestion('набрал ИВ', 9, sug)
+    const r = replaceLastWordWithSuggestion('набрал ИВ', 9, sug)
     expect(r.newText).toBe('набрал ИВАН')
     expect(r.newCursorPos).toBe('набрал ИВАН'.length)
   })
@@ -154,7 +153,7 @@ describe('раскладка и нечёткий поиск (T-106)', () => {
     const { result } = renderHook(() => useSmartType(OPTIONS))
     act(() => result.current.updateSuggestions('BYN', 3, 'scene_header'))
     const sug = result.current.suggestions.find(s => s.text === 'ИНТ.')!
-    const { newText, newCursorPos } = result.current.selectSuggestion('BYN', 3, sug)
+    const { newText, newCursorPos } = replaceLastWordWithSuggestion('BYN', 3, sug)
     expect(newText).toBe('ИНТ.')
     expect(newCursorPos).toBe(4)
   })

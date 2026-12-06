@@ -1,10 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { X, Film, Tv, Megaphone, Music, Folder, Sparkles, ChevronDown } from 'lucide-react'
 import type { Project, ProjectType } from '../../types/project'
 
 interface CreateProjectModalProps {
   onClose: () => void
   onCreate: (data: Partial<Project>) => Promise<void>
+  isDark?: boolean
 }
 
 const TYPE_OPTIONS: { value: ProjectType; label: string; sub: string; icon: React.ReactNode }[] = [
@@ -50,20 +51,21 @@ const CLOUD_OPTIONS = [
   { value: 'later',  label: 'Настроить позже', sub: 'Выбрать потом' },
 ]
 
-function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+function Field({ label, hint, children, isDark = true }: { label: string; hint?: string; children: React.ReactNode; isDark?: boolean }) {
   return (
     <div className="space-y-1.5">
       <div className="flex items-baseline justify-between">
-        <label className="text-sm font-medium text-gray-300">{label}</label>
-        {hint && <span className="text-xs text-gray-600">{hint}</span>}
+        <label className="text-sm font-medium" style={{ color: isDark ? '#d1d5db' : '#374151' }}>{label}</label>
+        {hint && <span className="text-xs" style={{ color: isDark ? '#4b5563' : '#9ca3af' }}>{hint}</span>}
       </div>
       {children}
     </div>
   )
 }
 
-function Input({ value, onChange, type = 'text', placeholder }: {
+function Input({ value, onChange, type = 'text', placeholder, isDark = true, hasError = false }: {
   value: string; onChange: (v: string) => void; type?: string; placeholder?: string
+  isDark?: boolean; hasError?: boolean
 }) {
   return (
     <input
@@ -71,15 +73,20 @@ function Input({ value, onChange, type = 'text', placeholder }: {
       value={value}
       onChange={(e) => onChange(e.target.value)}
       placeholder={placeholder}
-      className="w-full bg-white/4 border border-white/8 rounded-2xl px-4 py-3 text-white text-sm placeholder-gray-600
-        focus:outline-none focus:border-orange-500/60 focus:bg-white/6
-        hover:border-white/15 transition-all duration-200"
-      style={{ colorScheme: 'dark' }}
+      className="w-full rounded-2xl text-sm placeholder-gray-600
+        focus:outline-none transition-all duration-200"
+      style={{
+        colorScheme: isDark ? 'dark' : 'light',
+        background: isDark ? 'rgba(255,255,255,0.04)' : '#ffffff',
+        border: `1px solid ${hasError ? '#f87171' : isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.12)'}`,
+        color: isDark ? '#ffffff' : '#111827',
+        padding: '12px 16px',
+      }}
     />
   )
 }
 
-export default function CreateProjectModal({ onClose, onCreate }: CreateProjectModalProps) {
+export default function CreateProjectModal({ onClose, onCreate, isDark = true }: CreateProjectModalProps) {
   const [name, setName] = useState('')
   const [type, setType] = useState<ProjectType>('film')
   const [episodesCount, setEpisodesCount] = useState('')
@@ -111,10 +118,39 @@ export default function CreateProjectModal({ onClose, onCreate }: CreateProjectM
   const plannedDays = calcDays()
 
   const [submitting, setSubmitting] = useState(false)
+  // T-325: валидация — показываем ошибку при попытке отправить без названия
+  const [nameError, setNameError] = useState(false)
+
+  // T-325: Esc закрывает модалку
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !submitting) onClose()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose, submitting])
+
+  // T-325: светлая тема — модалка была захардкожена под dark
+  const surfaceBg = isDark
+    ? 'linear-gradient(160deg, #1e1e42 0%, #16162e 100%)'
+    : 'linear-gradient(160deg, #ffffff 0%, #f6f7fb 100%)'
+  const overlayBg = isDark ? 'rgba(5,5,15,0.85)' : 'rgba(15,15,30,0.45)'
+  const titleColor = isDark ? '#ffffff' : '#111827'
+  const subColor = isDark ? '#6b7280' : '#6b7280'
+  const labelColor = isDark ? '#9ca3af' : '#4b5563'
+  const inputBg = isDark ? 'rgba(255,255,255,0.06)' : '#ffffff'
+  const inputBorder = isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.12)'
+  const inputText = isDark ? '#ffffff' : '#111827'
+  const sectionBg = isDark ? 'rgba(255,255,255,0.03)' : '#f8fafc'
+  const sectionBorder = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.07)'
+  const dividerColor = isDark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.07)'
+  const footerBg = isDark ? 'rgba(14,14,30,0.8)' : 'rgba(255,255,255,0.9)'
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!name.trim() || submitting) return
+    if (submitting) return
+    if (!name.trim()) { setNameError(true); return }
+    setNameError(false)
     setSubmitting(true)
     try {
       await onCreate({
@@ -140,17 +176,17 @@ export default function CreateProjectModal({ onClose, onCreate }: CreateProjectM
   return (
     <div
       className="fixed inset-0 z-40 flex items-center justify-center"
-      style={{ background: 'rgba(5,5,15,0.85)', backdropFilter: 'blur(20px)', padding: '32px' }}
+      style={{ background: overlayBg, backdropFilter: 'blur(20px)', padding: '32px' }}
     >
       <div
         className="relative w-full mx-auto flex flex-col"
         style={{
           maxWidth: '880px',
           maxHeight: 'calc(100vh - 64px)',
-          background: 'linear-gradient(160deg, #1e1e42 0%, #16162e 100%)',
-          border: '1px solid rgba(255,255,255,0.15)',
+          background: surfaceBg,
+          border: `1px solid ${isDark ? 'rgba(255,255,255,0.15)' : 'rgba(0,0,0,0.08)'}`,
           borderRadius: '28px',
-          boxShadow: '0 0 0 1px rgba(255,255,255,0.05), 0 60px 120px rgba(0,0,0,0.9)',
+          boxShadow: isDark ? '0 0 0 1px rgba(255,255,255,0.05), 0 60px 120px rgba(0,0,0,0.9)' : '0 0 0 1px rgba(0,0,0,0.04), 0 60px 120px rgba(0,0,0,0.25)',
           overflow: 'hidden',
         }}
       >
@@ -160,16 +196,16 @@ export default function CreateProjectModal({ onClose, onCreate }: CreateProjectM
         />
 
         {/* ── ШАПКА ── */}
-        <div className="shrink-0 flex items-center justify-between border-b border-white/8"
-          style={{ padding: '36px 48px 28px' }}
+        <div className="shrink-0 flex items-center justify-between"
+          style={{ padding: '36px 48px 28px', borderBottom: `1px solid ${dividerColor}` }}
         >
           <div>
-            <h2 className="text-3xl font-bold text-white tracking-tight">Новый проект</h2>
-            <p className="text-sm text-gray-500 mt-2">Заполните основные параметры производства</p>
+            <h2 className="text-3xl font-bold tracking-tight" style={{ color: titleColor }}>Новый проект</h2>
+            <p className="text-sm mt-2" style={{ color: subColor }}>Заполните основные параметры производства</p>
           </div>
           <button onClick={onClose}
-            className="w-11 h-11 flex items-center justify-center rounded-2xl text-gray-500 hover:text-white transition-colors"
-            style={{ background: 'rgba(255,255,255,0.07)', border: '1px solid rgba(255,255,255,0.1)' }}
+            className="w-11 h-11 flex items-center justify-center rounded-2xl transition-colors"
+            style={{ color: labelColor, background: isDark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.04)', border: `1px solid ${isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.08)'}` }}
           >
             <X size={20} />
           </button>
@@ -182,21 +218,25 @@ export default function CreateProjectModal({ onClose, onCreate }: CreateProjectM
 
               {/* Название */}
               <div>
-                <label className="block text-sm font-semibold text-gray-400 mb-3 uppercase tracking-wider">Название проекта</label>
+                <label className="block text-sm font-semibold mb-3 uppercase tracking-wider" style={{ color: labelColor }}>Название проекта</label>
                 <div className="relative">
                   <input
-                    type="text" value={name} onChange={(e) => setName(e.target.value)}
+                    type="text" value={name} onChange={(e) => { setName(e.target.value); if (nameError) setNameError(false) }}
                     placeholder="Например: «Север», «Побег», «Горизонт»"
                     autoFocus
-                    className="w-full rounded-2xl text-white text-xl font-medium placeholder-gray-700 focus:outline-none transition-all duration-200"
+                    className="w-full rounded-2xl text-xl font-medium focus:outline-none transition-all duration-200"
                     style={{
-                      background: 'rgba(255,255,255,0.06)',
-                      border: `1px solid ${name ? 'rgba(249,115,22,0.55)' : 'rgba(255,255,255,0.1)'}`,
+                      background: inputBg,
+                      border: `1px solid ${nameError ? '#f87171' : name ? 'rgba(249,115,22,0.55)' : inputBorder}`,
+                      color: inputText,
                       padding: '18px 24px',
                     }}
                   />
-                  {name && <div className="absolute right-5 top-1/2 -translate-y-1/2 w-2.5 h-2.5 rounded-full bg-orange-400" />}
+                  {name && !nameError && <div className="absolute right-5 top-1/2 -translate-y-1/2 w-2.5 h-2.5 rounded-full bg-orange-400" />}
                 </div>
+                {nameError && (
+                  <p className="text-xs mt-2" style={{ color: '#f87171' }}>Введите название проекта</p>
+                )}
               </div>
 
               {/* Описание — скрытое, разворачивается по клику */}
@@ -225,11 +265,12 @@ export default function CreateProjectModal({ onClose, onCreate }: CreateProjectM
                       onChange={(e) => setDescription(e.target.value)}
                       placeholder="Краткое описание: жанр, история, особенности производства..."
                       rows={4}
-                      className="w-full rounded-2xl text-white text-sm placeholder-gray-700 focus:outline-none transition-all duration-200 resize-none"
+                      className="w-full rounded-2xl text-sm focus:outline-none transition-all duration-200 resize-none"
                       style={{
                         marginTop: '12px',
-                        background: 'rgba(255,255,255,0.05)',
-                        border: '1px solid rgba(255,255,255,0.09)',
+                        background: isDark ? 'rgba(255,255,255,0.05)' : '#ffffff',
+                        border: `1px solid ${isDark ? 'rgba(255,255,255,0.09)' : 'rgba(0,0,0,0.12)'}`,
+                        color: inputText,
                         padding: '16px 20px',
                         lineHeight: '1.6',
                       }}
@@ -239,11 +280,11 @@ export default function CreateProjectModal({ onClose, onCreate }: CreateProjectM
               </div>
 
               {/* Разделитель */}
-              <div style={{ height: '1px', background: 'rgba(255,255,255,0.07)' }} />
+              <div style={{ height: '1px', background: dividerColor }} />
 
               {/* Тип проекта */}
               <div>
-                <label className="block text-sm font-semibold text-gray-400 mb-4 uppercase tracking-wider">Тип проекта</label>
+                <label className="block text-sm font-semibold mb-4 uppercase tracking-wider" style={{ color: labelColor }}>Тип проекта</label>
                 <div className="grid grid-cols-5 gap-3">
                   {TYPE_OPTIONS.map((opt) => {
                     const active = type === opt.value
@@ -252,9 +293,9 @@ export default function CreateProjectModal({ onClose, onCreate }: CreateProjectM
                         className="flex flex-col items-center justify-center gap-3 rounded-2xl border transition-all duration-200"
                         style={{
                           padding: '20px 12px',
-                          background: active ? 'rgba(249,115,22,0.18)' : 'rgba(255,255,255,0.04)',
-                          borderColor: active ? 'rgba(249,115,22,0.6)' : 'rgba(255,255,255,0.09)',
-                          color: active ? '#fb923c' : '#6b7280',
+                          background: active ? 'rgba(249,115,22,0.18)' : isDark ? 'rgba(255,255,255,0.04)' : '#ffffff',
+                          borderColor: active ? 'rgba(249,115,22,0.6)' : isDark ? 'rgba(255,255,255,0.09)' : 'rgba(0,0,0,0.1)',
+                          color: active ? '#fb923c' : isDark ? '#6b7280' : '#4b5563',
                         }}
                       >
                         {opt.icon}
@@ -266,47 +307,47 @@ export default function CreateProjectModal({ onClose, onCreate }: CreateProjectM
               </div>
 
               {/* Разделитель */}
-              <div style={{ height: '1px', background: 'rgba(255,255,255,0.07)' }} />
+              <div style={{ height: '1px', background: dividerColor }} />
 
               {/* Хронометраж + Планирование — две колонки */}
               <div className="grid grid-cols-2 gap-8">
                 {/* Хронометраж */}
-                <div style={{ padding: '28px', background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '20px' }}>
-                  <p className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-6">Хронометраж</p>
+                <div style={{ padding: '28px', background: sectionBg, border: `1px solid ${sectionBorder}`, borderRadius: '20px' }}>
+                  <p className="text-xs font-bold uppercase tracking-widest mb-6" style={{ color: labelColor }}>Хронометраж</p>
                   {type === 'serial' ? (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-                      <Field label="Количество серий">
-                        <Input value={episodesCount} onChange={setEpisodesCount} type="number" placeholder="8" />
+                      <Field isDark={isDark} label="Количество серий">
+                        <Input isDark={isDark} value={episodesCount} onChange={setEpisodesCount} type="number" placeholder="8" />
                       </Field>
-                      <Field label="Минут в одной серии">
-                        <Input value={episodeDuration} onChange={setEpisodeDuration} type="number" placeholder="45" />
+                      <Field isDark={isDark} label="Минут в одной серии">
+                        <Input isDark={isDark} value={episodeDuration} onChange={setEpisodeDuration} type="number" placeholder="45" />
                       </Field>
                     </div>
                   ) : (
-                    <Field label={type === 'film' ? 'Хронометраж фильма (минут)' : 'Хронометраж (минут)'}>
-                      <Input value={totalDuration} onChange={setTotalDuration} type="number"
+                    <Field isDark={isDark} label={type === 'film' ? 'Хронометраж фильма (минут)' : 'Хронометраж (минут)'}>
+                      <Input isDark={isDark} value={totalDuration} onChange={setTotalDuration} type="number"
                         placeholder={type === 'film' ? '100' : type === 'ad' ? '2' : '4'} />
                     </Field>
                   )}
                 </div>
 
                 {/* Планирование */}
-                <div style={{ padding: '28px', background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '20px' }}>
-                  <p className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-6">Планирование съёмок</p>
+                <div style={{ padding: '28px', background: sectionBg, border: `1px solid ${sectionBorder}`, borderRadius: '20px' }}>
+                  <p className="text-xs font-bold uppercase tracking-widest mb-6" style={{ color: labelColor }}>Планирование съёмок</p>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-                    <Field label="Выработка в день" hint="мин. экранного времени">
-                      <Input value={dailyOutput} onChange={setDailyOutput} type="number" placeholder="5" />
+                    <Field isDark={isDark} label="Выработка в день" hint="мин. экранного времени">
+                      <Input isDark={isDark} value={dailyOutput} onChange={setDailyOutput} type="number" placeholder="5" />
                     </Field>
-                    <Field label="Съёмочных групп">
+                    <Field isDark={isDark} label="Съёмочных групп">
                       <div className="flex gap-3">
                         {([1, 2, 3] as const).map((n) => (
                           <button key={n} type="button" onClick={() => setShootingGroups(n)}
                             className="flex-1 rounded-2xl text-base font-bold border transition-all duration-200"
                             style={{
                               padding: '14px',
-                              background: shootingGroups === n ? 'rgba(249,115,22,0.18)' : 'rgba(255,255,255,0.04)',
-                              borderColor: shootingGroups === n ? 'rgba(249,115,22,0.6)' : 'rgba(255,255,255,0.09)',
-                              color: shootingGroups === n ? '#fb923c' : '#6b7280',
+                              background: shootingGroups === n ? 'rgba(249,115,22,0.18)' : isDark ? 'rgba(255,255,255,0.04)' : '#ffffff',
+                              borderColor: shootingGroups === n ? 'rgba(249,115,22,0.6)' : isDark ? 'rgba(255,255,255,0.09)' : 'rgba(0,0,0,0.1)',
+                              color: shootingGroups === n ? '#fb923c' : isDark ? '#6b7280' : '#4b5563',
                             }}
                           >{n}</button>
                         ))}
@@ -315,15 +356,15 @@ export default function CreateProjectModal({ onClose, onCreate }: CreateProjectM
                     <div className="flex items-center justify-between rounded-2xl"
                       style={{
                         padding: '16px 20px',
-                        background: plannedDays > 0 ? 'rgba(249,115,22,0.1)' : 'rgba(255,255,255,0.03)',
-                        border: `1px solid ${plannedDays > 0 ? 'rgba(249,115,22,0.25)' : 'rgba(255,255,255,0.06)'}`,
+                        background: plannedDays > 0 ? 'rgba(249,115,22,0.1)' : sectionBg,
+                        border: `1px solid ${plannedDays > 0 ? 'rgba(249,115,22,0.25)' : isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.08)'}`,
                       }}
                     >
                       <div className="flex items-center gap-3">
-                        <Sparkles size={16} className={plannedDays > 0 ? 'text-orange-400' : 'text-gray-700'} />
-                        <span className="text-sm text-gray-400">Расчётных дней</span>
+                        <Sparkles size={16} className={plannedDays > 0 ? 'text-orange-400' : isDark ? 'text-gray-700' : 'text-gray-400'} />
+                        <span className="text-sm" style={{ color: isDark ? '#9ca3af' : '#4b5563' }}>Расчётных дней</span>
                       </div>
-                      <span className={`text-3xl font-bold ${plannedDays > 0 ? 'text-orange-400' : 'text-gray-700'}`}>
+                      <span className={`text-3xl font-bold ${plannedDays > 0 ? 'text-orange-400' : isDark ? 'text-gray-500' : 'text-gray-400'}`}>
                         {plannedDays > 0 ? plannedDays : '—'}
                       </span>
                     </div>
@@ -332,27 +373,27 @@ export default function CreateProjectModal({ onClose, onCreate }: CreateProjectM
               </div>
 
               {/* Разделитель */}
-              <div style={{ height: '1px', background: 'rgba(255,255,255,0.07)' }} />
+              <div style={{ height: '1px', background: dividerColor }} />
 
               {/* Даты */}
               <div>
-                <label className="block text-sm font-semibold text-gray-400 mb-4 uppercase tracking-wider">Даты производства</label>
+                <label className="block text-sm font-semibold mb-4 uppercase tracking-wider" style={{ color: labelColor }}>Даты производства</label>
                 <div className="grid grid-cols-2 gap-6">
-                  <Field label="Дата начала съёмок">
-                    <Input value={startDate} onChange={setStartDate} type="date" />
+                  <Field isDark={isDark} label="Дата начала съёмок">
+                    <Input isDark={isDark} value={startDate} onChange={setStartDate} type="date" />
                   </Field>
-                  <Field label="Дата завершения">
-                    <Input value={endDate} onChange={setEndDate} type="date" />
+                  <Field isDark={isDark} label="Дата завершения">
+                    <Input isDark={isDark} value={endDate} onChange={setEndDate} type="date" />
                   </Field>
                 </div>
               </div>
 
               {/* Разделитель */}
-              <div style={{ height: '1px', background: 'rgba(255,255,255,0.07)' }} />
+              <div style={{ height: '1px', background: dividerColor }} />
 
               {/* Хранение */}
               <div>
-                <label className="block text-sm font-semibold text-gray-400 mb-4 uppercase tracking-wider">Хранение данных</label>
+                <label className="block text-sm font-semibold mb-4 uppercase tracking-wider" style={{ color: labelColor }}>Хранение данных</label>
                 <div className="grid grid-cols-4 gap-3">
                   {CLOUD_OPTIONS.map((opt) => {
                     const active = cloudStorage === opt.value
@@ -362,15 +403,15 @@ export default function CreateProjectModal({ onClose, onCreate }: CreateProjectM
                         className="flex flex-col items-center gap-3 rounded-2xl border text-center transition-all duration-200"
                         style={{
                           padding: '20px 12px',
-                          background: active ? 'rgba(249,115,22,0.14)' : 'rgba(255,255,255,0.04)',
-                          borderColor: active ? 'rgba(249,115,22,0.5)' : 'rgba(255,255,255,0.08)',
-                          color: active ? '#fb923c' : '#6b7280',
+                          background: active ? 'rgba(249,115,22,0.14)' : isDark ? 'rgba(255,255,255,0.04)' : '#ffffff',
+                          borderColor: active ? 'rgba(249,115,22,0.5)' : isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.1)',
+                          color: active ? '#fb923c' : isDark ? '#6b7280' : '#4b5563',
                         }}
                       >
                         {CloudIcons[opt.value]}
                         <div>
-                          <p className={`text-sm font-semibold ${active ? 'text-orange-300' : 'text-gray-300'}`}>{opt.label}</p>
-                          <p className="text-xs text-gray-600 mt-1">{opt.sub}</p>
+                          <p className="text-sm font-semibold" style={{ color: active ? '#fdba74' : isDark ? '#d1d5db' : '#374151' }}>{opt.label}</p>
+                          <p className="text-xs mt-1" style={{ color: isDark ? '#4b5563' : '#9ca3af' }}>{opt.sub}</p>
                         </div>
                       </button>
                     )
@@ -383,15 +424,16 @@ export default function CreateProjectModal({ onClose, onCreate }: CreateProjectM
         </div>
 
         {/* ── КНОПКИ — прилипают к низу ── */}
-        <div className="shrink-0 border-t border-white/8"
-          style={{ padding: '24px 48px', background: 'rgba(14,14,30,0.8)', display: 'flex', gap: '16px' }}
+        <div className="shrink-0"
+          style={{ padding: '24px 48px', background: footerBg, borderTop: `1px solid ${dividerColor}`, display: 'flex', gap: '16px' }}
         >
           <button type="button" onClick={onClose}
-            className="rounded-2xl text-base text-gray-400 hover:text-white font-medium transition-colors"
+            className="rounded-2xl text-base font-medium transition-colors"
             style={{
               padding: '16px 32px',
-              background: 'rgba(255,255,255,0.06)',
-              border: '1px solid rgba(255,255,255,0.1)',
+              background: isDark ? 'rgba(255,255,255,0.06)' : '#f3f4f6',
+              border: `1px solid ${isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)'}`,
+              color: isDark ? '#9ca3af' : '#4b5563',
             }}
           >
             Отмена
@@ -400,7 +442,7 @@ export default function CreateProjectModal({ onClose, onCreate }: CreateProjectM
             className="flex-1 rounded-2xl text-white text-base font-bold transition-all duration-200 disabled:opacity-30 disabled:cursor-not-allowed flex items-center justify-center gap-3"
             style={{
               padding: '16px 32px',
-              background: name.trim() ? 'linear-gradient(135deg, #f97316, #dc2626)' : 'rgba(255,255,255,0.06)',
+              background: name.trim() ? 'linear-gradient(135deg, #f97316, #dc2626)' : isDark ? 'rgba(255,255,255,0.06)' : '#e5e7eb',
               boxShadow: name.trim() ? '0 8px 32px rgba(249,115,22,0.35)' : 'none',
             }}
           >

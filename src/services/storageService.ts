@@ -28,6 +28,19 @@ interface StoreDoc {
 
 const writeQueue = new Map<string, Promise<void>>()
 
+// T-325: beforeunload не может ждать async IndexedDB — последняя запись
+// может не успеть. Дублируем pending-значения в localStorage-зеркало;
+// getItem/loadScriptContent читают его, пока putDoc не подтвердит запись
+// (putDoc снимает зеркало после успешного d.put).
+const pendingMirrorKey = (name: string) => `kinoplan-pending:${name}`
+
+function mirrorPendingWrite(name: string, value: string): void {
+  try { localStorage.setItem(pendingMirrorKey(name), value) } catch { /* quota/private mode */ }
+}
+function clearPendingMirror(name: string): void {
+  try { localStorage.removeItem(pendingMirrorKey(name)) } catch { /* ignore */ }
+}
+
 // Debounce записи: persist вызывается на каждый keystroke редактора,
 // а сериализация всего состояния стоит сотни КБ — пишем в PouchDB
 // не чаще чем раз в WRITE_DEBOUNCE_MS (trailing), окно потери при краше минимально
@@ -44,6 +57,7 @@ async function putDoc(name: string, value: string): Promise<void> {
       try {
         const doc = (await d.get(name).catch(() => null)) as StoreDoc | null
         await d.put({ _id: name, _rev: doc?._rev, value })
+        clearPendingMirror(name)
         return
       } catch (e) {
         if (attempt === MAX_RETRIES) {
@@ -79,10 +93,28 @@ function flushPendingWrites(): void {
     const value = pendingWrites.get(name)
     if (value !== undefined) {
       pendingWrites.delete(name)
+      // T-325: синхронный fallback — IDB-запись может не успеть до unload,
+      // localStorage-зеркало спасёт значение при следующем запуске
+      mirrorPendingWrite(name, value)
       void putDoc(name, value)
     }
   }
   writeTimers.clear()
+}
+
+/**
+ * T-325: дождаться in-flight записи документа и вернуть localStorage-
+ * зеркало beforeunload-flush'а, если оно есть. Без ожидания очереди
+ * getItem читал IndexedDB до завершения putDoc → read-after-write гонка.
+ */
+async function awaitWriteQueueAndMirror(name: string): Promise<string | null> {
+  // .catch: упавшая запись не должна ронять чтение — зеркало/диск важнее
+  await (writeQueue.get(name) ?? Promise.resolve()).catch(() => {})
+  try {
+    return localStorage.getItem(pendingMirrorKey(name))
+  } catch {
+    return null
+  }
 }
 
 if (typeof window !== 'undefined') {
@@ -129,6 +161,10 @@ export async function loadScriptContent(id: string): Promise<string | null> {
   // Read-after-write: незаписанные изменения важнее диска
   const pending = pendingWrites.get(name)
   const raw = pending !== undefined ? pending : await (async () => {
+    // T-325: ждём очередь записей и проверяем beforeunload-зеркало —
+    // иначе читали IndexedDB до завершения putDoc (read-after-write гонка)
+    const mirrored = await awaitWriteQueueAndMirror(name)
+    if (mirrored !== null) return mirrored
     try {
       const doc = (await (await getDb()).get(name)) as StoreDoc
       return doc.value
@@ -171,6 +207,12 @@ export const pouchStorage: StateStorage = {
     // Незаписанные изменения важнее диска — read-after-write consistency
     const pending = pendingWrites.get(name)
     if (pending !== undefined) return pending
+    // T-325: in-flight putDoc + beforeunload-зеркало — до чтения IndexedDB
+    const mirrored = await awaitWriteQueueAndMirror(name)
+    if (mirrored !== null) {
+      failedReads.delete(name)
+      return mirrored
+    }
     try {
       const doc = (await (await getDb()).get(name)) as StoreDoc
       failedReads.delete(name)
@@ -212,6 +254,7 @@ export const pouchStorage: StateStorage = {
       return
     }
     pendingWrites.delete(name)
+    clearPendingMirror(name)
     const timer = writeTimers.get(name)
     if (timer) {
       clearTimeout(timer)
@@ -224,8 +267,12 @@ export const pouchStorage: StateStorage = {
       try {
         const doc = (await (await getDb()).get(name)) as StoreDoc
         if (doc._rev) await (await getDb()).remove(name, doc._rev)
-      } catch {
-        // документа нет — удалять нечего
+      } catch (e) {
+        // T-325: 404 — документа нет, удалять нечего; остальные ошибки
+        // (сбой IDB, конфликт ревизий) не глотаем молча
+        if (e && typeof e === 'object' && (e as { status?: number }).status === 404) return
+        console.warn('storage remove failed:', name, e)
+        warnStorageBlocked()
       }
     })
     writeQueue.set(name, next)

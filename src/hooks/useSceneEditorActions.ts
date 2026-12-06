@@ -17,7 +17,7 @@ interface UseSceneEditorActionsOptions {
   timingSystem: TimingSystem
   genreCoefficient: number
   onScenesChange?: (scenes: Array<{ id: string; number: string; type: string; location: string; time: string; cast: string[]; pages: number; charCount: number }>) => void
-  onStatsChange?: (stats: { scenes: number; pages: number; duration: number }) => void
+  onStatsChange?: (stats: { scenes: number; pages: number; duration: number; precisePages?: number }) => void
 }
 
 /**

@@ -426,6 +426,8 @@ describe('storyDayBadgeLabel — подпись бейджа', () => {
     expect(storyDayBadgeLabel({ storyDay: { raw: 'ФЛЕШБЕК' } })).toBe('ФЛЕШБЕК')
     expect(storyDayBadgeLabel({ storyDay: { raw: 'Х' } })).toBe('ДЕНЬ Х')
     expect(storyDayBadgeLabel({ storyDay: { raw: '-3' } })).toBe('ДЕНЬ -3')
+    // T-325: типографский минус U+2212 — тоже числовой токен
+    expect(storyDayBadgeLabel({ storyDay: { raw: '−3' } })).toBe('ДЕНЬ −3')
   })
   it('маркер при режиме → только маркер; без storyDay → null', () => {
     expect(storyDayBadgeLabel({ mode: 'ДЕНЬ', storyDay: { raw: 'ФЛЕШБЕК' } })).toBe('ФЛЕШБЕК')

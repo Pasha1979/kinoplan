@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Plus, Settings, Film, Search, Upload, Star, ArrowUpDown, X, FolderOpen, Tag, Copy, Download, Archive, ArchiveRestore, Trash2, HelpCircle } from 'lucide-react'
+import { Plus, Film, Search, Upload, Star, ArrowUpDown, X, FolderOpen, Tag, Copy, Download, Archive, ArchiveRestore, Trash2, HelpCircle } from 'lucide-react'
 import { DndContext, PointerSensor, closestCenter, useSensor, useSensors } from '@dnd-kit/core'
 import type { DragEndEvent } from '@dnd-kit/core'
 import { SortableContext, arrayMove, rectSortingStrategy } from '@dnd-kit/sortable'
@@ -261,7 +261,13 @@ export default function HomePage() {
   }
 
   const handleDelete = async (id: string) => {
-    await projectService.deleteProjectWithUndo(id)
+    // T-325: deleteProjectWithUndo может реджектиться — без catch был
+    // unhandled rejection и молчаливый провал удаления
+    try {
+      await projectService.deleteProjectWithUndo(id)
+    } catch {
+      showToast('Не удалось удалить проект', 'error')
+    }
   }
 
   const handleDuplicate = async (project: Project) => {
@@ -406,15 +412,6 @@ export default function HomePage() {
             }`}
             title="Помощь (F1)">
             <HelpCircle size={18} />
-          </button>
-          <button
-            onClick={() => showToast('Настройки приложения будут реализованы позже', 'info')}
-            className={`w-9 h-9 flex items-center justify-center rounded-xl transition-colors ${
-              theme === 'dark'
-                ? 'text-gray-400 hover:text-white hover:bg-white/8'
-                : 'text-gray-500 hover:text-gray-700 hover:bg-gray-100'
-            }`}>
-            <Settings size={18} />
           </button>
         </div>
       </header>

@@ -1,10 +1,10 @@
-# HANDOFF (автоген) · 2026-12-06 · `fix/audit-4` · ae91f0d chore(deps): vitest + @vitest/coverage-v8 
+# HANDOFF (автоген) · 2026-12-06 · `fix/audit-4` · 3949408 chore(brain): L-76 — vitest/coverage-v8 об
 
 Сделано:
+- 3949408 chore(brain): L-76 — vitest/coverage-v8 обновлять па
 - ae91f0d chore(deps): vitest + @vitest/coverage-v8 → 5.1.2 (о
 - b30d1e9 Аудит-4 волна 3: T-321 кэш блоков серий, T-322 печат
 - 2ae2da2 Аудит-4 волна 2: T-314 серийность из типа проекта, T
-- 150c78e Аудит-4 волна 1 (P0): T-310 isOmitted-залипание, T-3
 
 Дальше:
 1. ✅ Волна 1 мозга: T-230 · T-246 · T-240 · T-137 (e2e)

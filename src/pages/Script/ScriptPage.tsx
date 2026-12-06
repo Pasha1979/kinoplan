@@ -34,6 +34,12 @@ import { extractBlocksFromHtml, type FormatBlock } from '../../utils/formatBlock
 // HTML DOMParser'ом на каждое сохранение. Ключ — ссылка на строку content:
 // неизменённая серия отдаёт тот же string → кэш-хит без парсинга.
 const episodeBlocksCache = new Map<string, { content: string; blocks: FormatBlock[] }>()
+
+// T-325: вкладки, которым нужен HTML-контент ВСЕХ серий (статистика по
+// блокам, карточки с превью, разработка, разбивка). На вкладке «Текст»
+// чужие серии не грузим — иначе сериал из 8 серий тянет мегабайты HTML
+// при каждом открытии проекта.
+const ALL_CONTENT_TABS = new Set(['statistics', 'cards', 'development', 'breakdown'])
 const episodeBlocksFor = (ep: { id: string; content?: string }): FormatBlock[] => {
   if (!ep.content) return []
   const cached = episodeBlocksCache.get(ep.id)
@@ -149,12 +155,11 @@ export default function ScriptPage() {
   // T-97: ошибки ленивой загрузки контента — гейт «Повторить» вместо пустого редактора
   const contentErrors = useScriptStore((s) => s.contentErrors)
 
-  // T-35: контент сценариев хранится отдельными документами — подгружаем лениво
+  // T-35/T-325: контент сценариев — отдельные документы, грузим лениво.
+  // Открытая серия — всегда; остальные серии проекта — только когда их
+  // реально показывает вкладка (статистика/карточки/разработка/разбивка)
+  // или сплит-скрин. Эффект — ниже, после rightScript/splitScreen.
   const episodeIds = episodeScripts.map((s) => s.id).join(',')
-  useEffect(() => {
-    episodeScripts.forEach((s) => { void useScriptStore.getState().ensureContentLoaded(s.id) })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [episodeIds])
 
   // Поиск по сценарию
   const [editorInstance, setEditorInstance] = useState<Editor | null>(null)
@@ -195,6 +200,38 @@ export default function ScriptPage() {
   const rightScript = episodeScripts.find(s => s.episodeNumber === splitScreen.rightSeries)
     ?? episodeScripts.find(s => s.episodeNumber === 1)
     ?? currentScript
+
+  // T-325: свежий список скриптов проекта из стора — после ensureContentLoaded
+  // эпизоды получают content, а замыкание episodeScripts ещё старое
+  const projectScriptsFresh = useCallback(() => {
+    if (!project?.id) return []
+    return useScriptStore.getState().scripts
+      .filter((s) => s.projectId === project.id)
+      .map((s) => ({ ...s, episodeNumber: s.episodeNumber ?? 1 }))
+  }, [project?.id])
+
+  // Догрузить контент всех серий проекта и вернуть свежий список.
+  // Нужен операциям, которые патчат HTML чужих серий (merge/rename/delete,
+  // перенос сцен, сохранение сцены): без этого content === undefined
+  // превращался в '' и затирал реальный текст.
+  const ensureProjectContents = useCallback(async () => {
+    const eps = projectScriptsFresh()
+    await Promise.all(eps.map((s) => useScriptStore.getState().ensureContentLoaded(s.id)))
+    return projectScriptsFresh()
+  }, [projectScriptsFresh])
+
+  // Ленивая загрузка контента: открытая серия (+ правая панель сплита)
+  // всегда; все серии — только на вкладках, которым нужен их HTML.
+  useEffect(() => {
+    const ids = new Set<string>()
+    if (currentScript?.id) ids.add(currentScript.id)
+    if (splitScreen.isActive && rightScript?.id) ids.add(rightScript.id)
+    if (ALL_CONTENT_TABS.has(activeTab)) {
+      episodeScripts.forEach((s) => ids.add(s.id))
+    }
+    ids.forEach((id) => { void useScriptStore.getState().ensureContentLoaded(id) })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [episodeIds, currentScript?.id, rightScript?.id, activeTab, splitScreen.isActive])
 
   // Навигация по сцене: в режиме split — направляем в активную панель,
   // иначе — стандартное поведение через оригинальный хендлер
@@ -355,10 +392,13 @@ export default function ScriptPage() {
 
   // Перенос сцен drag&drop: внутри серии ИЛИ между скриптами-сериями.
   // Вырезает HTML-фрагменты по номерам шапок, вставляет в цель, перенумеровывает.
-  const handleMoveScenes = useCallback((sceneIds: string[], toEpisode: number, toIndex: number) => {
+  const handleMoveScenes = useCallback(async (sceneIds: string[], toEpisode: number, toIndex: number) => {
+    // T-325: перенос патчит content двух серий — догружаем обе заранее,
+    // иначе undefined → '' затирал текст
+    const eps = await ensureProjectContents()
     const isSerial = project?.type === 'serial'
-    const from = episodeScripts.find((ep) => ep.scenes?.some((s) => sceneIds.includes(s.id)))
-    const to = episodeScripts.find((ep) => (ep.episodeNumber ?? 1) === toEpisode)
+    const from = eps.find((ep) => ep.scenes?.some((s) => sceneIds.includes(s.id)))
+    const to = eps.find((ep) => (ep.episodeNumber ?? 1) === toEpisode)
     if (!from || !to) return
     // все переносимые сцены должны быть из одного скрипта
     if (!sceneIds.every((id) => from.scenes!.some((s) => s.id === id))) return
@@ -406,7 +446,7 @@ export default function ScriptPage() {
     updateScript(to.id, { content: toContent, scenes: toScenes })
     if (from.id === currentScript?.id && editorInstance) setEditorContentNoHistory(editorInstance, fromContent)
     if (to.id === currentScript?.id && editorInstance) setEditorContentNoHistory(editorInstance, toContent)
-  }, [episodeScripts, project?.type, currentScript?.id, editorInstance, updateScript, pushUndo])
+  }, [ensureProjectContents, project?.type, currentScript?.id, editorInstance, updateScript, pushUndo])
   // Контент скриптов по сериям — для встроенного просмотра сцены в модале карточек
   const contentByEp = useMemo(
     () => Object.fromEntries(episodeScripts.map((ep) => [ep.episodeNumber ?? 1, ep.content || ''])),
@@ -428,17 +468,21 @@ export default function ScriptPage() {
 
   // T-133: слияние персонажей справочника (вариант B — имя заменяется и в тексте).
   // undo: снапшот development + всех серий до слияния.
-  const handleMergeCharacters = useCallback((keepId: string, dropId: string) => {
+  const handleMergeCharacters = useCallback(async (keepId: string, dropId: string) => {
     if (!project) return
     const dev = project.development ?? { characters: [], locations: [], synopsis: {} }
     const keep = dev.characters.find((c) => c.id === keepId)
     const drop = dev.characters.find((c) => c.id === dropId)
     if (!keep || !drop) return
 
+    // T-325: операции патчат content всех серий — догружаем заранее,
+    // иначе undefined → '' затирал бы реальный текст
+    const eps = await ensureProjectContents()
+
     pushUndo({
       kind: 'merge',
       development: dev,
-      scripts: episodeScripts.map((ep) => ({ id: ep.id, content: ep.content, scenes: ep.scenes })),
+      scripts: eps.map((ep) => ({ id: ep.id, content: ep.content, scenes: ep.scenes })),
     })
 
     const r = mergeCharacters({
@@ -446,10 +490,10 @@ export default function ScriptPage() {
       folders: dev.folders,
       keepId, dropId,
       scenes: allScenes,
-      contents: episodeScripts.map((ep) => ep.content || ''),
+      contents: eps.map((ep) => ep.content || ''),
     })
 
-    episodeScripts.forEach((ep, i) => {
+    eps.forEach((ep, i) => {
       const patched = r.contentsPatched[i]
       const scenePatches = (ep.scenes ?? [])
         .filter((sc) => r.sceneCastPatches.has(sc.id))
@@ -475,21 +519,25 @@ export default function ScriptPage() {
       development: { ...dev, characters: r.characters, folders: r.folders },
     })
     showToast(`«${drop.name}» → «${keep.name}» · замен в тексте: ${r.replacedInText}`, 'success')
-  }, [project, episodeScripts, allScenes, currentScript?.id, editorInstance, updateScript, pushUndo, showToast])
+  }, [project, ensureProjectContents, allScenes, currentScript?.id, editorInstance, updateScript, pushUndo, showToast])
 
   // Слияние локаций справочника — тот же паттерн: название заменяется
   // в шапках сцен и scene.location, undo — снапшот development + серий.
-  const handleMergeLocations = useCallback((keepId: string, dropId: string) => {
+  const handleMergeLocations = useCallback(async (keepId: string, dropId: string) => {
     if (!project) return
     const dev = project.development ?? { characters: [], locations: [], synopsis: {} }
     const keep = dev.locations.find((l) => l.id === keepId)
     const drop = dev.locations.find((l) => l.id === dropId)
     if (!keep || !drop) return
 
+    // T-325: операции патчат content всех серий — догружаем заранее,
+    // иначе undefined → '' затирал бы реальный текст
+    const eps = await ensureProjectContents()
+
     pushUndo({
       kind: 'merge',
       development: dev,
-      scripts: episodeScripts.map((ep) => ({ id: ep.id, content: ep.content, scenes: ep.scenes })),
+      scripts: eps.map((ep) => ({ id: ep.id, content: ep.content, scenes: ep.scenes })),
     })
 
     const r = mergeLocations({
@@ -497,10 +545,10 @@ export default function ScriptPage() {
       folders: dev.folders,
       keepId, dropId,
       scenes: allScenes,
-      contents: episodeScripts.map((ep) => ep.content || ''),
+      contents: eps.map((ep) => ep.content || ''),
     })
 
-    episodeScripts.forEach((ep, i) => {
+    eps.forEach((ep, i) => {
       const patched = r.contentsPatched[i]
       const scenesPatch = r.sceneLocPatches.size
         ? (ep.scenes ?? []).map((sc) => {
@@ -524,11 +572,11 @@ export default function ScriptPage() {
       development: { ...dev, locations: r.locations, folders: r.folders },
     })
     showToast(`«${drop.name}» → «${keep.name}» · замен в тексте: ${r.replacedInText}`, 'success')
-  }, [project, episodeScripts, allScenes, currentScript?.id, editorInstance, updateScript, pushUndo, showToast])
+  }, [project, ensureProjectContents, allScenes, currentScript?.id, editorInstance, updateScript, pushUndo, showToast])
 
   // Переименование объекта библии через ПКМ: имя меняется в тексте всех серий
   // и полях сцен — как merge, но объект сохраняет id и метаданные.
-  const handleRenameDevItem = useCallback((kind: 'chars' | 'locs', id: string, rawName: string) => {
+  const handleRenameDevItem = useCallback(async (kind: 'chars' | 'locs', id: string, rawName: string) => {
     if (!project) return
     const dev = project.development ?? { characters: [], locations: [], synopsis: {} }
     const name = rawName.trim().toUpperCase()
@@ -536,10 +584,14 @@ export default function ScriptPage() {
     if (!item || !name || item.name === name) return
     const oldName = item.name
 
+    // T-325: операции патчат content всех серий — догружаем заранее,
+    // иначе undefined → '' затирал бы реальный текст
+    const eps = await ensureProjectContents()
+
     pushUndo({
       kind: 'merge',
       development: dev,
-      scripts: episodeScripts.map((ep) => ({ id: ep.id, content: ep.content, scenes: ep.scenes })),
+      scripts: eps.map((ep) => ({ id: ep.id, content: ep.content, scenes: ep.scenes })),
     })
 
     const re = nameBoundaryRegex(oldName)
@@ -549,7 +601,7 @@ export default function ScriptPage() {
     const oldNorm = norm(oldName)
     let replaced = 0
 
-    episodeScripts.forEach((ep) => {
+    eps.forEach((ep) => {
       const patched = (ep.content || '').replace(re, () => { replaced++; return name })
       const scenesPatch = (ep.scenes ?? []).map((sc) => {
         if (kind === 'chars') {
@@ -586,31 +638,35 @@ export default function ScriptPage() {
         : { ...dev, locations: dev.locations.map((l) => (l.id === id ? { ...l, name } : l)) },
     })
     showToast(`«${oldName}» → «${name}» · замен в тексте: ${replaced}`, 'success')
-  }, [project, episodeScripts, currentScript?.id, editorInstance, updateScript, pushUndo, showToast])
+  }, [project, ensureProjectContents, currentScript?.id, editorInstance, updateScript, pushUndo, showToast])
 
   // Удаление персонажа: имя убирается из составов сцен в тексте всех серий
   // и метаданных сцен — иначе авто-синк библии «воскресит» карточку.
   // removeDialogues=true — стираются и реплики (character + remark/dialog).
-  const handleDeleteCharacter = useCallback((id: string, removeDialogues: boolean) => {
+  const handleDeleteCharacter = useCallback(async (id: string, removeDialogues: boolean) => {
     if (!project) return
     const dev = project.development ?? { characters: [], locations: [], synopsis: {} }
     const char = dev.characters.find((c) => c.id === id)
     if (!char) return
 
+    // T-325: операции патчат content всех серий — догружаем заранее,
+    // иначе undefined → '' затирал бы реальный текст
+    const eps = await ensureProjectContents()
+
     pushUndo({
       kind: 'merge',
       development: dev,
-      scripts: episodeScripts.map((ep) => ({ id: ep.id, content: ep.content, scenes: ep.scenes })),
+      scripts: eps.map((ep) => ({ id: ep.id, content: ep.content, scenes: ep.scenes })),
     })
 
     const r = deleteCharacterEverywhere({
       characters: dev.characters, folders: dev.folders, id,
       scenes: allScenes,
-      contents: episodeScripts.map((ep) => ep.content || ''),
+      contents: eps.map((ep) => ep.content || ''),
       removeDialogues,
     })
 
-    episodeScripts.forEach((ep, i) => {
+    eps.forEach((ep, i) => {
       const patched = r.contentsPatched[i]
       const scenesPatch = (ep.scenes ?? []).map((sc) => {
         const p = r.sceneCastPatches.get(sc.id)
@@ -635,29 +691,33 @@ export default function ScriptPage() {
       `«${char.name}» удалён · сцен затронуто: ${r.touchedScenes}${r.removedReplicas ? ` · реплик стёрто: ${r.removedReplicas}` : ''}`,
       'success',
     )
-  }, [project, episodeScripts, allScenes, currentScript?.id, editorInstance, updateScript, pushUndo, showToast])
+  }, [project, ensureProjectContents, allScenes, currentScript?.id, editorInstance, updateScript, pushUndo, showToast])
 
   // Удаление локации: название убирается из шапок сцен в тексте всех серий
   // («ИНТ. ДОМ — ДЕНЬ» → «ИНТ. — ДЕНЬ») и полей сцен — авто-синк не вернёт её.
-  const handleDeleteLocation = useCallback((id: string) => {
+  const handleDeleteLocation = useCallback(async (id: string) => {
     if (!project) return
     const dev = project.development ?? { characters: [], locations: [], synopsis: {} }
     const loc = dev.locations.find((l) => l.id === id)
     if (!loc) return
 
+    // T-325: операции патчат content всех серий — догружаем заранее,
+    // иначе undefined → '' затирал бы реальный текст
+    const eps = await ensureProjectContents()
+
     pushUndo({
       kind: 'merge',
       development: dev,
-      scripts: episodeScripts.map((ep) => ({ id: ep.id, content: ep.content, scenes: ep.scenes })),
+      scripts: eps.map((ep) => ({ id: ep.id, content: ep.content, scenes: ep.scenes })),
     })
 
     const r = deleteLocationEverywhere({
       locations: dev.locations, folders: dev.folders, id,
       scenes: allScenes,
-      contents: episodeScripts.map((ep) => ep.content || ''),
+      contents: eps.map((ep) => ep.content || ''),
     })
 
-    episodeScripts.forEach((ep, i) => {
+    eps.forEach((ep, i) => {
       const patched = r.contentsPatched[i]
       const scenesPatch = (ep.scenes ?? []).map((sc) => {
         const p = r.sceneLocPatches.get(sc.id)
@@ -679,7 +739,7 @@ export default function ScriptPage() {
       development: { ...dev, locations: r.locations, folders: r.folders },
     })
     showToast(`«${loc.name}» удалена · шапок исправлено: ${r.headersPatched}`, 'success')
-  }, [project, episodeScripts, allScenes, currentScript?.id, editorInstance, updateScript, pushUndo, showToast])
+  }, [project, ensureProjectContents, allScenes, currentScript?.id, editorInstance, updateScript, pushUndo, showToast])
 
   // Группы карточек по сериям (фаза 5)
   // На одну серию может быть несколько скриптов (версии) — объединяем группы,
@@ -721,19 +781,27 @@ export default function ScriptPage() {
   // T-99: модалка отдаёт ФРАГМЕНТ сцены (getHTML мини-редактора).
   // Открытая серия — транзакция splice по UUID в живой документ (undo/курсор живы);
   // закрытая — строковая хирургия в контенте стора.
-  const handleSaveScene = useCallback((sceneHtml: string) => {
+  const handleSaveScene = useCallback(async (sceneHtml: string) => {
     if (!editSceneOwner || !editScene) { console.warn('[sceneSave] владелец сцены не найден — не сохранено'); return }
     if (editSceneOwner.id === currentScript?.id && editorInstance
         && replaceSceneInEditor(editorInstance, editScene.id, sceneHtml, editScene.number)) {
       return // пересчёт сцен и content пойдёт через onUpdate редактора
     }
-    const idx = editSceneOwner.scenes!.findIndex((s) => s.id === editScene.id)
-    const newContent = spliceSceneHtml(editSceneOwner.content || '', editScene.number, Math.max(0, idx), sceneHtml, editScene.id)
+    // T-325: контент серии мог быть ещё не загружен (ленивая загрузка) —
+    // splice по '' уничтожил бы весь сценарий
+    await useScriptStore.getState().ensureContentLoaded(editSceneOwner.id)
+    const fresh = useScriptStore.getState().scripts.find((s) => s.id === editSceneOwner.id)
+    if (!fresh || fresh.content === undefined) {
+      showToast('Не удалось загрузить сценарий — сохранение отменено', 'error')
+      return
+    }
+    const idx = (fresh.scenes ?? []).findIndex((s) => s.id === editScene.id)
+    const newContent = spliceSceneHtml(fresh.content, editScene.number, Math.max(0, idx), sceneHtml, editScene.id)
     updateScript(editSceneOwner.id, { content: newContent })
     if (editSceneOwner.id === currentScript?.id && editorInstance) {
       editorInstance.commands.setContent(newContent)
     }
-  }, [editSceneOwner, editScene, currentScript?.id, editorInstance, updateScript])
+  }, [editSceneOwner, editScene, currentScript?.id, editorInstance, updateScript, showToast])
 
   const handleContentChange = useCallback((html: string) => {
     if (currentScript?.id) {
@@ -826,19 +894,26 @@ export default function ScriptPage() {
   }, [renumberPlan, scenes, applyDayRewrite])
 
   // Сохранение отредактированного текста сцены из модала карточек (встроенный редактор)
-  const handleSaveSceneHtml = useCallback((sc: Scene, html: string) => {
+  const handleSaveSceneHtml = useCallback(async (sc: Scene, html: string) => {
     const owner = episodeScripts.find((ep) => ep.scenes?.some((s) => s.id === sc.id))
     if (!owner) return
-    const idx = owner.scenes!.findIndex((s) => s.id === sc.id)
     // T-99: открытая серия — транзакция по UUID в живой документ, не setContent
     if (owner.id === currentScript?.id && editorInstance
         && replaceSceneInEditor(editorInstance, sc.id, html, sc.number)) {
       return
     }
-    const newContent = spliceSceneHtml(owner.content || '', sc.number, Math.max(0, idx), html, sc.id)
+    // T-325: контент мог быть не загружен — splice по '' затирал бы серию
+    await useScriptStore.getState().ensureContentLoaded(owner.id)
+    const fresh = useScriptStore.getState().scripts.find((s) => s.id === owner.id)
+    if (!fresh || fresh.content === undefined) {
+      showToast('Не удалось загрузить сценарий — сохранение отменено', 'error')
+      return
+    }
+    const idx = (fresh.scenes ?? []).findIndex((s) => s.id === sc.id)
+    const newContent = spliceSceneHtml(fresh.content, sc.number, Math.max(0, idx), html, sc.id)
     updateScript(owner.id, { content: newContent })
     if (owner.id === currentScript?.id && editorInstance) editorInstance.commands.setContent(newContent)
-  }, [episodeScripts, currentScript?.id, editorInstance, updateScript])
+  }, [episodeScripts, currentScript?.id, editorInstance, updateScript, showToast])
 
   // «Пропустить» проблему валидации — сохраняется в сценарии.
   // flushWrites сразу: dismiss — редкое точечное действие, ждать debounce 400мс
@@ -1143,7 +1218,7 @@ export default function ScriptPage() {
             isDark={isDark}
             scenes={allScenes}
             blocks={allBlocks}
-            precisePages={scriptStats?.pages || 0}
+            precisePages={scriptStats?.precisePages ?? scriptStats?.pages ?? 0}
             onSceneClick={handleSceneClickRouted}
             isSerial={project?.type === 'serial'}
             episodesCount={project?.episodesCount || 8}
@@ -1241,14 +1316,16 @@ export default function ScriptPage() {
               onSeriesChange={setCurrentSeries}
               onSeriesDurationChange={setSeriesDuration}
               onSeriesPagesChange={setSeriesPages}
-              totalPages={scriptStats.pages}
+              totalPages={scriptStats.precisePages ?? scriptStats.pages}
               onSceneClick={handleSceneClickRouted}
               onSceneReorder={requestSceneReorder}
               activeSceneId={selectedScene?.id || ''}
               draftStatuses={project?.draftStatuses}
               onUpdateScene={handleUpdateScene}
               onSceneContextMenu={(sceneId, x, y) => setNavCtxMenu({ sceneId, x, y })}
-              actMarkers={actMarkersByEp[currentSeries]}
+              // T-325: в режиме «Все серии» маркеры одной серии нельзя
+              // натягивать на объединённый список — act-разбивка отключается
+              actMarkers={viewAllSeries ? undefined : actMarkersByEp[currentSeries]}
               reorderDisabled={viewAllSeries}
             />}
 
@@ -1291,8 +1368,10 @@ export default function ScriptPage() {
                   storyDays={storyDaysEnabled(project)}
                   projectId={project?.id}
                   currentSeries={currentSeries}
-                  fontFamily="'Courier Prime', 'Courier New', monospace"
-                  fontSize={12}
+                  // T-325: шрифт — из записи скрипта (Script.fontFamily/fontSize),
+                  // дефолт — канонический screenplay-стек
+                  fontFamily={currentScript?.fontFamily || "'Courier Prime', 'Courier New', monospace"}
+                  fontSize={currentScript?.fontSize || 12}
                   isDark={isDark}
                   genreCoefficient={currentScript?.genreCoefficient || 1.0}
                   timingSystem={currentScript?.timingSystem || 'page'}
@@ -1430,8 +1509,8 @@ export default function ScriptPage() {
                       storyDays={storyDaysEnabled(project)}
                       projectId={project?.id}
                       currentSeries={splitScreen.rightSeries}
-                      fontFamily="'Courier Prime', 'Courier New', monospace"
-                      fontSize={12}
+                      fontFamily={rightScript?.fontFamily || "'Courier Prime', 'Courier New', monospace"}
+                      fontSize={rightScript?.fontSize || 12}
                       isDark={isDark}
                       genreCoefficient={rightScript?.genreCoefficient || 1.0}
                       timingSystem={rightScript?.timingSystem || 'page'}
@@ -1479,7 +1558,7 @@ export default function ScriptPage() {
             isDark={isDark}
             colors={headerColors}
             scenesCount={scriptStats.scenes}
-            seriesPages={scriptStats.pages}
+            seriesPages={scriptStats.precisePages ?? scriptStats.pages}
             seriesDuration={seriesDuration}
             targetDuration={targetDuration}
             saveStatus={saveStatus}

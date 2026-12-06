@@ -52,7 +52,7 @@ export interface UseScriptEditorLogicOptions {
   genreCoefficient: number
   timingSystem: TimingSystem
   onSceneCountChange?: (count: number) => void
-  onStatsChange?: (stats: { scenes: number; pages: number; duration: number }) => void
+  onStatsChange?: (stats: { scenes: number; pages: number; duration: number; precisePages?: number }) => void
   onScenesChange?: (scenes: Array<{ id: string; number: string; type: string; location: string; sublocation?: string; time: string; cast: string[]; pages: number; charCount: number }>) => void
   focusSceneId?: string
   onConvertReady?: (convertFn: (from: ScriptFormat, to: ScriptFormat) => void) => void
@@ -221,6 +221,10 @@ export function useScriptEditorLogic(options: UseScriptEditorLogicOptions) {
   const _formatRef = useRef(_format)
   // eslint-disable-next-line react-hooks/refs
   _formatRef.current = _format
+  // T-325: актуальный шрифт для PageCounter — тот же, что у редактора
+  const fontRef = useRef({ fontFamily, fontSize })
+  // eslint-disable-next-line react-hooks/refs
+  fontRef.current = { fontFamily, fontSize }
 
   // Получаем текущий тип блока
   const getCurrentBlockType = useCallback((ed: Editor | null) => {
@@ -1015,22 +1019,6 @@ export function useScriptEditorLogic(options: UseScriptEditorLogicOptions) {
       }
     }
 
-    // Ctrl+Shift+S — новая сцена во всех пресетах
-    if (event.key === 's' && event.ctrlKey && event.shiftKey) {
-      event.preventDefault()
-      const nextNumber = getNextSceneNumber(view.state.doc)
-      const isSerial = projectTypeRef.current === 'serial' && currentSeriesRef.current > 0
-      const headerText = isSerial
-        ? `${currentSeriesRef.current}-${nextNumber}. `
-        : `${nextNumber}. `
-      editor?.chain()
-        .splitBlock()
-        .setNode('sceneHeader')
-        .command(({ tr }) => { tr.insertText(headerText); return true })
-        .run()
-      return true
-    }
-    
     return false
   }
 
@@ -1040,8 +1028,39 @@ export function useScriptEditorLogic(options: UseScriptEditorLogicOptions) {
     const plainText = sanitizePlainText(rawText)
     // T-287: для сценарного парсера отступы значимы (DIALOG_INDENT) —
     // sanitizePlainText их схлопывает, поэтому отдельная чистка
-    const keepIndent = sanitizePlainTextKeepIndent(rawText)
+    let keepIndent = sanitizePlainTextKeepIndent(rawText)
     const htmlText = event.clipboardData?.getData('text/html') || ''
+
+    // T-325: вставка целого HTML-документа (Word/Google Docs/веб-страница).
+    // text/plain оттуда часто без структуры или вовсе пустой — восстанавливаем
+    // построчный текст из блочных тегов и скармливаем сценарному парсеру.
+    if (htmlText && /<html[\s>]|<body[\s>]|<p[\s>]|<div[\s>]|<li[\s>]/i.test(htmlText)) {
+      const doc = new DOMParser().parseFromString(htmlText, 'text/html')
+      const lines: string[] = []
+      const BLOCK_TAGS = new Set(['P', 'DIV', 'LI', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'BLOCKQUOTE', 'PRE', 'TR'])
+      const walk = (el: Element) => {
+        for (const child of Array.from(el.children)) {
+          const tag = child.tagName
+          if (tag === 'BR') { lines.push(''); continue }
+          if (BLOCK_TAGS.has(tag)) {
+            // Вложенные блоки — рекурсивно, иначе текст слипнется в одну строку
+            if (child.querySelector('p,div,li,h1,h2,h3,h4,h5,h6,br,blockquote,pre,tr')) {
+              walk(child)
+            } else {
+              lines.push((child.textContent || '').replace(/\s+/g, ' ').trim())
+            }
+          } else {
+            walk(child)
+          }
+        }
+      }
+      walk(doc.body)
+      const fromHtml = sanitizePlainTextKeepIndent(lines.join('\n'))
+      // Берём HTML-версию, только если она не хуже plain text (есть структура)
+      if (fromHtml.split('\n').filter((l) => l.trim()).length > keepIndent.split('\n').filter((l) => l.trim()).length) {
+        keepIndent = fromHtml
+      }
+    }
 
     const maybeUpdateCast = () => {
       if (autoExtractCharactersRef.current && editor) {
@@ -1466,7 +1485,8 @@ export function useScriptEditorLogic(options: UseScriptEditorLogicOptions) {
     const html = editorInstance.getHTML()
     const result = (pageCounterRef.current ??= new PageCounter()).calculatePagesWithBreaks(
       html,
-      (_formatRef.current as 'russian' | 'hollywood') || 'russian'
+      (_formatRef.current as 'russian' | 'hollywood') || 'russian',
+      { fontFamily: fontRef.current.fontFamily, fontSize: fontRef.current.fontSize }
     )
     setPrecisePages(result.totalPages)
     precisePagesRef.current = result.totalPages

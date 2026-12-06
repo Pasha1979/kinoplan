@@ -32,6 +32,10 @@ export interface ExtractedStats {
   scenes: number
   pages: number
   duration: number
+  /** T-325: точный подсчёт PageCounter (forcedPages) — «pages» это
+   *  сумма оценочных страниц сцен (с MIN_SCENE_PAGES на сцену), поэтому
+   *  может расходиться с реальным числом страниц документа */
+  precisePages?: number
 }
 
 export interface ExtractScenesOptions {
@@ -257,6 +261,7 @@ export function extractScenesFromDocument(options: ExtractScenesOptions): { scen
     scenes: scenes.length,
     pages: parseFloat(scenes.reduce((sum, s) => sum + s.pages, 0).toFixed(1)),
     duration: scenes.reduce((sum, s) => sum + s.duration, 0),
+    precisePages: hasPrecisePages ? effectivePages : undefined,
   }
 
   return { scenes, stats }
