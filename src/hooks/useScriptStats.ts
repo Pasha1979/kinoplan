@@ -107,9 +107,38 @@ const LONG_SCENE_SEC = 180 // >3 минут — длинная сцена
 const MISSING_CHAR_SCENES = 5 // персонаж пропал на N+ сцен
 const DIALOG_ONLY_STREAK = 3 // 3+ сцен подряд только диалоги
 
+// T-311: «УДЕЛАНА»-сцены не участвуют в статистике. Блоки документа
+// привязываем к сценам тем же способом, что и темп (data-scene-id →
+// номер шапки → позиция), и отбрасываем блоки удалённых сцен.
+function filterOmittedBlocks(blocks: BlockLike[], docScenes: Scene[]): BlockLike[] {
+  const sceneById = new Map(docScenes.map((s) => [s.id, s]))
+  const normNum = (s: string) => s.replace(/\./g, '').toLowerCase()
+  const sceneByNumber = new Map(docScenes.map((s) => [normNum(s.number), s]))
+  const numRe = /^([\dА-ЯA-Zа-я\-]+)\./
+  const hasSceneIds = blocks.some((b) => !!b.sceneId)
+  const out: BlockLike[] = []
+  let seqIdx = -1
+  let current: Scene | null = null
+  for (const b of blocks) {
+    if (b.type === 'scene_header') {
+      seqIdx++
+      current = (b.sceneId ? sceneById.get(b.sceneId) : undefined) ?? null
+      if (!current) {
+        const m = b.content.trim().match(numRe)
+        if (m) current = sceneByNumber.get(normNum(m[1])) ?? null
+      }
+      if (!current && !hasSceneIds) current = docScenes[seqIdx] ?? null
+      if (!current?.isOmitted) out.push(b)
+    } else if (!current?.isOmitted) {
+      out.push(b)
+    }
+  }
+  return out
+}
+
 export function useScriptStats(
-  scenes: Scene[],
-  blocks: BlockLike[],
+  rawScenes: Scene[],
+  rawBlocks: BlockLike[],
   precisePages: number,
   /** true когда показываем подмножество сцен (фильтр по серии):
    *  тогда глобальные метрики по блокам документа нечестно отображать как «по серии» */
@@ -119,6 +148,10 @@ export function useScriptStats(
   allScenes?: Scene[],
 ): ScriptStats {
   return useMemo(() => {
+    // T-311: «УДЕЛАНА»-сцены исключаем из всех агрегатов статистики
+    const scenes = rawScenes.filter((sc) => !sc.isOmitted)
+    const docScenes = allScenes ?? rawScenes
+    const blocks = filterOmittedBlocks(rawBlocks, docScenes)
     const totalScenes = scenes.length
     const totalChars = scenes.reduce((s, sc) => s + (sc.charCount || 0), 0)
     const totalWords = Math.round(totalChars / 6) // приближение: ~6 символов на слово
@@ -284,7 +317,7 @@ export function useScriptStats(
     // по сценам устойчив к нераспарсенным шапкам — сцена определяется по
     // data-scene-id (UUID), затем по номеру в тексте шапки, позиция — fallback.
     const tempo: SceneTempoStat[] = []
-    const tempoScenes = allScenes ?? scenes
+    const tempoScenes = (allScenes ?? scenes).filter((sc) => !sc.isOmitted)
     {
       const sceneById = new Map(tempoScenes.map((s) => [s.id, s]))
       const normNum = (s: string) => s.replace(/\./g, '').toLowerCase()
@@ -517,5 +550,5 @@ export function useScriptStats(
       tempo,
       alerts,
     }
-  }, [scenes, blocks, precisePages, isFiltered, allScenes])
+  }, [rawScenes, rawBlocks, precisePages, isFiltered, allScenes])
 }

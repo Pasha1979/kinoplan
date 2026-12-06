@@ -99,7 +99,7 @@ export function useScriptPageLogic(opts?: { onBeforeSceneReorder?: (scriptId: st
   }, [])
 
   // При получении новых сцен из редактора — синхронизируем со всеми stores
-  const handleScenesChange = useCallback((newScenes: Array<{ id: string; number: string; type: string; location: string; sublocation?: string; time: string; mode?: string; storyDay?: Scene['storyDay']; omitted?: boolean; cast: string[]; dialogCharacters?: string[]; autoSynopsis?: string; pages: number; charCount?: number; duration?: number }>) => {
+  const handleScenesChange = useCallback((newScenes: Array<{ id: string; number: string; type: string; location: string; sublocation?: string; time: string; mode?: string; storyDay?: Scene['storyDay']; omitted?: boolean; cast: string[]; dialogCharacters?: string[]; autoSynopsis?: string; pages: number; charCount?: number; duration?: number; manualDuration?: number }>) => {
     if (!currentScriptId) return
 
     // Merge с существующими сценами из scriptStore: сохраняем metadata (synopsis, breakdownElements и т.д.)
@@ -251,6 +251,26 @@ export function useScriptPageLogic(opts?: { onBeforeSceneReorder?: (scriptId: st
     // совпадать с sceneId ноды — тогда хук скролла матчит по номеру.
     setFocusSceneId(`${selected.id}|${selected.number}`)
   }, [scenes])
+
+  // T-313: клик по сцене другой серии в режиме «Все серии» — скрипт-владелец
+  // переключается асинхронно, scenes ещё старые. Откладываем фокус до загрузки.
+  const [pendingFocusSceneId, setPendingFocusSceneId] = useState<string | null>(null)
+  useEffect(() => {
+    if (!pendingFocusSceneId) return
+    if (!scenes.some((s) => s.id === pendingFocusSceneId)) return
+    const id = pendingFocusSceneId
+    setPendingFocusSceneId(null)
+    handleSceneClick(id)
+  }, [pendingFocusSceneId, scenes, handleSceneClick])
+
+  // Фокус по сцене: если она уже в текущем скрипте — сразу, иначе в очередь
+  const requestSceneFocus = useCallback((sceneId: string) => {
+    if (scenes.some((s) => s.id === sceneId)) {
+      handleSceneClick(sceneId)
+    } else {
+      setPendingFocusSceneId(sceneId)
+    }
+  }, [scenes, handleSceneClick])
 
   // Применение настроек хронометража из модального окна
   const handleApplyTimingSettings = useCallback((timingSystem: TimingSystem, genreCoefficient: string) => {
@@ -415,6 +435,7 @@ export function useScriptPageLogic(opts?: { onBeforeSceneReorder?: (scriptId: st
     handleScenesChange,
     handleSceneReorder,
     handleSceneClick,
+    requestSceneFocus,
     // editor refs
     convertFormatRef,
     reorderEditorRef,

@@ -53,3 +53,32 @@ describe('mergeIncomingScenes — дубли номеров (T-288)', () => {
     expect(out[0].synopsis).toBe('by-id')
   })
 })
+
+describe('mergeIncomingScenes — isOmitted (T-310) и manualDuration (T-320)', () => {
+  it('снятие «УДЕЛАНА» текстом: incoming omitted=false побеждает старый true', () => {
+    const out = mergeIncomingScenes(
+      [exist('u5', '5', { isOmitted: true })],
+      [{ ...inc('scene-5', '5'), omitted: false }],
+      'p1',
+    )
+    expect(out[0].isOmitted).toBe(false)
+  })
+
+  it('incoming без omitted — сохраняет флаг стора', () => {
+    const out = mergeIncomingScenes(
+      [exist('u5', '5', { isOmitted: true })],
+      [inc('scene-5', '5')],
+      'p1',
+    )
+    expect(out[0].isOmitted).toBe(true)
+  })
+
+  it('manualDuration из шапки обновляет поле; без входящего — хранит старое', () => {
+    const out = mergeIncomingScenes(
+      [exist('u5', '5', { manualDuration: 128 })],
+      [{ ...inc('scene-5', '5'), manualDuration: 200 }, inc('scene-6', '6')],
+      'p1',
+    )
+    expect(out[0].manualDuration).toBe(200)
+  })
+})

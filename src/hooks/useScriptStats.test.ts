@@ -226,6 +226,39 @@ describe('T-298: missing-character alert — нормализация cast', () 
   })
 })
 
+// T-311: «УДЕЛАНА»-сцены исключаются из ВСЕХ агрегатов статистики, не только из дней
+ describe('T-311: isOmitted фильтрация', () => {
+  const del = sc({
+    id: 'del', number: '1-2', isOmitted: true, duration: 999, charCount: 9999,
+    pages: 9, cast: ['ЛИШНИЙ'], location: 'ЛИШНЯЯ',
+  })
+  const scenes = [s1a, del, s2a]
+  const blocks = [
+    { type: 'scene_header', content: 'h1', sceneId: 'a' },
+    { type: 'dialog', content: 'aaaa' },        // 4
+    { type: 'scene_header', content: 'h2', sceneId: 'del' },
+    { type: 'dialog', content: 'bbbbbbbb' },    // 8 — должна отвалиться
+    { type: 'action', content: 'cccccccccc' },  // 10 — должна отвалиться
+    { type: 'scene_header', content: 'h3', sceneId: 'c' },
+    { type: 'action', content: 'dd' },          // 2
+  ]
+
+  it('сцена и её блоки не участвуют в метриках', () => {
+    const { result } = renderHook(() => useScriptStats(scenes, blocks, 0, false))
+    const st = result.current
+    expect(st.totalScenes).toBe(2)
+    expect(st.totalDurationSec).toBe(150) // 60+90, без 999
+    expect(st.totalChars).toBe(200)       // 100+100, без 9999
+    expect(st.totalPages).toBe(4)         // 1+3, без 9
+    expect(st.characters.map((c) => c.name)).not.toContain('ЛИШНИЙ')
+    expect(st.locations.map((l) => l.name)).not.toContain('ЛИШНЯЯ')
+    expect(st.sceneTimings.map((t) => t.id)).not.toContain('del')
+    expect(st.tempo.map((t) => t.id)).not.toContain('del')
+    // dialogRatio: только сцены a и c → 4 / (4+2), блоки del не считаются
+    expect(st.dialogRatio).toBeCloseTo(4 / 6, 3)
+  })
+})
+
 // T-299: непрерывность — сравниваем mode (режим без номера дня), не сырое time
 describe('T-299: continuity alert — сравнение по mode', () => {
   it('«ДЕНЬ 32»→«ДЕНЬ 33» в одной локации → алерта нет', () => {

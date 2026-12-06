@@ -344,9 +344,10 @@ function StatisticsView({ isDark, scenes, blocks, precisePages, onSceneClick, is
   // Фильтр по серии: метка _episode скрипта-владельца (надёжнее разбора номера)
   const sceneEpisode = (sc: Scene): number | undefined =>
     (sc as Scene & { _episode?: number })._episode
-  const filteredScenes = activeSeries === 'all' || !isSerial
+  const filteredScenes = (activeSeries === 'all' || !isSerial
     ? scenes
     : scenes.filter((sc) => (sceneEpisode(sc) ?? parseInt(sc.number.split('-')[0])) === activeSeries)
+  ).filter((sc) => !sc.isOmitted) // T-311: «УДЕЛАНА»-сцены вне статистики
   const stats = useScriptStats(filteredScenes, blocks, precisePages, activeSeries !== 'all', scenes)
   const [expandedLocs, setExpandedLocs] = useState<Set<string>>(new Set())
 
@@ -467,7 +468,7 @@ function StatisticsView({ isDark, scenes, blocks, precisePages, onSceneClick, is
     ? Array.from({ length: episodesCount || 8 }, (_, i) => {
         const n = i + 1
         const sec = scenes
-          .filter((sc) => (sceneEpisode(sc) ?? parseInt(sc.number.split('-')[0])) === n)
+          .filter((sc) => !sc.isOmitted && (sceneEpisode(sc) ?? parseInt(sc.number.split('-')[0])) === n)
           .reduce((s, sc) => s + (sc.manualDuration ?? sc.duration ?? 0), 0)
         const target = (episodeDuration ?? 0) * 60
         return { n, sec, pct: target > 0 ? Math.min(100, (sec / target) * 100) : null }

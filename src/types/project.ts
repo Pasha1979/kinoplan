@@ -58,6 +58,7 @@ export interface ActivityEvent {
 export interface Project {
   id: string
   name: string
+  description?: string
   type: ProjectType
   status: ProjectStatus
   // Для сериала

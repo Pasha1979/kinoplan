@@ -29,6 +29,7 @@ export interface IncomingScene {
   pages: number
   charCount?: number
   duration?: number
+  manualDuration?: number
 }
 
 export function mergeIncomingScenes(
@@ -71,14 +72,14 @@ export function mergeIncomingScenes(
       dialogCharacters: s.dialogCharacters || existing?.dialogCharacters || [],
       breakdownElements: existing?.breakdownElements || [],
       colorTag: existing?.colorTag,
-      isOmitted: s.omitted || existing?.isOmitted || false,
+      isOmitted: s.omitted ?? existing?.isOmitted ?? false,
       order: existing?.order ?? 0,
       autoSynopsis: (s as { autoSynopsis?: string }).autoSynopsis,
       isBookmarked: existing?.isBookmarked,
       bookmarkColor: existing?.bookmarkColor,
       bookmarkLabel: existing?.bookmarkLabel,
       draftStatus: existing?.draftStatus,
-      manualDuration: existing?.manualDuration,
+      manualDuration: s.manualDuration ?? existing?.manualDuration,
       shootDate: existing?.shootDate,
       shootDayNumber: existing?.shootDayNumber,
       priority: existing?.priority,

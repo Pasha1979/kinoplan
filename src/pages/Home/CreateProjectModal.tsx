@@ -119,6 +119,7 @@ export default function CreateProjectModal({ onClose, onCreate }: CreateProjectM
     try {
       await onCreate({
         name: name.trim(),
+        description: description.trim() || undefined,
         type,
         status: 'preproduction',
         episodesCount: type === 'serial' && episodesCount ? parseInt(episodesCount) : undefined,

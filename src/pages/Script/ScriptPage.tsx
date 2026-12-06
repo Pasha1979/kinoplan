@@ -120,6 +120,7 @@ export default function ScriptPage() {
     handleScenesChange,
     handleSceneReorder,
     handleSceneClick,
+    requestSceneFocus,
     // refs
     convertFormatRef,
     reorderEditorRef,
@@ -190,16 +191,20 @@ export default function ScriptPage() {
       splitScreen.navigateToScene(sc ? `${sc.id}|${sc.number}` : sceneId)
     } else {
       // Режим «Все серии»: сцена может принадлежать другому скрипту —
-      // сначала переключаемся на него, потом фокусируемся
+      // сначала переключаемся на него, потом фокусируемся.
+      // T-313: requestSceneFocus откладывает фокус до загрузки нового скрипта —
+      // иначе handleSceneClick брал scenes[0] старой серии.
       if (viewAllSeries) {
         const owner = episodeScripts.find((ep) => ep.scenes?.some((sc) => sc.id === sceneId))
         if (owner && owner.id !== currentScript?.id) {
           useScriptStore.getState().setCurrentScript(owner.id)
+          requestSceneFocus(sceneId)
+          return
         }
       }
       handleSceneClick(sceneId)
     }
-  }, [splitScreen.isActive, splitScreen.navigateToScene, handleSceneClick, viewAllSeries, episodeScripts, currentScript?.id, allScenes, scenes])
+  }, [splitScreen.isActive, splitScreen.navigateToScene, handleSceneClick, requestSceneFocus, viewAllSeries, episodeScripts, currentScript?.id, allScenes, scenes])
 
   // Обновление полей сцены (синопсис, статус, заметки, colorTag) — пишем
   // в скрипт-владелец, работает и для серий, которые сейчас не открыты

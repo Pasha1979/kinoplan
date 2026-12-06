@@ -73,7 +73,6 @@ export function useSceneEditorActions(options: UseSceneEditorActionsOptions) {
     const focusNum = pipeIdx === -1 ? undefined : focusSceneId.slice(pipeIdx + 1)
     let found = false
     let scrollPos: number | null = null
-    let timeoutId: ReturnType<typeof setTimeout> | null = null
 
     // Кириллические и латинские буквы-близнецы → латиница:
     // «1-8-А» с русской А и «1-8-A» с латинской считаем одним номером
@@ -87,34 +86,45 @@ export function useSceneEditorActions(options: UseSceneEditorActionsOptions) {
       s.replace(/^scene-/, '').replace(/[А-Яа-яЁё]/g, c => CYR_TO_LAT[c] ?? c).toLowerCase()
     const focusNorm = normalizeNum(focusNum ?? focusId)
 
-    editor.state.doc.descendants((node, pos) => {
-      if (found) return false
-      if (node.type.name === 'sceneHeader') {
-        // T-101: сначала по стабильному UUID, номер — fallback для старых вызовов
-        const byId = node.attrs.sceneId === focusId
-        const headerText = node.textContent
-        const headerMatch = headerText.match(new RegExp(`^(${SCENE_NUMBER})\\.`))
-        // Из документов без data-scene-id экстрактор даёт id вида «scene-N» —
-        // сравниваем номера нормализованно (префикс scene- и кириллица/латиница)
-        if (byId || (headerMatch && normalizeNum(headerMatch[1]) === focusNorm)) {
-          found = true
-          scrollPos = pos
-          const domNode = editor.view.nodeDOM(pos) as HTMLElement | null
+    // T-313: при переходе из «Все серии» документ нового скрипта подгружается
+    // лениво — сцены в doc может ещё не быть. Повторяем поиск до ~6 сек.
+    let timeoutId: ReturnType<typeof setTimeout> | null = null
+    let attempts = 0
+    const MAX_ATTEMPTS = 20
+
+    const tryFind = () => {
+      editor.state.doc.descendants((node, pos) => {
+        if (found) return false
+        if (node.type.name === 'sceneHeader') {
+          // T-101: сначала по стабильному UUID, номер — fallback для старых вызовов
+          const byId = node.attrs.sceneId === focusId
+          const headerText = node.textContent
+          const headerMatch = headerText.match(new RegExp(`^(${SCENE_NUMBER})\\.`))
+          // Из документов без data-scene-id экстрактор даёт id вида «scene-N» —
+          // сравниваем номера нормализованно (префикс scene- и кириллица/латиница)
+          if (byId || (headerMatch && normalizeNum(headerMatch[1]) === focusNorm)) {
+            found = true
+            scrollPos = pos
+            const domNode = editor.view.nodeDOM(pos) as HTMLElement | null
+            if (domNode) {
+              domNode.scrollIntoView({ behavior: 'smooth', block: 'start' })
+            }
+          }
+        }
+      })
+
+      if (scrollPos !== null) {
+        timeoutId = setTimeout(() => {
+          const domNode = editor.view.nodeDOM(scrollPos!) as HTMLElement | null
           if (domNode) {
             domNode.scrollIntoView({ behavior: 'smooth', block: 'start' })
           }
-        }
+        }, 500)
+      } else if (++attempts < MAX_ATTEMPTS) {
+        timeoutId = setTimeout(tryFind, 300)
       }
-    })
-
-    if (scrollPos !== null) {
-      timeoutId = setTimeout(() => {
-        const domNode = editor.view.nodeDOM(scrollPos!) as HTMLElement | null
-        if (domNode) {
-          domNode.scrollIntoView({ behavior: 'smooth', block: 'start' })
-        }
-      }, 500)
     }
+    tryFind()
 
     return () => {
       if (timeoutId) clearTimeout(timeoutId)
