@@ -1,4 +1,4 @@
-# CONTEXT_CHECKPOINT (автоген) · 2026-12-06 00:54 · `fix/audit-4` · 2ae2da2 Аудит-4 волна 2: T-314 серийность из типа 
+# CONTEXT_CHECKPOINT (автоген) · 2026-12-06 01:11 · `fix/audit-4` · ae91f0d chore(deps): vitest + @vitest/coverage-v8 
 > Страховка внутри сессии. Перед ответвлением/сменой модуля/потерей нити: npm run brain:checkpoint
 
 ## Текущая задача
