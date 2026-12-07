@@ -1,4 +1,4 @@
-# CONTEXT_CHECKPOINT (автоген) · 2026-12-06 01:11 · `fix/audit-4` · ae91f0d chore(deps): vitest + @vitest/coverage-v8 
+# CONTEXT_CHECKPOINT (автоген) · 2026-12-06 01:34 · `fix/audit-4` · 20488d8 T-325 полировка аудита-4: пакет UX/надёжно
 > Страховка внутри сессии. Перед ответвлением/сменой модуля/потерей нити: npm run brain:checkpoint
 
 ## Текущая задача

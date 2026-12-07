@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Plus, Film, Search, Upload, Star, ArrowUpDown, X, FolderOpen, Tag, Copy, Download, Archive, ArchiveRestore, Trash2, HelpCircle } from 'lucide-react'
+import { Plus, Settings, Film, Search, Upload, Star, ArrowUpDown, X, FolderOpen, Tag, Copy, Download, Archive, ArchiveRestore, Trash2, HelpCircle } from 'lucide-react'
 import { DndContext, PointerSensor, closestCenter, useSensor, useSensors } from '@dnd-kit/core'
 import type { DragEndEvent } from '@dnd-kit/core'
 import { SortableContext, arrayMove, rectSortingStrategy } from '@dnd-kit/sortable'
@@ -413,6 +413,16 @@ export default function HomePage() {
             title="Помощь (F1)">
             <HelpCircle size={18} />
           </button>
+          {/* T-325: заглушка — раздел настроек появится в следующих версиях */}
+          <button
+            onClick={() => showToast('Настройки приложения будут реализованы позже', 'info')}
+            className={`w-9 h-9 flex items-center justify-center rounded-xl transition-colors ${
+              theme === 'dark'
+                ? 'text-gray-400 hover:text-white hover:bg-white/8'
+                : 'text-gray-500 hover:text-gray-700 hover:bg-gray-100'
+            }`}>
+            <Settings size={18} />
+          </button>
         </div>
       </header>
 
@@ -691,6 +701,15 @@ export default function HomePage() {
         )}
       </main>
 
+      {/* Футер: версия берётся из package.json через __APP_VERSION__ (vite define) —
+          обновляется автоматически при смене версии, руками не трогаем */}
+      <footer className={`shrink-0 border-t px-8 py-3 flex items-center justify-between text-xs ${
+        theme === 'dark' ? 'border-white/8 text-gray-500' : 'border-gray-200 text-gray-400'
+      }`}>
+        <span>КиноПлан v{typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'dev'}</span>
+        <span>Данные хранятся локально на устройстве</span>
+      </footer>
+
       {/* Контекстное меню карточки */}
       {contextMenu && (
         <ContextMenu
@@ -727,6 +746,7 @@ export default function HomePage() {
         <CreateProjectModal
           onClose={() => setShowModal(false)}
           onCreate={handleCreate}
+          isDark={theme === 'dark'}
         />
       )}
 
