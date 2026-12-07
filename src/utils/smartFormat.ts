@@ -22,6 +22,19 @@ const LOWERCASE_CONJUNCTIONS = new Set([
   'для', 'без', 'из', 'от', 'через', 'про', 'при', 'что', 'чтобы', 'как', 'так',
 ])
 
+// T-326: скобки с уточнением («(10 лет)», «(от машины)») — проза действия,
+// а не ремарка. Ремарка описывает КАК (шёпотом, не отрываясь), а не
+// ЧТО/СКОЛЬКО/ОТКУДА — иначе «МИША (10 лет) входит…» разваливался
+// на персонажа+ремарку+диалог, а обычное предложение — на три блока.
+// NB: \b не видит кириллицу — первое слово проверяем токеном, не regex-границей
+const REMARK_BAD_START_WORDS = new Set(['от', 'до', 'для', 'без', 'через', 'при', 'про'])
+function isRemarkContent(inner: string): boolean {
+  const first = (inner.trim().split(/\s+/, 1)[0] ?? '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
+  if (!first) return true
+  if (/^\d/.test(first)) return false
+  return !REMARK_BAD_START_WORDS.has(first)
+}
+
 /** Проверяет, является ли слово ALL CAPS именем (без расширений) */
 function isAllCapsWord(w: string): boolean {
   return /^[А-ЯЁA-Z]{2,}(['\-][А-ЯЁA-Z]+)*$/.test(w)
@@ -59,6 +72,13 @@ function tryMatchCharacter(words: string[], startIdx: number): { name: string; e
   if (endIdx + 1 >= words.length) return null
 
   const nextWord = words[endIdx + 1]
+
+  // Скобка после имени — ремарка только если это «качественная» ремарка;
+  // «(10 лет)», «(от машины)» — уточнение существительного в прозе действия
+  if (nextWord.startsWith('(')) {
+    const rm = words.slice(endIdx + 1).join(' ').match(/^\(([^)]*)\)/)
+    if (rm && !isRemarkContent(rm[1])) return null
+  }
 
   // Если следующее слово — союз/предлог в нижнем регистре, это действие, не реплика
   // НО: если это скобка (ремарка) — это персонаж
@@ -159,10 +179,13 @@ export function splitMergedText(text: string): string {
   )
 
   // 3. Перенос перед ремарками: "текст(шёпотом)" → "текст\n(шёпотом)"
-  result = result.replace(/([^\n(])\s*(\([^)]*\))/g, '$1\n$2')
+  // T-326: только «качественные» ремарки — «(10 лет)», «(от машины)» не трогаем
+  result = result.replace(/([^\n(])\s*(\([^)]*\))/g, (m, p1: string, p2: string) =>
+    isRemarkContent(p2.slice(1, -1)) ? `${p1}\n${p2}` : m)
 
   // 4. Перенос после ремарок: "(шёпотом)текст" → "(шёпотом)\nтекст"
-  result = result.replace(/(\([^)]*\))\s*([^\n])/g, '$1\n$2')
+  result = result.replace(/(\([^)]*\))\s*([^\n])/g, (m, p1: string, p2: string) =>
+    isRemarkContent(p1.slice(1, -1)) ? `${p1}\n${p2}` : m)
 
   // 5. Разделение шапки сцены от последующего контента после time word
   // С пробелом: "1. ИНТ. КВАРТИРА. ДЕНЬ ИВАН" → "1. ИНТ. КВАРТИРА. ДЕНЬ\nИВАН"

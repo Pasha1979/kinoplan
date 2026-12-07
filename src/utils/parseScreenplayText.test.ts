@@ -145,3 +145,34 @@ describe('parseScreenplayText — таб-отступ диалога (T-287)', (
     expect(blocks.find((b) => b.type === 'sceneDialog')?.content).toBe('Я не пойду.')
   })
 })
+
+// ─── T-326: аудит-5 — ложные срабатывания парсера ──────────────────────────
+describe('parseScreenplayText — регрессии аудита-5 (T-326)', () => {
+  it('строка действия после шапки не вклеивается в шапку', () => {
+    const blocks = parseScreenplayText('1. ИНТ. КВАРТИРА — ДЕНЬ\nИван входит.')
+    expect(blocks[0]).toEqual({ type: 'sceneHeader', content: '1. ИНТ. КВАРТИРА — ДЕНЬ' })
+    expect(blocks[1]).toEqual({ type: 'sceneAction', content: 'Иван входит.' })
+  })
+
+  it('«ЗАТЕМНЕНИЕ» сразу после шапки — переход, а не состав', () => {
+    const blocks = parseScreenplayText('1. ИНТ. КВАРТИРА — ДЕНЬ\nЗАТЕМНЕНИЕ')
+    expect(blocks[1]).toEqual({ type: 'sceneTransition', content: 'ЗАТЕМНЕНИЕ' })
+  })
+
+  it('«ВЗРЫВ» после шапки — действие, а не состав/персонаж', () => {
+    const blocks = parseScreenplayText('1. ИНТ. ДОМ — ДЕНЬ\nВЗРЫВ')
+    expect(blocks[1]?.type).toBe('sceneAction')
+  })
+
+  it('строчное продолжение после cast — не вклеивается в список', () => {
+    const blocks = parseScreenplayText('1. ИНТ. КВАРТИРА — ДЕНЬ\nИВАН, ПЕТР\nуходит')
+    const cast = blocks.find((b) => b.type === 'sceneCast')
+    expect(cast?.content).toBe('ИВАН, ПЕТР')
+    expect(blocks.some((b) => b.content.includes('УХОДИТ'))).toBe(false)
+  })
+
+  it('имя с апострофом распознаётся как cast', () => {
+    const blocks = parseScreenplayText("1. ИНТ. КВАРТИРА — ДЕНЬ\nD'ARTAGNAN")
+    expect(blocks.some((b) => b.type === 'sceneCast' && b.content.includes('ARTAGNAN'))).toBe(true)
+  })
+})

@@ -434,6 +434,10 @@ export function useScriptStats(
     const sceneHeaders = blocks.filter((b) => b.type === 'scene_header').length
     if (sceneHeaders > 0 && !isFiltered) {
       // Считаем action-блоки между шапками
+      // T-326: адресуем сцену по номеру из шапки-блока, а не по индексу —
+      // «битая» шапка (не распознанная экстрактором) сдвигала бы индексацию
+      // и алерт указывал не на ту сцену
+      const sceneNums: string[] = []
       let inSceneIdx = -1
       let sceneHasAction = false
       const markStreak = (hasAction: boolean) => {
@@ -444,13 +448,18 @@ export function useScriptStats(
           streak = 0
           streakStart = -1
         }
-        if (streak === DIALOG_ONLY_STREAK && streakStart >= 0 && scenes[streakStart]) {
+        if (streak === DIALOG_ONLY_STREAK && streakStart >= 0) {
+          const num = sceneNums[streakStart]
+          const sc = num !== undefined
+            ? scenes.find((s) => s.number === num) ?? scenes[streakStart]
+            : scenes[streakStart]
+          if (!sc) return
           alerts.push({
             id: `dialog-streak-${streakStart}`,
             severity: 'info',
-            message: `${DIALOG_ONLY_STREAK} сцены подряд только диалог (начиная со сцены ${scenes[streakStart].number}) — добавить действие?`,
-            sceneId: scenes[streakStart].id,
-            sceneNumber: scenes[streakStart].number,
+            message: `${DIALOG_ONLY_STREAK} сцены подряд только диалог (начиная со сцены ${sc.number}) — добавить действие?`,
+            sceneId: sc.id,
+            sceneNumber: sc.number,
           })
         }
       }
@@ -459,6 +468,8 @@ export function useScriptStats(
           if (inSceneIdx >= 0) markStreak(sceneHasAction)
           inSceneIdx++
           sceneHasAction = false
+          const m = b.content.match(/(\d+(?:[-.][\dA-Za-zА-Яа-яЁё]+)*)/)
+          sceneNums.push(m ? m[1].replace(/[.-]+$/, '') : '')
         } else if (b.type === 'action' && b.content.trim()) {
           sceneHasAction = true
         }

@@ -8,7 +8,7 @@ import { useNormalizedProjectStore } from '../../store/useProjectStore'
 import { useToastStore } from '../../store/toastStore'
 import { projectService } from '../../services/projectService'
 import { useUiStore } from '../../store/uiStore'
-import { browserFS } from '../../adapters/BrowserFS'
+import { browserFS, FileSelectionCancelled } from '../../adapters/BrowserFS'
 import ProjectCard, { TYPE_LABELS, STATUS_LABELS, getOverallProgress } from './ProjectCard'
 import FilterDropdown from './FilterDropdown'
 import SortableCard from './SortableCard'
@@ -262,11 +262,12 @@ export default function HomePage() {
 
   const handleDelete = async (id: string) => {
     // T-325: deleteProjectWithUndo может реджектиться — без catch был
-    // unhandled rejection и молчаливый провал удаления
+    // unhandled rejection и молчаливый провал удаления.
+    // T-326: сервис уже показывает конкретный тост — общий здесь дублировал его
     try {
       await projectService.deleteProjectWithUndo(id)
     } catch {
-      showToast('Не удалось удалить проект', 'error')
+      // ошибка уже показана сервисом
     }
   }
 
@@ -356,7 +357,9 @@ export default function HomePage() {
       updateLastOpenedAt(imported.id)
       navigate(`/project/${imported.id}`)
       showToast('Проект импортирован', 'success')
-    } catch {
+    } catch (e) {
+      // T-326: отмена диалога выбора файла — не ошибка
+      if (e instanceof FileSelectionCancelled) return
       showToast('Не удалось импортировать проект', 'error')
     } finally {
       setIsImporting(false)
@@ -629,12 +632,14 @@ export default function HomePage() {
                     ? 'Нет избранных проектов — нажмите на звёздочку на карточке проекта'
                     : activeTab === 'archive'
                       ? 'Архив пуст — переместить проект можно через правый клик по карточке'
-                      : 'Нет недавно открытых проектов'}
+                      : activeTab === 'recent'
+                        ? 'Нет недавно открытых проектов'
+                        : 'Нет проектов — создайте первый'}
               </div>
             ) : isDraggable ? (
               <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
                 <SortableContext items={orderedCards.map((p) => p.id)} strategy={rectSortingStrategy}>
-                  <LB id="grid" className={`relative border border-white/10 rounded-2xl h-[60vh] bg-black/10`}>
+                  <LB id="grid" className={`relative rounded-2xl h-[60vh] ${theme === 'dark' ? 'border border-white/10 bg-black/10' : 'border border-gray-200 bg-white'}`}>
                     {/* Водяной знак — неподвижен при скролле */}
                     <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-5 select-none z-0 opacity-[0.12]">
                       <div className="w-24 h-24 rounded-3xl bg-gradient-to-br from-orange-500 to-red-600 flex items-center justify-center" style={{ boxShadow: "0 0 45px rgba(249,115,22,0.45), 0 0 90px rgba(249,115,22,0.2)" }}>
@@ -667,7 +672,7 @@ export default function HomePage() {
                 </SortableContext>
               </DndContext>
             ) : (
-              <LB id="grid" className={`relative border border-white/10 rounded-2xl h-[60vh] bg-black/10`}>
+              <LB id="grid" className={`relative rounded-2xl h-[60vh] ${theme === 'dark' ? 'border border-white/10 bg-black/10' : 'border border-gray-200 bg-white'}`}>
                 {/* Водяной знак — неподвижен при скролле */}
                 <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-5 select-none z-0 opacity-[0.12]">
                   <div className="w-24 h-24 rounded-3xl bg-gradient-to-br from-orange-500 to-red-600 flex items-center justify-center" style={{ boxShadow: "0 0 45px rgba(249,115,22,0.45), 0 0 90px rgba(249,115,22,0.2)" }}>

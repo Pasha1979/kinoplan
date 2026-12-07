@@ -6,7 +6,9 @@ import StarterKit from '@tiptap/starter-kit'
 import { SCENE_NUMBER } from '../../../utils/sceneNumber'
 
 // Клавиши как в основном редакторе: Enter создаёт блок следующего типа
-const EnterFlow = Extension.create({
+// T-326: новая шапка из перехода получает номер — иначе в документ
+// попадала шапка без номера и ломала нумерацию/экстрактор
+const createEnterFlow = (baseSceneNum: number) => Extension.create({
   name: 'sceneEnterFlow',
   addKeyboardShortcuts() {
     return {
@@ -23,7 +25,15 @@ const EnterFlow = Extension.create({
         }
         const nxt = next[type]
         if (!nxt) return false
-        return editor.chain().focus().splitBlock().setNode(nxt as never).run()
+        const ok = editor.chain().focus().splitBlock().setNode(nxt as never).run()
+        if (ok && nxt === 'sceneHeader' && baseSceneNum > 0) {
+          // номер = базовый номер редактируемой сцены + число шапок во фрагменте
+          let headers = 0
+          editor.state.doc.forEach((n) => { if (n.type.name === 'sceneHeader') headers++ })
+          const num = baseSceneNum + Math.max(0, headers - 1)
+          editor.chain().focus().insertContent(`${num}. `).run()
+        }
+        return ok
       },
     }
   },
@@ -146,7 +156,7 @@ function SceneEditModal({ scene, script, sceneIndex, isDark, onClose, onSave }: 
       }),
       SceneHeader, SceneCast, SceneAction,
       SceneCharacter, SceneDialog, SceneParenthetical, SceneTransition,
-      EnterFlow,
+      createEnterFlow(parseInt(String(scene.number).match(/\d+/)?.[0] ?? '0', 10) || 0),
     ],
     content: initialHtml,
     autofocus: 'start',

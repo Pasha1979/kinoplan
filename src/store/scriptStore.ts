@@ -211,10 +211,17 @@ export const useScriptStore = create<ScriptStore>()(
       
       deleteScript: (id) => {
         removeScriptContent(id)
-        set((state) => ({
-          scripts: state.scripts.filter((s) => s.id !== id),
-          currentScriptId: state.currentScriptId === id ? null : state.currentScriptId,
-        }))
+        set((state) => {
+          const doomed = state.scripts.find((s) => s.id === id)
+          // T-326: заметки и черновики сценария не должны оставаться висячими
+          const sceneIds = new Set((doomed?.scenes ?? []).map((sc) => sc.id))
+          return {
+            scripts: state.scripts.filter((s) => s.id !== id),
+            currentScriptId: state.currentScriptId === id ? null : state.currentScriptId,
+            notes: state.notes.filter((n) => !sceneIds.has(n.sceneId)),
+            drafts: state.drafts.filter((d) => d.scriptId !== id),
+          }
+        })
       },
       
       setCurrentScript: (id) =>

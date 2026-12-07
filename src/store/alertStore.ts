@@ -25,8 +25,12 @@ export function computeAlerts(project: Project): SmartAlert[] {
 
   // ─── CRITICAL ─────────────────────────────────────────────────────────────
 
+  // T-326: завершённый проект не «просрочен» — дата финиша в прошлом
+  // для status='completed' это норма, а не проблема
+  const isDone = project.status === 'completed'
+
   // Проект просрочен (дата финиша прошла)
-  if (daysToEnd !== null && daysToEnd < 0) {
+  if (!isDone && daysToEnd !== null && daysToEnd < 0) {
     alerts.push({
       id: 'overdue',
       level: 'critical',
@@ -64,7 +68,7 @@ export function computeAlerts(project: Project): SmartAlert[] {
   // ─── WARNING ──────────────────────────────────────────────────────────────
 
   // До финиша < 14 дней
-  if (daysToEnd !== null && daysToEnd > 0 && daysToEnd <= 14) {
+  if (!isDone && daysToEnd !== null && daysToEnd > 0 && daysToEnd <= 14) {
     alerts.push({
       id: 'deadline_soon',
       level: 'warning',

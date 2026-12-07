@@ -92,13 +92,15 @@ export function mergeCharacters(params: {
   const merged: DevCharacter = { ...keep }
   META_KEYS.forEach((k) => { if (!merged[k] && drop[k]) (merged as unknown as Record<string, unknown>)[k] = drop[k] })
   merged.sceneIds = [...new Set([...(keep.sceneIds ?? []), ...(drop.sceneIds ?? [])])]
-  // связи keep: перенацелить ссылки на drop → keep
-  merged.relationships = (keep.relationships ?? []).map((r) =>
-    r.targetId === dropId ? { ...r, targetId: keepId } : r
-  )
+  // связи keep: перенацелить ссылки на drop → keep.
+  // T-326: связь keep→drop после мержа стала бы «сам на себя» — отбрасываем
+  merged.relationships = (keep.relationships ?? [])
+    .map((r) => (r.targetId === dropId ? { ...r, targetId: keepId } : r))
+    .filter((r) => r.targetId !== keepId)
   // связи drop → добавить к keep (с перенацеливанием на keep)
   ;(drop.relationships ?? []).forEach((r) => {
-    if (r.targetId !== keepId && !merged.relationships!.some((x) => x.targetId === r.targetId && x.type === r.type)) {
+    // self-связи (target === источник) и уже существующие не дублируем
+    if (r.targetId !== keepId && r.targetId !== dropId && !merged.relationships!.some((x) => x.targetId === r.targetId && x.type === r.type)) {
       merged.relationships!.push({ ...r, targetId: r.targetId === dropId ? keepId : r.targetId })
     }
   })
@@ -131,11 +133,16 @@ export function mergeCharacters(params: {
   // dialogCharacters патчим обязательно — иначе авто-синк библии
   // тут же «воскресит» удалённого персонажа из устаревшего поля
   const sceneCastPatches = new Map<string, { cast: string[]; dialogCharacters: string[] }>()
+  const dropNorm = norm(drop.name)
   scenes.forEach((sc) => {
-    if (sc.cast?.includes(drop.name) || sc.dialogCharacters?.includes(drop.name)) {
+    // T-326: сравнение через norm — регистр/лишние пробелы не должны
+    // оставлять старое имя в cast (иначе авто-синк «воскресит» персонажа)
+    const inCast = (sc.cast ?? []).some((n) => norm(n) === dropNorm)
+    const inDialog = (sc.dialogCharacters ?? []).some((n) => norm(n) === dropNorm)
+    if (inCast || inDialog) {
       sceneCastPatches.set(sc.id, {
-        cast: (sc.cast ?? []).map((n) => (n === drop.name ? keep.name : n)),
-        dialogCharacters: (sc.dialogCharacters ?? []).map((n) => (n === drop.name ? keep.name : n)),
+        cast: (sc.cast ?? []).map((n) => (norm(n) === dropNorm ? keep.name : n)),
+        dialogCharacters: (sc.dialogCharacters ?? []).map((n) => (norm(n) === dropNorm ? keep.name : n)),
       })
     }
   })

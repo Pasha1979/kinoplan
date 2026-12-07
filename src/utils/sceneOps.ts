@@ -217,6 +217,12 @@ export function deleteScene(editor: Ed, pos: number, ctx?: SceneOpsContext): boo
   const hit = sceneAtPos(stateOf(editor).doc, pos)
   if (!hit) return false
   const tr = stateOf(editor).tr.delete(hit.range.start, hit.range.end)
+  // T-326: схема требует ≥1 блок — удаление последней сцены не должно
+  // оставлять пустой документ (TextSelection.near и ввод вели себя бы криво)
+  if (tr.doc.childCount === 0) {
+    const Para = stateOf(editor).schema.nodes['paragraph']
+    if (Para) tr.insert(0, Para.create())
+  }
   renumberStructural(tr, ctx)
   tr.setSelection(TextSelection.near(tr.doc.resolve(Math.min(hit.range.start, tr.doc.content.size))))
   viewOf(editor).dispatch(tr.scrollIntoView())

@@ -7,6 +7,7 @@
  */
 
 import { SCENE_NUMBER } from './sceneNumber'
+import { NON_CHARACTER_WORDS } from './formatRules'
 
 export type ScreenplayBlockType =
   | 'sceneHeader'
@@ -39,6 +40,8 @@ function isCharacterName(line: string): boolean {
   // Допускаем расширения типа "РОМА (З.К.)" или "ОСИНА (V.O.)"
   const withoutExtension = trimmed.replace(/\s*\([^)]*\)$/, '')
   if (withoutExtension.length < 2 || withoutExtension.length > 30) return false
+  // T-326: «ВЗРЫВ», «СИРЕНА» — акценты действия, не имена (как в smartFormat)
+  if (NON_CHARACTER_WORDS.has(withoutExtension.toUpperCase())) return false
   // Только заглавные буквы, пробелы, дефисы, апострофы (с допуском расширения)
   return /^[А-ЯЁA-Z\s\-'']+$/.test(withoutExtension) && /[А-ЯЁA-Z]/.test(withoutExtension)
 }
@@ -52,6 +55,15 @@ function isCastLine(line: string): boolean {
   if (withoutExtension.length < 2) return false
   // Заглавные буквы, пробелы, дефисы, апострофы, запятые
   return /^[А-ЯЁA-Z\s\-',]+$/.test(withoutExtension) && /[А-ЯЁA-Z]/.test(withoutExtension)
+}
+
+/** T-326: строка целиком из «звуковых» слов («ВЗРЫВ», «СИРЕНА») — не состав */
+function isNonCharacterLine(line: string): boolean {
+  const tokens = line.trim()
+    .split(/[,;]+/)
+    .map((t) => t.trim().replace(/\s*\([^)]*\)$/, ''))
+    .filter(Boolean)
+  return tokens.length > 0 && tokens.every((t) => NON_CHARACTER_WORDS.has(t.toUpperCase()))
 }
 
 /** Проверяет, является ли строка ремаркой */
@@ -122,9 +134,14 @@ export function parseScreenplayText(text: string): ScreenplayBlock[] {
 
     // Продолжение шапки сцены (если Word разбил на строки)
     if (prevType === 'sceneHeader' && trimmed && !isSceneHeader(trimmed)) {
+      // T-326: продолжение — это хвост локации/время («— ДЕНЬ», «кв. 5»,
+      // «КПП.»), а не первая строка действия или состава. Предложение
+      // с финальной пунктуацией («Иван входит.») в шапку не вклеиваем;
+      // CAPS-имена («ОСИНА») — это cast, не продолжение шапки.
       const looksLikeHeaderContinuation =
-        /[\.]/.test(trimmed) ||
-        /^(ДЕНЬ|НОЧЬ|УТРО|ВЕЧЕР|РАССВЕТ|ЗАКАТ|день|ночь|утро|вечер)/i.test(trimmed)
+        /^[\s—–-]*(ДЕНЬ|НОЧЬ|УТРО|ВЕЧЕР|РАССВЕТ|ЗАКАТ|ПОЛДЕНЬ|ПОЛНОЧЬ)\b/i.test(trimmed) ||
+        (!END_PUNCT_RE.test(trimmed) && /[.»]/.test(trimmed)) ||
+        (trimmed === trimmed.toUpperCase() && trimmed.endsWith('.') && trimmed.length <= 12)
       if (looksLikeHeaderContinuation && trimmed.length < 60) {
         const lastBlock = blocks[blocks.length - 1]
         if (lastBlock && lastBlock.type === 'sceneHeader') {
@@ -134,6 +151,16 @@ export function parseScreenplayText(text: string): ScreenplayBlock[] {
       }
     }
 
+    // Переход — ДО проверки состава: «ЗАТЕМНЕНИЕ» сразу после шапки
+    // иначе съедалось веткой cast (T-326)
+    if (isTransition(trimmed)) {
+      flushAction()
+      blocks.push({ type: 'sceneTransition', content: trimmed })
+      prevType = 'sceneTransition'
+      lastSigType = 'sceneTransition'
+      continue
+    }
+
     // Действующие лица: заглавные через запятую ИЛИ одно имя сразу после шапки
     if (
       (
@@ -141,7 +168,8 @@ export function parseScreenplayText(text: string): ScreenplayBlock[] {
         prevType === 'sceneCast' ||
         (prevType === null && /[,/]/.test(trimmed))
       ) &&
-      isCastLine(trimmed)
+      isCastLine(trimmed) &&
+      !isNonCharacterLine(trimmed)
     ) {
       flushAction()
       blocks.push({ type: 'sceneCast', content: trimmed.toUpperCase() })
@@ -152,8 +180,10 @@ export function parseScreenplayText(text: string): ScreenplayBlock[] {
 
     // Продолжение cast line (если Word разбил на строки)
     if (prevType === 'sceneCast' && trimmed && !isCastLine(trimmed)) {
+      // T-326: только CAPS — строчное слово («уходит») — это действие/диалог,
+      // а не второй кусок списка актёров
       const looksLikeCastContinuation =
-        /^[а-яёa-zА-ЯЁA-Z\-]+$/.test(trimmed) && trimmed.length < 30
+        /^[А-ЯЁA-Z\-']+$/.test(trimmed) && trimmed.length < 30
       if (looksLikeCastContinuation) {
         const lastBlock = blocks[blocks.length - 1]
         if (lastBlock && lastBlock.type === 'sceneCast') {
@@ -161,15 +191,6 @@ export function parseScreenplayText(text: string): ScreenplayBlock[] {
           continue
         }
       }
-    }
-
-    // Переход
-    if (isTransition(trimmed)) {
-      flushAction()
-      blocks.push({ type: 'sceneTransition', content: trimmed })
-      prevType = 'sceneTransition'
-      lastSigType = 'sceneTransition'
-      continue
     }
 
     // Ремарка (в скобках)

@@ -1,4 +1,4 @@
-# CONTEXT_CHECKPOINT (автоген) · 2026-12-07 06:54 · `main` · e3a6f32 chore(brain): handoff/checkpoint после мер
+# CONTEXT_CHECKPOINT (автоген) · 2026-12-07 01:57 · `fix/audit-5` · 58fed30 chore(brain): sync в конце сессии — аудит-
 > Страховка внутри сессии. Перед ответвлением/сменой модуля/потерей нити: npm run brain:checkpoint
 
 ## Текущая задача

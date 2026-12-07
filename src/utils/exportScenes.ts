@@ -10,7 +10,7 @@ import { CONTINUED_MARKER_TYPES } from '../services/pagination'
  * selectedIds === null → все сцены.
  */
 export function buildScenesExportHtml(
-  script: Pick<Script, 'content' | 'format'>,
+  script: Pick<Script, 'content' | 'format'> & Partial<Pick<Script, 'fontFamily' | 'fontSize'>>,
   scenes: Scene[],
   selectedIds: ReadonlySet<string> | null
 ): string {
@@ -21,7 +21,10 @@ export function buildScenesExportHtml(
       ? extractSceneHtml(content, s.number, idx, s.id)
       : ''))
     .filter(Boolean)
-  return convertToWordCompatibleHtml(parts.join(''), format)
+  return convertToWordCompatibleHtml(parts.join(''), format, {
+    fontFamily: script.fontFamily,
+    fontSize: script.fontSize,
+  })
 }
 
 // T-295: пользовательские поля в интерполируемом HTML — экранируем
@@ -193,7 +196,7 @@ export function injectPrintPageBreaks(
  * Геометрия A4 и поля — те же, что у PageCounter: 210×297мм, поля 2/2/2/3см.
  */
 export function buildPrintableHtml(
-  script: Pick<Script, 'content' | 'format'> & Partial<Pick<Script, 'title' | 'titlePage'>>,
+  script: Pick<Script, 'content' | 'format'> & Partial<Pick<Script, 'fontFamily' | 'fontSize' | 'title' | 'titlePage'>>,
   scenes: Scene[],
   selectedIds: ReadonlySet<string> | null
 ): string {
@@ -221,7 +224,7 @@ export function buildPrintableHtml(
 <title>${escapeHtml(script.title || 'Сценарий')}</title>
 <style>
   @page { size: A4; margin: 2.5cm 2.5cm 1.25cm 3.75cm; }
-  body { font-family: "Courier New", Courier, monospace; font-size: 12pt; line-height: 1.125; color: #000; margin: 0; }
+  body { font-family: ${script.fontFamily || '"Courier New", Courier, monospace'}; font-size: ${script.fontSize || 12}pt; line-height: 1.125; color: #000; margin: 0; }
   .title-page { text-align: center; padding-top: 30%; page-break-after: always; }
   .title-page h1 { font-size: 20pt; text-transform: uppercase; }
   .page-break { page-break-after: always; }

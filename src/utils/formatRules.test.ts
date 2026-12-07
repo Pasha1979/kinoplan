@@ -69,6 +69,13 @@ describe('formatRules: конвертация RU → EN', () => {
   it('«ДЕНЬГИ» в тексте действия НЕ превращается в «DAYГИ»', () => {
     expect(applyAll('Он взял ДЕНЬГИ и вышел. — ДЕНЬ', RU_TO_EN_REPLACEMENTS)).toBe('Он взял ДЕНЬГИ и вышел. - DAY')
   })
+
+  // T-326: натурные и смешанные формы не должны оставаться русскими
+  it('НАТ → EXT, ИНТ-НАТ/НАТ/ИНТ → INT/EXT', () => {
+    expect(applyAll('4. НАТ. ПОЛЕ — ДЕНЬ', RU_TO_EN_REPLACEMENTS)).toBe('4. EXT. ПОЛЕ - DAY')
+    expect(applyAll('5. ИНТ-НАТ. ДОМ — НОЧЬ', RU_TO_EN_REPLACEMENTS)).toBe('5. INT/EXT. ДОМ - NIGHT')
+    expect(applyAll('6. НАТ/ИНТ. ДВОР — УТРО', RU_TO_EN_REPLACEMENTS)).toBe('6. INT/EXT. ДВОР - MORNING')
+  })
 })
 
 describe('formatRules: конвертация EN → RU', () => {
@@ -86,6 +93,10 @@ describe('formatRules: конвертация EN → RU', () => {
 
   it('DAY → ДЕНЬ, NIGHT → НОЧЬ, INT/EXT → ИНТ-ЭКСТ', () => {
     expect(applyAll('INT/EXT. CAR - NIGHT', EN_TO_RU_REPLACEMENTS)).toBe('ИНТ-ЭКСТ. CAR — НОЧЬ')
+  })
+
+  it('I/E. → ИНТ-ЭКСТ. (T-326)', () => {
+    expect(applyAll('7. I/E. HOUSE - DAY', EN_TO_RU_REPLACEMENTS)).toBe('7. ИНТ-ЭКСТ. HOUSE — ДЕНЬ')
   })
 
   it('round-trip RU→EN→RU стабилен для токенов формата', () => {

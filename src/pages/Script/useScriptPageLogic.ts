@@ -109,6 +109,44 @@ export function useScriptPageLogic(opts?: { onBeforeSceneReorder?: (scriptId: st
     // 1. Синхронизируем scriptStore (единый источник истины)
     useScriptStore.getState().updateScript(currentScriptId, { scenes: dedupedScenes })
 
+    // T-326: чистим висячие ссылки на удалённые сцены — actMarkers,
+    // sceneLinks, sceneGroups и заметки иначе копят мёртвые UUID
+    {
+      const validIds = new Set(dedupedScenes.map((s) => s.id))
+      const st = useScriptStore.getState()
+      const scr = st.scripts.find((s) => s.id === currentScriptId)
+      const markerKeys = scr?.actMarkers ? Object.keys(scr.actMarkers) : []
+      // T-326: чистим только при реальном сокращении числа сцен — иначе
+      // транзиентная «потеря» сцены на середине правки шапки снесла бы
+      // маркеры/заметки живой сцены
+      const countDropped = dedupedScenes.length < (scr?.scenes?.length ?? Infinity)
+      if (countDropped) {
+        const danglingMarkers = markerKeys.filter((k) => !validIds.has(k))
+        const links = scr?.sceneLinks ?? []
+        const danglingLinks = links.some((l) => !validIds.has(l.from) || !validIds.has(l.to))
+        const groups = scr?.sceneGroups ?? []
+        const danglingGroups = groups.some((g) => g.sceneIds.some((id) => !validIds.has(id)))
+        const danglingNotes = st.notes.some((n) => !validIds.has(n.sceneId))
+        if (danglingMarkers.length || danglingLinks || danglingGroups || danglingNotes) {
+          const actMarkers = scr?.actMarkers
+            ? Object.fromEntries(Object.entries(scr.actMarkers).filter(([k]) => validIds.has(k)))
+            : scr?.actMarkers
+          const sceneLinks = danglingLinks
+            ? links.filter((l) => validIds.has(l.from) && validIds.has(l.to))
+            : scr?.sceneLinks
+          const sceneGroups = danglingGroups
+            ? groups
+                .map((g) => ({ ...g, sceneIds: g.sceneIds.filter((id) => validIds.has(id)) }))
+                .filter((g) => g.sceneIds.length > 0)
+            : scr?.sceneGroups
+          st.updateScript(currentScriptId, { actMarkers, sceneLinks, sceneGroups })
+          if (danglingNotes) {
+            useScriptStore.setState((s) => ({ notes: s.notes.filter((n) => validIds.has(n.sceneId)) }))
+          }
+        }
+      }
+    }
+
     // 2. Синхронизируем нормализованный store
     const pid = currentProjectId ?? project?.id
     if (pid) {
@@ -249,7 +287,13 @@ export function useScriptPageLogic(opts?: { onBeforeSceneReorder?: (scriptId: st
 
   // Клик по сцене в навигаторе → выделение + скролл редактора
   const handleSceneClick = useCallback((sceneId: string) => {
-    const selected = scenes.find(s => s.id === sceneId) || scenes[0]
+    const selected = scenes.find(s => s.id === sceneId)
+    // T-326: неизвестный id — не прыгаем молча на scenes[0]:
+    // навигация «не туда» без сигнала хуже, чем честный тост
+    if (!selected) {
+      showToast('Сцена не найдена в текущем сценарии', 'info')
+      return
+    }
     setSelectedScene(selected)
     // T-101: фокус по стабильному UUID (data-scene-id), не по номеру.
     // Композит «id|номер»: у литерных сцен persistent-id в сторе может не
@@ -261,7 +305,7 @@ export function useScriptPageLogic(opts?: { onBeforeSceneReorder?: (scriptId: st
       const el = document.querySelector(`[data-scene-id="${CSS.escape(selected.id)}"]`)
       el?.scrollIntoView({ behavior: 'smooth', block: 'start' })
     })
-  }, [scenes])
+  }, [scenes, showToast])
 
   // T-313: клик по сцене другой серии в режиме «Все серии» — скрипт-владелец
   // переключается асинхронно, scenes ещё старые. Откладываем фокус до загрузки.

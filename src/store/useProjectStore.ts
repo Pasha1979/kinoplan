@@ -151,16 +151,33 @@ export const useNormalizedProjectStore = create<NormalizedProjectStore>()(
         sceneSnapshots.delete(sceneId)
       },
 
-      setError: (error) =>
+      setError: (error) => {
+        // T-326: no-op без set() — immer всё равно «замораживает» базовый
+        // объект даже при отсутствии изменений, что ломало spyOn в тестах
+        if (get().error === error) return
         set((state) => {
           state.error = error
-        }),
+        })
+      },
 
-      setLoading: (loading) =>
+      setLoading: (loading) => {
+        if (get().isLoading === loading) return
         set((state) => {
           state.isLoading = loading
-        }),
+        })
+      },
     })),
-    { name: 'kinoplan-normalized-projects', storage: createJSONStorage(() => pouchStorage) }
+    {
+      name: 'kinoplan-normalized-projects',
+      storage: createJSONStorage(() => pouchStorage),
+      // T-326: error/isLoading — сессионное состояние, не данные.
+      // Без partialize один неудачный экспорт навсегда ломал HomePage
+      // (ошибка переживала перезагрузку, setError(null) нигде не вызывался).
+      partialize: (state) => ({
+        projects: state.projects,
+        scenes: state.scenes,
+        currentProjectId: state.currentProjectId,
+      }),
+    }
   )
 )

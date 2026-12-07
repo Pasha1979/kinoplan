@@ -238,6 +238,9 @@ export const projectService = {
   async getProjects(signal?: AbortSignal): Promise<Project[]> {
     try {
       useNormalizedProjectStore.getState().setLoading(true)
+      // T-326: новая операция стирает прошлую ошибку — иначе экран ошибки
+      // на HomePage не снимался до перезагрузки
+      useNormalizedProjectStore.getState().setError(null)
       if (signal?.aborted) { throw new DOMException('Aborted', 'AbortError') }
       const { projects } = useNormalizedProjectStore.getState()
       return Object.values(projects)
@@ -256,6 +259,9 @@ export const projectService = {
   async createProject(data: Partial<Project>, signal?: AbortSignal): Promise<Project> {
     try {
       useNormalizedProjectStore.getState().setLoading(true)
+      // T-326: новая операция стирает прошлую ошибку — иначе экран ошибки
+      // на HomePage не снимался до перезагрузки
+      useNormalizedProjectStore.getState().setError(null)
       if (signal?.aborted) { throw new DOMException('Aborted', 'AbortError') }
 
       const newProject: Project = {
@@ -306,15 +312,23 @@ export const projectService = {
   async saveScenesBatch(projectId: string, scenes: Scene[], signal?: AbortSignal): Promise<void> {
     try {
       useNormalizedProjectStore.getState().setLoading(true)
+      // T-326: новая операция стирает прошлую ошибку — иначе экран ошибки
+      // на HomePage не снимался до перезагрузки
+      useNormalizedProjectStore.getState().setError(null)
       if (signal?.aborted) { throw new DOMException('Aborted', 'AbortError') }
       const scopedScenes = scenes.map((s) => ({ ...s, projectId }))
       useNormalizedProjectStore.getState().setScenesBatch(scopedScenes)
       // Честный статус «Сохранено»: ждём реальной записи на диск,
       // иначе UI показывал бы «Сохранено» до фактической записи
       const { flushWrites } = await import('./storageService')
+      // T-326: контент сценариев живёт в script-content:{id} — без flush
+      // статус «Сохранено» мог опередить реальную запись текста
+      const contentKeys = [...new Set(scopedScenes.map((s) => s.scriptId).filter((v): v is string => !!v))]
+        .map((sid) => `script-content:${sid}`)
       await Promise.all([
         flushWrites('kinoplan-normalized-projects'),
         flushWrites('kinoplan-scripts'),
+        ...contentKeys.map((k) => flushWrites(k)),
       ])
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') { throw error }
@@ -329,6 +343,9 @@ export const projectService = {
   async deleteProject(projectId: string, signal?: AbortSignal): Promise<void> {
     try {
       useNormalizedProjectStore.getState().setLoading(true)
+      // T-326: новая операция стирает прошлую ошибку — иначе экран ошибки
+      // на HomePage не снимался до перезагрузки
+      useNormalizedProjectStore.getState().setError(null)
       if (signal?.aborted) { throw new DOMException('Aborted', 'AbortError') }
       useNormalizedProjectStore.getState().deleteProject(projectId)
 
@@ -423,6 +440,7 @@ export const projectService = {
     const owner = scriptStore.scripts.find((s) => s.scenes?.some((sc) => sc.id === sceneId))
     const prevScenes = owner?.scenes
     try {
+      useNormalizedProjectStore.getState().setError(null)
       // SSoT: источник — scriptStore (script.scenes), normalized — проекция.
       // Сначала пишем в источник, иначе следующая синхронизация редактора затрёт правку.
       if (owner && prevScenes) {
@@ -447,6 +465,7 @@ export const projectService = {
 
   async exportProjectToJSON(projectId: string): Promise<string> {
     try {
+      useNormalizedProjectStore.getState().setError(null)
       const { projects, scenes } = useNormalizedProjectStore.getState()
       const project = projects[projectId]
       if (!project) {
@@ -489,6 +508,9 @@ export const projectService = {
   async importProjectFromJSON(jsonString: string, signal?: AbortSignal): Promise<Project> {
     try {
       useNormalizedProjectStore.getState().setLoading(true)
+      // T-326: новая операция стирает прошлую ошибку — иначе экран ошибки
+      // на HomePage не снимался до перезагрузки
+      useNormalizedProjectStore.getState().setError(null)
       if (signal?.aborted) { throw new DOMException('Aborted', 'AbortError') }
 
       const parsed = JSON.parse(jsonString)

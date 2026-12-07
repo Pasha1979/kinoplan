@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { X, Film, Tv, Megaphone, Music, Folder, Sparkles, ChevronDown } from 'lucide-react'
 import type { Project, ProjectType } from '../../types/project'
+import { useToastStore } from '../../store/toastStore'
 
 interface CreateProjectModalProps {
   onClose: () => void
@@ -63,13 +64,14 @@ function Field({ label, hint, children, isDark = true }: { label: string; hint?:
   )
 }
 
-function Input({ value, onChange, type = 'text', placeholder, isDark = true, hasError = false }: {
+function Input({ value, onChange, type = 'text', placeholder, isDark = true, hasError = false, min }: {
   value: string; onChange: (v: string) => void; type?: string; placeholder?: string
-  isDark?: boolean; hasError?: boolean
+  isDark?: boolean; hasError?: boolean; min?: number
 }) {
   return (
     <input
       type={type}
+      min={min}
       value={value}
       onChange={(e) => onChange(e.target.value)}
       placeholder={placeholder}
@@ -161,13 +163,18 @@ export default function CreateProjectModal({ onClose, onCreate, isDark = true }:
         episodesCount: type === 'serial' && episodesCount ? parseInt(episodesCount) : undefined,
         episodeDuration: type === 'serial' && episodeDuration ? parseInt(episodeDuration) : undefined,
         totalDuration: type !== 'serial' && totalDuration ? parseInt(totalDuration) : undefined,
-        dailyOutput: dailyOutput ? parseFloat(dailyOutput) : 5,
+        // T-326: дефолт как в projectService.createProject (3), иначе расхождение
+        dailyOutput: dailyOutput ? parseFloat(dailyOutput) : 3,
         shootingGroups,
         plannedShootingDays: plannedDays || 0,
         startDate: startDate || undefined,
         endDate: endDate || undefined,
         cloudStorage,
       })
+    } catch {
+      // T-326: onCreate может реджектиться (projectService) — без catch был
+      // unhandled rejection и молчаливый провал создания
+      useToastStore.getState().showToast('Не удалось создать проект', 'error')
     } finally {
       setSubmitting(false)
     }
@@ -317,15 +324,15 @@ export default function CreateProjectModal({ onClose, onCreate, isDark = true }:
                   {type === 'serial' ? (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
                       <Field isDark={isDark} label="Количество серий">
-                        <Input isDark={isDark} value={episodesCount} onChange={setEpisodesCount} type="number" placeholder="8" />
+                        <Input isDark={isDark} value={episodesCount} onChange={setEpisodesCount} type="number" min={0} placeholder="8" />
                       </Field>
                       <Field isDark={isDark} label="Минут в одной серии">
-                        <Input isDark={isDark} value={episodeDuration} onChange={setEpisodeDuration} type="number" placeholder="45" />
+                        <Input isDark={isDark} value={episodeDuration} onChange={setEpisodeDuration} type="number" min={0} placeholder="45" />
                       </Field>
                     </div>
                   ) : (
                     <Field isDark={isDark} label={type === 'film' ? 'Хронометраж фильма (минут)' : 'Хронометраж (минут)'}>
-                      <Input isDark={isDark} value={totalDuration} onChange={setTotalDuration} type="number"
+                      <Input isDark={isDark} value={totalDuration} onChange={setTotalDuration} type="number" min={0}
                         placeholder={type === 'film' ? '100' : type === 'ad' ? '2' : '4'} />
                     </Field>
                   )}
@@ -336,7 +343,7 @@ export default function CreateProjectModal({ onClose, onCreate, isDark = true }:
                   <p className="text-xs font-bold uppercase tracking-widest mb-6" style={{ color: labelColor }}>Планирование съёмок</p>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
                     <Field isDark={isDark} label="Выработка в день" hint="мин. экранного времени">
-                      <Input isDark={isDark} value={dailyOutput} onChange={setDailyOutput} type="number" placeholder="5" />
+                      <Input isDark={isDark} value={dailyOutput} onChange={setDailyOutput} type="number" min={0} placeholder="3" />
                     </Field>
                     <Field isDark={isDark} label="Съёмочных групп">
                       <div className="flex gap-3">

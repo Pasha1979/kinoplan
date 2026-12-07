@@ -51,7 +51,11 @@ export function wordBoundary(word: string): RegExp {
 
 /** Таблицы замен для конвертации RU ↔ EN формата шапок */
 export const RU_TO_EN_REPLACEMENTS: [RegExp, string][] = [
-  [/ИНТ-ЭКСТ\./gi, 'INT/EXT.'],
+  [/ИНТ-ЭКСТ\.|ИНТ\/ЭКСТ\./gi, 'INT/EXT.'],
+  // T-326: смешанные и «натурные» формы — иначе после конвертации
+  // оставались русские НАТ/ИНТ-НАТ, которые EN-валидатор бракует
+  [/ИНТ-НАТ\.|НАТ-ИНТ\.|ИНТ\/НАТ\.|НАТ\/ИНТ\./gi, 'INT/EXT.'],
+  [/НАТ\./gi, 'EXT.'],
   [/ИНТ\./gi, 'INT.'],
   [/ЭКСТ\./gi, 'EXT.'],
   [/ПАВ\./gi, 'PAV.'],
@@ -71,6 +75,8 @@ export const RU_TO_EN_REPLACEMENTS: [RegExp, string][] = [
 ]
 
 export const EN_TO_RU_REPLACEMENTS: [RegExp, string][] = [
+  // T-326: I/E. — голливудский эквивалент ИНТ-ЭКСТ. (LOCATION_SYNONYMS его знает)
+  [/I\/E\./gi, 'ИНТ-ЭКСТ.'],
   [/INT\/EXT\./gi, 'ИНТ-ЭКСТ.'],
   [/INT\./gi, 'ИНТ.'],
   [/EXT\./gi, 'ЭКСТ.'],

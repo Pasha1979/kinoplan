@@ -6,7 +6,10 @@ import { SCRIPT_STYLES } from '../constants/scriptStyles'
  */
 export function convertToWordCompatibleHtml(
   html: string,
-  format: 'russian' | 'hollywood' = 'russian'
+  format: 'russian' | 'hollywood' = 'russian',
+  // T-326: шрифт сценария — иначе экспорт в Word игнорировал
+  // Script.fontFamily/fontSize, которые редактор и PageCounter учитывают
+  font?: { fontFamily?: string; fontSize?: number }
 ): string {
   const parser = new DOMParser()
   const doc = parser.parseFromString(html, 'text/html')
@@ -29,10 +32,12 @@ export function convertToWordCompatibleHtml(
 
   const wrapper = document.createElement('div')
   wrapper.innerHTML = doc.body.innerHTML
+  const family = font?.fontFamily?.trim() || '"Courier New", Courier, monospace'
+  const sizePt = font?.fontSize && font.fontSize > 0 ? font.fontSize : 12
   wrapper.setAttribute(
     'style',
-    'font-family: "Courier New", Courier, monospace; ' +
-      'font-size: 12pt; ' +
+    `font-family: ${family}; ` +
+      `font-size: ${sizePt}pt; ` +
       'line-height: 1.125; ' +
       'max-width: 21cm; ' +
       'margin: 0 auto;'

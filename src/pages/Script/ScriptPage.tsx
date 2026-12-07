@@ -71,7 +71,7 @@ import { storyDaysEnabled, analyzeSceneMove, planDayRenumber, rewriteHeaderDay, 
 import { MoveConflictDialog, RenumberDialog } from './components/StoryDayDialogs'
 import FormatModal from './components/FormatModal'
 import ScriptBreakdown from '../../components/ScriptBreakdown'
-import { browserFS } from '../../adapters/BrowserFS'
+import { browserFS, FileSelectionCancelled } from '../../adapters/BrowserFS'
 import { docxToScreenplayHtml, DocxImportError } from '../../services/docxImportService'
 import { saveScriptContent, flushWrites } from '../../services/storageService'
 
@@ -408,10 +408,17 @@ export default function ScriptPage() {
       sceneId,
       index: from.scenes!.findIndex((s) => s.id === sceneId),
     }))
-    pushUndo({ kind: 'move', fromScriptId: from.id, toScriptId: to.id, items })
     const fromEp = from.episodeNumber ?? 1
     const moving = sceneIds.map((id) => from.scenes!.find((s) => s.id === id)!)
-    const frags = moving.map((s) => extractSceneHtml(from.content || '', s.number, 0, s.id)).join('')
+    const fragList = moving.map((s) => extractSceneHtml(from.content || '', s.number, 0, s.id))
+    // T-326: пустой фрагмент = шапка не нашлась в контенте — вставка «пустышки"
+    // оставила бы в сценах призрачную карточку без текста. Отменяем операцию.
+    if (fragList.some((f) => !f.trim())) {
+      showToast('Не удалось прочитать текст сцены — перенос отменён', 'error')
+      return
+    }
+    const frags = fragList.join('')
+    pushUndo({ kind: 'move', fromScriptId: from.id, toScriptId: to.id, items })
     const movedSet = new Set(sceneIds)
 
     const renum = (arr: typeof from.scenes, ep: number) => renumberScenesArr(arr || [], ep, isSerial)
@@ -446,7 +453,7 @@ export default function ScriptPage() {
     updateScript(to.id, { content: toContent, scenes: toScenes })
     if (from.id === currentScript?.id && editorInstance) setEditorContentNoHistory(editorInstance, fromContent)
     if (to.id === currentScript?.id && editorInstance) setEditorContentNoHistory(editorInstance, toContent)
-  }, [ensureProjectContents, project?.type, currentScript?.id, editorInstance, updateScript, pushUndo])
+  }, [ensureProjectContents, project?.type, currentScript?.id, editorInstance, updateScript, pushUndo, showToast])
   // Контент скриптов по сериям — для встроенного просмотра сцены в модале карточек
   const contentByEp = useMemo(
     () => Object.fromEntries(episodeScripts.map((ep) => [ep.episodeNumber ?? 1, ep.content || ''])),
@@ -815,32 +822,41 @@ export default function ScriptPage() {
     const fix = suggestion ?? issue.suggestion
     if (!editorInstance || !fix) return
     const targetIdx = (issue.lineNumber ?? 0) - 1
-    let from: number | null = null
-    let to: number | null = null
-    if (targetIdx >= 0) {
-      editorInstance.state.doc.forEach((node, offset, index) => {
-        if (index === targetIdx) {
-          from = offset + 1
-          to = offset + node.nodeSize - 1
-        }
+    const want = issue.content?.trim()
+    let target: { from: number; to: number; text: string } | null = null
+
+    // T-326: lineNumber считается по блокам с data-type (extractBlocksFromHtml),
+    // а doc.forEach отдаёт ВСЕ top-level ноды, включая обычные <p>-параграфы —
+    // поэтому индексируем только scene-* ноды, иначе фикс улетает в чужой блок
+    const DATA_TYPE_NODES = new Set([
+      'sceneHeader', 'sceneCast', 'sceneAction', 'sceneCharacter',
+      'sceneDialog', 'sceneParenthetical', 'sceneTransition',
+    ])
+    // Собираем кандидатов в массив — присваивания внутри forEach-колбэков
+    // TS не отслеживает и сужает target к null → never
+    const candidates: { from: number; to: number; text: string }[] = []
+    editorInstance.state.doc.forEach((node, offset) => {
+      if (!DATA_TYPE_NODES.has(node.type.name)) return
+      candidates.push({
+        from: offset + 1,
+        to: offset + node.nodeSize - 1,
+        text: (node.textContent || '').trim(),
       })
+    })
+    if (targetIdx >= 0 && targetIdx < candidates.length) {
+      target = candidates[targetIdx]
     }
-    // Страховка: если индекс не совпал — ищем ноду с точно таким же текстом
-    if (issue.content) {
-      const want = issue.content.trim()
-      editorInstance.state.doc.forEach((node, offset) => {
-        if ((node.textContent || '').trim() === want) {
-          from = offset + 1
-          to = offset + node.nodeSize - 1
-        }
-      })
+    // Страховка по тексту — только если индексный кандидат отсутствует
+    // или его текст не совпал с issue.content; первый матч, не последний
+    if (want && (!target || target.text !== want)) {
+      target = candidates.find((c) => c.text === want) ?? null
     }
-    if (from == null || to == null) return
+    if (!target) return
     const textNode = editorInstance.schema.text(fix)
     editorInstance
       .chain()
       .focus()
-      .insertContentAt({ from, to: Math.max(to, from) }, textNode)
+      .insertContentAt({ from: target.from, to: Math.max(target.to, target.from) }, textNode)
       .run()
   }, [editorInstance])
 
@@ -1089,8 +1105,8 @@ export default function ScriptPage() {
       store.setCurrentScript(newScript.id)
       showToast(`Сценарий импортирован: ${name} (${blockCount} блоков)`, 'success')
     } catch (e) {
-      // Отмена выбора файла — не ошибка
-      if ((e as Error)?.message === 'Файл не выбран') return
+      // T-326: отмена выбора файла — не ошибка
+      if (e instanceof FileSelectionCancelled) return
       if (e instanceof DocxImportError) {
         showToast(e.kind === 'not-docx'
           ? 'Не удалось прочитать файл — это не .docx. Убедитесь, что выбран документ Word'

@@ -46,7 +46,19 @@ function runMigration(): void {
       return
     }
 
-    useNormalizedProjectStore.getState().setProjects(legacyProjects as never)
+    // T-326: legacy-проекты могут не иметь новых полей (shootingDays,
+    // прогресс-метрики) — без дефолтов TodayWidget/computeAlerts падали.
+    // Тот же набор дефолтов, что в projectService.importProjectFromJSON.
+    const withDefaults = (p: Record<string, unknown>) => ({
+      dailyOutput: 0, shootingGroups: 1, plannedShootingDays: 0,
+      scriptProgress: 0, castingProgress: 0, locationsProgress: 0, scheduleProgress: 0,
+      shotDays: 0, scheduledDays: 0, callSheetsSent: 0, callSheetsConfirmed: 0,
+      shootingDays: [], locationsTotal: 0, locationsApproved: 0, locationsInScout: 0,
+      shotMinutes: 0, totalMinutes: 0, conflicts: 0, cloudStorage: 'none',
+      ...p,
+      status: (p.status as string | undefined) ?? 'preproduction',
+    })
+    useNormalizedProjectStore.getState().setProjects(legacyProjects.map(withDefaults) as never)
     safeSetLocalStorage(MIGRATED_FLAG, 'true')
     safeRemoveLocalStorage(LEGACY_KEY)
   } catch {

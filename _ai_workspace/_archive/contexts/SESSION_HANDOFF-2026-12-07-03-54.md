@@ -1,4 +1,4 @@
-# HANDOFF (автоген) · 2026-12-07 · `fix/audit-4` · e3a6f32 chore(brain): handoff/checkpoint после мер
+# HANDOFF (автоген) · 2026-12-07 · `main` · e3a6f32 chore(brain): handoff/checkpoint после мер
 
 Сделано:
 - e3a6f32 chore(brain): handoff/checkpoint после мержа-волны

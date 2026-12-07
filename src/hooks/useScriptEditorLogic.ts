@@ -1,5 +1,5 @@
 import { useEditor, type Editor } from '@tiptap/react'
-import { Plugin, PluginKey, type Transaction, type EditorState } from 'prosemirror-state'
+import { Plugin, PluginKey, TextSelection, type Transaction, type EditorState } from 'prosemirror-state'
 import { Extension } from '@tiptap/core'
 import StarterKit from '@tiptap/starter-kit'
 import Placeholder from '@tiptap/extension-placeholder'
@@ -748,7 +748,11 @@ export function useScriptEditorLogic(options: UseScriptEditorLogicOptions) {
     const serializer = DOMSerializer.fromSchema(state.schema)
     div.appendChild(serializer.serializeFragment(selection.content().content))
 
-    const html = convertToWordCompatibleHtml(div.innerHTML, (_format as 'russian' | 'hollywood') || 'russian')
+    const html = convertToWordCompatibleHtml(
+      div.innerHTML,
+      (_format as 'russian' | 'hollywood') || 'russian',
+      fontRef.current,
+    )
 
     event.clipboardData?.setData('text/html', html)
     event.clipboardData?.setData('text/plain', div.textContent || '')
@@ -874,11 +878,24 @@ export function useScriptEditorLogic(options: UseScriptEditorLogicOptions) {
         ? `${currentSeriesRef.current}-${nextNumber}. `
         : `${nextNumber}. `
 
-      editor?.chain()
-        .splitBlock()
-        .setNode('sceneHeader')
-        .command(({ tr }) => { tr.insertText(headerText); return true })
-        .run()
+      // T-326: шапка вставляется ПОСЛЕ текущего блока целиком — старый
+      // splitBlock()+setNode резал блок посередине и хвост реплики/действия
+      // попадал внутрь новой шапки («5. <остаток текста>»)
+      editor?.chain().command(({ tr, state }) => {
+        const { $from } = state.selection
+        if ($from.depth < 1) return false
+        const blockPos = $from.before(1)
+        const block = state.doc.nodeAt(blockPos)
+        if (!block || block.type.name === 'sceneHeader') return false
+        const HeaderType = state.schema.nodes['sceneHeader']
+        if (!HeaderType) return false
+        const headerNode = HeaderType.create(null, state.schema.text(headerText))
+        const insertPos = blockPos + block.nodeSize
+        tr.insert(insertPos, headerNode)
+        const inside = insertPos + headerNode.nodeSize - 1
+        tr.setSelection(TextSelection.near(tr.doc.resolve(Math.min(inside, tr.doc.content.size))))
+        return true
+      }).run()
       return true
     }
 
@@ -1098,7 +1115,14 @@ export function useScriptEditorLogic(options: UseScriptEditorLogicOptions) {
     // вставляем как есть (схема Tiptap отбросит всё неизвестное)
     if (htmlText && /data-type="scene-(header|cast|action|character|dialog|parenthetical|transition)"/.test(htmlText)) {
       event.preventDefault()
-      editor?.chain().insertContent(htmlText).run()
+      // T-326: вставляемые сцены — НОВЫЕ сущности: data-scene-id оригинала
+      // обязан смениться. Дубль UUID → mergeIncomingScenes молча выкидывает
+      // копию из стора: в редакторе две сцены, в навигаторе/статистике одна.
+      const html = htmlText.replace(
+        /data-scene-id="[^"]*"/g,
+        () => `data-scene-id="${crypto.randomUUID()}"`,
+      )
+      editor?.chain().insertContent(html).run()
       maybeUpdateCast()
       return true
     }

@@ -5,6 +5,7 @@ import HomePage from './pages/Home/HomePage'
 import ProjectLayout from './layouts/ProjectLayout'
 import Toast from './components/Toast'
 import { migrateLegacyData } from './utils/migrateLegacyData'
+import { useUiStore } from './store/uiStore'
 
 // Code-splitting: ленивая загрузка страниц
 const DashboardPage = lazy(() => import('./pages/Dashboard/DashboardPage'))
@@ -49,6 +50,7 @@ function PageLoader() {
 function App() {
   const [splashDone, setSplashDone] = useState(false)
   const [appVisible, setAppVisible] = useState(false)
+  const theme = useUiStore((s) => s.theme)
 
   useEffect(() => {
     migrateLegacyData()
@@ -70,7 +72,7 @@ function App() {
         style={{
           opacity: appVisible ? 1 : 0,
           transition: appVisible ? 'opacity 0.7s ease' : 'none',
-          background: '#0d0d1a',
+          background: theme === 'light' ? '#f9fafb' : '#0d0d1a',
           minHeight: '100vh',
         }}
       >

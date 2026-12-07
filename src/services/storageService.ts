@@ -15,7 +15,12 @@ export function getDb(): Promise<PouchDB.Database> {
         return new PouchDB('kinoplan', { adapter: 'memory' })
       }
       return new PouchDB('kinoplan')
-    })()
+    })().catch((err) => {
+      // T-326: не кэшируем rejected-промис — иначе разовый сбой
+      // инициализации IndexedDB «убивал» хранилище до перезагрузки
+      dbPromise = null
+      throw err
+    })
   }
   return dbPromise
 }

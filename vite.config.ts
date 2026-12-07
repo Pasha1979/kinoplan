@@ -5,9 +5,12 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import pkg from './package.json';
 
-// DESKTOP READY: Конфигурация подготовлена для сборки под Electron/Tauri (base: './')
-export default defineConfig({
-  base: './',
+// T-326: base './' ломал веб-деплой — на /project/x/script браузер резолвил
+// ./assets/* в /project/x/assets/* → 404 → белый экран после F5.
+// './' нужен только для будущего Electron (file://), веб-сборка — '/'.
+// Desktop-сборка: `vite build --mode desktop`
+export default defineConfig(({ mode }) => ({
+  base: mode === 'desktop' ? './' : '/',
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version)
   },
@@ -75,4 +78,4 @@ export default defineConfig({
   test: {
     exclude: ['e2e/**', 'node_modules/**'],
   },
-});
+}));

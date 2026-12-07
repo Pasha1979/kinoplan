@@ -1,5 +1,13 @@
 import type { FileSystemAdapter } from './FileSystemAdapter'
 
+/** T-326: пользователь закрыл диалог выбора файла — не ошибка, вызывающий код молча выходит */
+export class FileSelectionCancelled extends Error {
+  constructor() {
+    super('Выбор файла отменён')
+    this.name = 'FileSelectionCancelled'
+  }
+}
+
 class BrowserFS implements FileSystemAdapter {
   async readData(key: string): Promise<string | null> {
     try {
@@ -33,55 +41,70 @@ class BrowserFS implements FileSystemAdapter {
     }
   }
 
-  async uploadFile(acceptMime: string): Promise<string> {
+  // T-326: input живёт до settle — иначе событие cancel некуда девать,
+  // промис висел вечно и кнопки импорта блокировались до перезагрузки
+  private pickFile(acceptMime: string): Promise<File> {
     return new Promise((resolve, reject) => {
       const input = document.createElement('input')
       input.type = 'file'
       input.accept = acceptMime
       input.style.display = 'none'
 
-      input.onchange = (e) => {
-        const file = (e.target as HTMLInputElement).files?.[0]
+      let settled = false
+      const cleanup = () => {
+        input.removeEventListener('cancel', onCancel)
+        window.removeEventListener('focus', onFocus)
+        input.remove()
+      }
+      const finish = (fn: () => void) => {
+        if (settled) return
+        settled = true
+        cleanup()
+        fn()
+      }
+      const onCancel = () => finish(() => reject(new FileSelectionCancelled()))
+      // Fallback для браузеров без события cancel: фокус вернулся окну,
+      // а файл не выбран — считаем диалог отменённым
+      const onFocus = () => {
+        window.setTimeout(() => {
+          if (!settled && !input.files?.length) onCancel()
+        }, 300)
+      }
+
+      input.addEventListener('cancel', onCancel)
+      window.addEventListener('focus', onFocus)
+
+      input.onchange = () => {
+        const file = input.files?.[0]
         if (!file) {
-          reject(new Error('Файл не выбран'))
+          finish(() => reject(new Error('Файл не выбран')))
           return
         }
-
-        const reader = new FileReader()
-        reader.onload = () => resolve(reader.result as string)
-        reader.onerror = () => reject(new Error('Не удалось прочитать файл'))
-        reader.readAsText(file)
+        finish(() => resolve(file))
       }
 
       document.body.appendChild(input)
       input.click()
-      document.body.removeChild(input)
+    })
+  }
+
+  async uploadFile(acceptMime: string): Promise<string> {
+    const file = await this.pickFile(acceptMime)
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onload = () => resolve(reader.result as string)
+      reader.onerror = () => reject(new Error('Не удалось прочитать файл'))
+      reader.readAsText(file)
     })
   }
 
   async uploadFileBinary(acceptMime: string): Promise<{ name: string; buffer: ArrayBuffer }> {
+    const file = await this.pickFile(acceptMime)
     return new Promise((resolve, reject) => {
-      const input = document.createElement('input')
-      input.type = 'file'
-      input.accept = acceptMime
-      input.style.display = 'none'
-
-      input.onchange = (e) => {
-        const file = (e.target as HTMLInputElement).files?.[0]
-        if (!file) {
-          reject(new Error('Файл не выбран'))
-          return
-        }
-
-        const reader = new FileReader()
-        reader.onload = () => resolve({ name: file.name, buffer: reader.result as ArrayBuffer })
-        reader.onerror = () => reject(new Error('Не удалось прочитать файл'))
-        reader.readAsArrayBuffer(file)
-      }
-
-      document.body.appendChild(input)
-      input.click()
-      document.body.removeChild(input)
+      const reader = new FileReader()
+      reader.onload = () => resolve({ name: file.name, buffer: reader.result as ArrayBuffer })
+      reader.onerror = () => reject(new Error('Не удалось прочитать файл'))
+      reader.readAsArrayBuffer(file)
     })
   }
 }
