@@ -1,4 +1,4 @@
-# CONTEXT_CHECKPOINT (автоген) · 2026-12-06 01:34 · `fix/audit-4` · 20488d8 T-325 полировка аудита-4: пакет UX/надёжно
+# CONTEXT_CHECKPOINT (автоген) · 2026-12-07 06:54 · `main` · e3a6f32 chore(brain): handoff/checkpoint после мер
 > Страховка внутри сессии. Перед ответвлением/сменой модуля/потерей нити: npm run brain:checkpoint
 
 ## Текущая задача

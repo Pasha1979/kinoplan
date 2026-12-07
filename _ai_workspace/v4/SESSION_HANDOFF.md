@@ -1,10 +1,10 @@
-# HANDOFF (автоген) · 2026-12-07 · `fix/audit-4` · 0c820e5 Футер на главной + возврат кнопки «Настрой
+# HANDOFF (автоген) · 2026-12-07 · `main` · e3a6f32 chore(brain): handoff/checkpoint после мер
 
 Сделано:
+- e3a6f32 chore(brain): handoff/checkpoint после мержа-волны
 - 0c820e5 Футер на главной + возврат кнопки «Настройки»-заглуш
 - 20488d8 T-325 полировка аудита-4: пакет UX/надёжности (19 пу
 - 3949408 chore(brain): L-76 — vitest/coverage-v8 обновлять па
-- ae91f0d chore(deps): vitest + @vitest/coverage-v8 → 5.1.2 (о
 
 Дальше:
 1. ✅ Волна 1 мозга: T-230 · T-246 · T-240 · T-137 (e2e)
