@@ -89,6 +89,8 @@ export function useScriptPageLogic(opts?: { onBeforeSceneReorder?: (scriptId: st
   const resaveNeededRef = useRef(false)
   // Ref для актуальной handleSave — чтобы triggerAutoSave всегда вызывал свежую версию
   const handleSaveRef = useRef<() => void>(() => {})
+  // T-329: отложенная чистка висячих ссылок — см. handleScenesChange
+  const pruneTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   // Автосохранение с debounce — ставит 'unsaved' и запускает таймер на 2.5с
   const triggerAutoSave = useCallback(() => {
@@ -109,39 +111,39 @@ export function useScriptPageLogic(opts?: { onBeforeSceneReorder?: (scriptId: st
     // T-288: вынесено в чистую функцию — матч по номеру только для уникальных номеров
     const dedupedScenes = mergeIncomingScenes(currentScript?.scenes, newScenes, project?.id || '')
 
-    // T-329: чистим висячие ссылки на РЕАЛЬНО удалённые сцены — actMarkers,
-    // sceneLinks, sceneGroups и заметки иначе копят мёртвые UUID.
-    // removedIds считаем ДО updateScript по diff id — сравнение длин после
-    // записи всегда ложно (мёртвый код первой версии).
-    const prevIds = new Set((currentScript?.scenes ?? []).map((s) => s.id))
-    const newIds = new Set(dedupedScenes.map((s) => s.id))
-    const removedIds = [...prevIds].filter((id) => !newIds.has(id))
-
     // 1. Синхронизируем scriptStore (единый источник истины)
     useScriptStore.getState().updateScript(currentScriptId, { scenes: dedupedScenes })
 
-    if (removedIds.length > 0) {
+    // T-329: чистим висячие ссылки на РЕАЛЬНО удалённые сцены — actMarkers,
+    // sceneLinks, sceneGroups и заметки иначе копят мёртвые UUID.
+    // Чистка ОТЛОЖЕНА на 1.5с: транзиентная «потеря» сцены (шапка на
+    // середине правки не парсится) не должна сносить заметки/маркеры —
+    // сцена вернётся с тем же data-scene-id, а удалённое не восстановить.
+    // На момент срабатывания таймера validSceneIds считается по АКТУАЛЬНОМУ
+    // стору — вернувшаяся сцена уже в нём и её ссылки не пострадают.
+    if (pruneTimerRef.current) clearTimeout(pruneTimerRef.current)
+    const scriptIdToPrune = currentScriptId
+    pruneTimerRef.current = setTimeout(() => {
+      pruneTimerRef.current = null
       const st = useScriptStore.getState()
-      const scr = st.scripts.find((s) => s.id === currentScriptId)
-      if (scr) {
-        // validSceneIds — id сцен ВСЕХ скриптов проекта: notes глобальны
-        // и не имеют scriptId, validIds только текущей серии сносил бы
-        // заметки/маркеры других серий
-        const validSceneIds = new Set<string>()
-        st.scripts.forEach((s) => s.scenes?.forEach((sc) => validSceneIds.add(sc.id)))
-        const pruned = pruneDanglingSceneRefs({ script: scr, validSceneIds, notes: st.notes })
-        if (pruned.changed) {
-          useScriptStore.getState().updateScript(currentScriptId, {
-            actMarkers: pruned.actMarkers,
-            sceneLinks: pruned.sceneLinks,
-            sceneGroups: pruned.sceneGroups,
-          })
-          if (pruned.notes.length !== st.notes.length) {
-            useScriptStore.setState({ notes: pruned.notes })
-          }
-        }
+      const scr = st.scripts.find((s) => s.id === scriptIdToPrune)
+      if (!scr) return
+      // validSceneIds — id сцен ВСЕХ скриптов: notes глобальны
+      // и не имеют scriptId, validIds только текущей серии сносил бы
+      // заметки/маркеры других серий
+      const validSceneIds = new Set<string>()
+      st.scripts.forEach((s) => s.scenes?.forEach((sc) => validSceneIds.add(sc.id)))
+      const pruned = pruneDanglingSceneRefs({ script: scr, validSceneIds, notes: st.notes })
+      if (!pruned.changed) return
+      st.updateScript(scriptIdToPrune, {
+        actMarkers: pruned.actMarkers,
+        sceneLinks: pruned.sceneLinks,
+        sceneGroups: pruned.sceneGroups,
+      })
+      if (pruned.notes.length !== st.notes.length) {
+        useScriptStore.setState({ notes: pruned.notes })
       }
-    }
+    }, 1500)
 
     // 2. Синхронизируем нормализованный store
     const pid = currentProjectId ?? project?.id
@@ -413,11 +415,14 @@ export function useScriptPageLogic(opts?: { onBeforeSceneReorder?: (scriptId: st
     return () => clearTimeout(timer)
   }, [allScenesSig, currentProjectId, allScenes])
 
-  // Очистка таймаута автосохранения при размонтировании
+  // Очистка таймаутов при размонтировании
   useEffect(() => {
     return () => {
       if (autoSaveTimeoutRef.current) {
         clearTimeout(autoSaveTimeoutRef.current)
+      }
+      if (pruneTimerRef.current) {
+        clearTimeout(pruneTimerRef.current)
       }
     }
   }, [])

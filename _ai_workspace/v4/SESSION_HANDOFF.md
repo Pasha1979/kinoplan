@@ -1,10 +1,10 @@
-# HANDOFF (автоген) · 2026-12-08 · `main` · 4412b18 chore(brain): sync в конце сессии — T-326/
+# HANDOFF (автоген) · 2026-12-08 · `main` · ca77ba6 Аудит-6: DnD под фильтрами, парсер шапок, 
 
 Сделано:
+- ca77ba6 Аудит-6: DnD под фильтрами, парсер шапок, поиск/заме
 - 4412b18 chore(brain): sync в конце сессии — T-326/327/328 за
 - 77b819b T-326/327/328: React-warning при навигации, DOCX-отс
 - 5af502c chore(brain): handoff после sync
-- 0140113 chore(brain): sync в конце сессии — аудит-5 на прове
 
 Дальше:
 1. Data-integrity: мой мёртвый cleanup + scriptId live-путь
