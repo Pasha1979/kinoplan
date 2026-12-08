@@ -213,6 +213,17 @@ describe('B9 — идентичность и краевые случаи', () =>
     expect(result.scenes.map(s => s.number)).toEqual(['1', '2']) // порядок сохранён
   })
 
+  it('docSceneIds: нераспарсенная шапка со sceneId остаётся «живой» в документе (T-346)', () => {
+    const doc = makeDoc([
+      { type: 'sceneHeader', text: '1. ИНТ. ДОМ — ДЕНЬ', sceneId: 'uuid-1' },
+      { type: 'sceneHeader', text: 'ПРОСТО ТЕКСТ', sceneId: 'uuid-2' }, // не парсится, но узел жив
+      { type: 'sceneHeader', text: 'ПРОСТО ТЕКСТ БЕЗ ID' }, // не парсится и без id — не учесть
+    ])
+    const result = extractScenesFromDocument({ ...opts, doc })
+    expect(result.scenes.length).toBe(1)
+    expect(result.docSceneIds).toEqual(['uuid-1', 'uuid-2'])
+  })
+
   it('«ИВАН (З/К)» из диалога нормализуется в ИВАН', () => {
     const doc = makeDoc([
       { type: 'sceneHeader', text: '1. ИНТ. КВАРТИРА — ДЕНЬ' },

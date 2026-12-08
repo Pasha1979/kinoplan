@@ -50,7 +50,7 @@ export interface ExtractScenesOptions {
  * Извлекает сцены из ProseMirror-документа редактора.
  * Чистая функция — не зависит от React, может быть протестирована изолированно.
  */
-export function extractScenesFromDocument(options: ExtractScenesOptions): { scenes: ExtractedScene[]; stats: ExtractedStats } {
+export function extractScenesFromDocument(options: ExtractScenesOptions): { scenes: ExtractedScene[]; stats: ExtractedStats; docSceneIds: string[] } {
   const { doc, forcedPages, precisePagesFallback, timingSystem, genreCoefficient } = options
 
   // Собираем только блоки верхнего уровня документа (не inline-узлы)
@@ -79,8 +79,16 @@ export function extractScenesFromDocument(options: ExtractScenesOptions): { scen
     sceneId?: string
   }> = []
 
+  // T-346 (tombstone): id ВСЕХ sceneHeader-узлов документа, включая
+  // нераспарсенные (шапка на середине правки). По ним отличаем
+  // «сцена реально удалена» от «шапка временно невалидна».
+  const docSceneIds: string[] = []
+
   blockNodes.forEach((node, index) => {
     if (node.type.name !== 'sceneHeader') return
+
+    const headerSceneId = node.attrs?.sceneId as string | null | undefined
+    if (headerSceneId) docSceneIds.push(headerSceneId)
 
     const headerText = node.textContent.trim()
 
@@ -264,5 +272,5 @@ export function extractScenesFromDocument(options: ExtractScenesOptions): { scen
     precisePages: hasPrecisePages ? effectivePages : undefined,
   }
 
-  return { scenes, stats }
+  return { scenes, stats, docSceneIds }
 }

@@ -31,7 +31,7 @@ import { sanitizeHtml, sanitizePlainText, sanitizePlainTextKeepIndent, htmlToPla
 import { safeGetDocument, safeGetWindow } from '../utils/env'
 import { createSearchPlugin } from './useScriptSearch'
 import { useMultiCursor } from './useMultiCursor'
-import { SCENE_NUMBER, bumpSceneNumber } from '../utils/sceneNumber'
+import { SCENE_NUMBER, bumpSceneNumber, literaVariantNumber } from '../utils/sceneNumber'
 import { renumberSceneNumbers } from '../utils/sceneNumbering'
 
 // T-279: полный список типов шапки (9) — единый источник для детекта и автонумерации.
@@ -54,7 +54,7 @@ export interface UseScriptEditorLogicOptions {
   timingSystem: TimingSystem
   onSceneCountChange?: (count: number) => void
   onStatsChange?: (stats: { scenes: number; pages: number; duration: number; precisePages?: number }) => void
-  onScenesChange?: (scenes: Array<{ id: string; number: string; type: string; location: string; sublocation?: string; time: string; cast: string[]; pages: number; charCount: number }>) => void
+  onScenesChange?: (scenes: Array<{ id: string; number: string; type: string; location: string; sublocation?: string; time: string; cast: string[]; pages: number; charCount: number }>, docSceneIds?: string[]) => void
   focusSceneId?: string
   onConvertReady?: (convertFn: (from: ScriptFormat, to: ScriptFormat) => void) => void
   onReorderReady?: (reorderFn: (fromIndex: number, toIndex: number, newNumbers?: Array<{ id: string; number: string }>) => void) => void
@@ -588,6 +588,9 @@ export function useScriptEditorLogic(options: UseScriptEditorLogicOptions) {
       handleKeyDown: (view, event) => handleKeyDownRef.current?.(view, event) ?? false,
       handlePaste: (view, event) => handlePasteRef.current?.(view, event) ?? false,
       handleTextInput: (view, from, to, text) => {
+        // T-347: ranges живут в plugin state и мапятся через чужие
+        // транзакции — синхронизируем зеркало перед проверкой
+        multiCursorRef.current.refresh(editor)
         if (isMultiSelectingRef.current && multiCursorRef.current.rangesRef.current.length > 1) {
           multiCursorRef.current.applyTextToRanges(editor!, text)
           return true
@@ -798,6 +801,23 @@ export function useScriptEditorLogic(options: UseScriptEditorLogicOptions) {
       return false // позволяем стандартное перемещение курсора
     }
 
+    // T-347: multi-cursor — Backspace/Delete применяются ко ВСЕМ ranges
+    // (раньше удалялся только диапазон под курсором); Enter несовместим
+    // со структурной логикой блоков — выходим из режима, клавиша работает обычно
+    if (isMultiSelectingRef.current) {
+      if ((event.key === 'Backspace' || event.key === 'Delete') && editor) {
+        multiCursorRef.current.refresh(editor)
+        if (multiCursorRef.current.rangesRef.current.length > 0) {
+          event.preventDefault()
+          multiCursorRef.current.deleteRanges(editor, event.key === 'Backspace' ? 'backward' : 'forward')
+          return true
+        }
+      } else if (event.key === 'Enter') {
+        multiCursorRef.current.exitMultiSelection(editor)
+        return false
+      }
+    }
+
     // T-171: умный Backspace на пустой паре скобок
     if (event.key === 'Backspace' && useUiStore.getState().autoCloseBrackets && handleBracketBackspace(view)) {
       event.preventDefault()
@@ -887,16 +907,25 @@ export function useScriptEditorLogic(options: UseScriptEditorLogicOptions) {
       // T-341: номер = предыдущая шапка +1 с сохранением формы
       // («1-5»→«1-6», «14-16-ФБ»→«14-17-ФБ»), фолбэк — max+1.
       // Иначе вставка в середину давала 1,4,2,3 до ручной перенумерации.
-      let prevNum: string | null = null
+      const found = { prev: null as string | null, next: null as string | null, all: [] as string[] }
       state.doc.descendants((node, pos) => {
-        if (node.type.name === 'sceneHeader' && pos < blockPos) {
-          const m = node.textContent.trim().match(new RegExp(`^(${SCENE_NUMBER})\\.`))
-          if (m) prevNum = m[1]
-        }
+        if (node.type.name !== 'sceneHeader') return
+        const m = node.textContent.trim().match(new RegExp(`^(${SCENE_NUMBER})\\.`))
+        if (!m) return
+        found.all.push(m[1])
+        if (pos < blockPos) found.prev = m[1]
+        else if (found.next === null) found.next = m[1]
       })
       const isSerial = projectTypeRef.current === 'serial' && currentSeriesRef.current > 0
-      const bumped = prevNum ? bumpSceneNumber(prevNum, 1) : null
-      const num = bumped ?? String(getNextSceneNumber(state.doc))
+      const bumped = found.prev ? bumpSceneNumber(found.prev, 1) : null
+      let num = bumped ?? String(getNextSceneNumber(state.doc))
+      // T-345: «prev+1» совпал с номером следующей сцены → дубль (1,2,2,3).
+      // Канон доп.сцен — литерный вариант предыдущей: 2, 2-А, 2-Б, 3.
+      // Не деструктивно: остальные шапки не трогаем, одна undo-ступень.
+      if (found.prev && found.next && found.next.toUpperCase() === num.toUpperCase()) {
+        const lit = literaVariantNumber(found.prev, new Set(found.all.map((n) => n.toUpperCase())))
+        if (lit) num = lit
+      }
       // у серии номер уже с префиксом («2-16») — не дублируем серию
       const headerText = isSerial
         ? `${num.includes('-') ? num : `${currentSeriesRef.current}-${num}`}. `
@@ -1542,14 +1571,14 @@ export function useScriptEditorLogic(options: UseScriptEditorLogicOptions) {
     setPrecisePages(result.totalPages)
     precisePagesRef.current = result.totalPages
 
-    const { scenes: extractedScenes, stats } = extractScenesFromDocument({
+    const { scenes: extractedScenes, stats, docSceneIds } = extractScenesFromDocument({
       doc: editorInstance.state.doc,
       forcedPages: result.totalPages,
       precisePagesFallback: precisePagesRef.current,
       timingSystem: timingSystemRef.current,
       genreCoefficient: genreCoefficientRef.current,
     })
-    onScenesChangeRef.current?.(extractedScenes)
+    onScenesChangeRef.current?.(extractedScenes, docSceneIds)
     onStatsChangeRef.current?.(stats)
 
     // Последний обычный день для рекомендации SmartType (спец/УДАЛЕНА не считаются)

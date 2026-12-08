@@ -7,7 +7,7 @@
  * Грязная реальность: «1-2 4 -1» (пробелы), «1-14 + 1-15» (комбинированный),
  * «14-42-БОБ», «1.a» — сегмент через -/+ любые букво-цифры, либо пробел+цифры.
  */
-import { LETTERS } from './sceneNumbering'
+import { LETTERS, letterAt } from './sceneNumbering'
 
 export const SCENE_NUMBER = '[0-9]+(?:\\s*[-+]\\s*[0-9A-Za-zА-Яа-яЁё]+|\\s+[0-9]+)*(?:\\.[A-Za-zА-Яа-яЁё]+)?(?:\\s*\\([^)]*\\))?'
 
@@ -52,4 +52,26 @@ export function bumpSceneNumber(num: string, offset = 1): string {
     if (cur !== lit[2]) return `${prefix}${digits}${lit[1]}${cur}`
   }
   return `${prefix}${parseInt(digits, 10) + offset}${suffix}`
+}
+
+/**
+ * T-345: номер для вставленной сцены при коллизии — литерный вариант
+ * предыдущей сцены: «2» → «2-А», «2-А» → «2-Б», «1-5» → «1-5-А».
+ * Канон доп.сцен в сценаристике: 2, 2-А, 2-Б, 3 — не требует
+ * перенумерации остальных шапок. Флеш-суффиксы (-ФБ/-ФФ) и пометки
+ * «(бывш)» не считаются литерой. taken — upper-case номера всех шапок.
+ */
+export function literaVariantNumber(num: string, taken: Set<string>): string | null {
+  const noteM = num.match(/\s*\([^)]*\)\s*$/)
+  const note = noteM?.[0] ?? ''
+  let core = note ? num.slice(0, num.length - note.length) : num
+  const varM = core.match(/-([А-ЯA-ZЁ]+\d*)$/)
+  if (varM && !/^(ФБ|ФФ|FB|FF)$/i.test(varM[1])) {
+    core = core.slice(0, core.length - varM[0].length)
+  }
+  for (let i = 0; i < LETTERS.length * 3; i++) {
+    const cand = `${core}-${letterAt(i)}${note}`
+    if (!taken.has(cand.toUpperCase())) return cand
+  }
+  return null
 }

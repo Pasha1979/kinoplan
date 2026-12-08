@@ -53,7 +53,7 @@ function parseNum(num: string): NumInfo {
   return { isVariant: !complex && VARIANT_RE.test(core), sfx, complex }
 }
 
-function letterAt(i: number): string {
+export function letterAt(i: number): string {
   const L = LETTERS.length
   return LETTERS[i % L] + (i >= L ? String(Math.floor(i / L) + 1) : '')
 }

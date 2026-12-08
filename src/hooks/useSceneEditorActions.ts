@@ -16,7 +16,7 @@ interface UseSceneEditorActionsOptions {
   precisePagesRef: React.MutableRefObject<number>
   timingSystem: TimingSystem
   genreCoefficient: number
-  onScenesChange?: (scenes: Array<{ id: string; number: string; type: string; location: string; time: string; cast: string[]; pages: number; charCount: number }>) => void
+  onScenesChange?: (scenes: Array<{ id: string; number: string; type: string; location: string; time: string; cast: string[]; pages: number; charCount: number }>, docSceneIds?: string[]) => void
   onStatsChange?: (stats: { scenes: number; pages: number; duration: number; precisePages?: number }) => void
 }
 
@@ -222,14 +222,14 @@ export function useSceneEditorActions(options: UseSceneEditorActionsOptions) {
       if (reorderTimeoutRef.current) clearTimeout(reorderTimeoutRef.current)
       reorderTimeoutRef.current = setTimeout(() => {
         if (editor) {
-          const { scenes: extractedScenes, stats } = extractScenesFromDocument({
+          const { scenes: extractedScenes, stats, docSceneIds } = extractScenesFromDocument({
             doc: editor.state.doc,
             forcedPages: precisePagesRef.current,
             precisePagesFallback: precisePagesRef.current,
             timingSystem: timingSystemRef.current,
             genreCoefficient: genreCoefficientRef.current,
           })
-          onScenesChangeRef.current?.(extractedScenes)
+          onScenesChangeRef.current?.(extractedScenes, docSceneIds)
           onStatsChangeRef.current?.(stats)
         }
       }, 100)

@@ -91,6 +91,9 @@ export function useScriptPageLogic(opts?: { onBeforeSceneReorder?: (scriptId: st
   const handleSaveRef = useRef<() => void>(() => {})
   // T-329: отложенная чистка висячих ссылок — см. handleScenesChange
   const pruneTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  // T-346: id sceneHeader-узлов, ЖИВЫХ в документе (включая нераспарсенные
+  // шапки на середине правки) — отличаем «сцена удалена» от «шапка невалидна»
+  const docSceneIdsRef = useRef<Set<string>>(new Set())
 
   // Автосохранение с debounce — ставит 'unsaved' и запускает таймер на 2.5с
   const triggerAutoSave = useCallback(() => {
@@ -104,8 +107,9 @@ export function useScriptPageLogic(opts?: { onBeforeSceneReorder?: (scriptId: st
   }, [])
 
   // При получении новых сцен из редактора — синхронизируем со всеми stores
-  const handleScenesChange = useCallback((newScenes: Array<{ id: string; number: string; type: string; location: string; sublocation?: string; time: string; mode?: string; storyDay?: Scene['storyDay']; omitted?: boolean; cast: string[]; dialogCharacters?: string[]; autoSynopsis?: string; pages: number; charCount?: number; duration?: number; manualDuration?: number }>) => {
+  const handleScenesChange = useCallback((newScenes: Array<{ id: string; number: string; type: string; location: string; sublocation?: string; time: string; mode?: string; storyDay?: Scene['storyDay']; omitted?: boolean; cast: string[]; dialogCharacters?: string[]; autoSynopsis?: string; pages: number; charCount?: number; duration?: number; manualDuration?: number }>, docSceneIds?: string[]) => {
     if (!currentScriptId) return
+    if (docSceneIds) docSceneIdsRef.current = new Set(docSceneIds)
 
     // Merge с существующими сценами из scriptStore: сохраняем metadata (synopsis, breakdownElements и т.д.)
     // T-288: вынесено в чистую функцию — матч по номеру только для уникальных номеров
@@ -133,6 +137,10 @@ export function useScriptPageLogic(opts?: { onBeforeSceneReorder?: (scriptId: st
       // заметки/маркеры других серий
       const validSceneIds = new Set<string>()
       st.scripts.forEach((s) => s.scenes?.forEach((sc) => validSceneIds.add(sc.id)))
+      // T-346 tombstone: сцена, чей sceneHeader-узел ещё в документе
+      // (шапка временно не парсится), — НЕ удалена: её ссылки живы
+      // независимо от того, сколько секунд идёт правка шапки.
+      docSceneIdsRef.current.forEach((id) => validSceneIds.add(id))
       // pruneNotes:false — заметки не чистим автоматом (см. danglingSceneRefs):
       // это пользовательский текст, а отображения заметок пока нет —
       // мёртвая заметка безвредна, потерянная невосстановима

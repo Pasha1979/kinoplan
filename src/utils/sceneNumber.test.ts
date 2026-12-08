@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { SCENE_NUMBER, bumpSceneNumber } from './sceneNumber'
+import { SCENE_NUMBER, bumpSceneNumber, literaVariantNumber } from './sceneNumber'
 
 const HEADER_RE = new RegExp(`^(${SCENE_NUMBER})\\.\\s*(ИНТ-ЭКСТ\\.?|ИНТ\\.?|ЭКСТ\\.?|ПАВ\\.?|НАТ\\/ИНТ\\.?|НАТ\\.?)\\s+(.+)$`, 'i')
 
@@ -45,5 +45,26 @@ describe('bumpSceneNumber', () => {
     expect(bumpSceneNumber('5-Щ')).toBe('5-Э')   // не '5-Ъ'
     expect(bumpSceneNumber('5-Я')).toBe('5-А2')  // перенос, не '5-а'
     expect(bumpSceneNumber('5-Z')).toBe('5-A2')  // латиница: перенос как у кириллицы
+  })
+})
+
+// T-345: literaVariantNumber — вставка в середину без дубля номера
+describe('literaVariantNumber', () => {
+  const none = new Set<string>()
+  it('первый вариант — «-А»', () => {
+    expect(literaVariantNumber('2', none)).toBe('2-А')
+    expect(literaVariantNumber('1-5', none)).toBe('1-5-А')
+  })
+  it('занятые литеры пропускаются', () => {
+    expect(literaVariantNumber('2', new Set(['2-А', '2-Б']))).toBe('2-В')
+  })
+  it('вариант сам становится базой: «2-А» → «2-Б»', () => {
+    expect(literaVariantNumber('2-А', new Set(['2-А']))).toBe('2-Б')
+  })
+  it('флеш-суффикс не срезается как литера', () => {
+    expect(literaVariantNumber('14-16-ФБ', none)).toBe('14-16-ФБ-А')
+  })
+  it('пометка «(бывш)» сохраняется в конце', () => {
+    expect(literaVariantNumber('3 (бывш)', none)).toBe('3-А (бывш)')
   })
 })
