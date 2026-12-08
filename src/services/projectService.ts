@@ -359,15 +359,12 @@ export const projectService = {
 
       // Удаляем черновики редактора из localStorage
       safeRemoveLocalStorage(`kinoplan_draft_${projectId}`)
-      if (typeof window !== 'undefined') {
-        const prefix = `kinoplan_draft_${projectId}_s`
-        for (let i = localStorage.length - 1; i >= 0; i--) {
-          const key = localStorage.key(i)
-          if (key && key.startsWith(prefix)) {
-            safeRemoveLocalStorage(key)
-          }
-        }
-      }
+      // T-328: только через safeLocalStorageKeys — прямой доступ к Storage API
+      // (length/key) обходил safe-обёртки и не ловился arch:check
+      const draftPrefix = `kinoplan_draft_${projectId}_s`
+      safeLocalStorageKeys()
+        .filter((key) => key.startsWith(draftPrefix))
+        .forEach((key) => safeRemoveLocalStorage(key))
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') { throw error }
       useNormalizedProjectStore.getState().setError('Не удалось удалить проект')

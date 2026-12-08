@@ -27,7 +27,7 @@ import { extractScenesFromDocument } from '../utils/sceneExtractor'
 import { convertToWordCompatibleHtml } from '../utils/wordExport'
 import { useSceneEditorActions } from './useSceneEditorActions'
 import { parseScreenplayText, blocksToHtml } from '../utils/parseScreenplayText'
-import { sanitizeHtml, sanitizePlainText, sanitizePlainTextKeepIndent, isScreenplayContent } from '../utils/pasteSanitizer'
+import { sanitizeHtml, sanitizePlainText, sanitizePlainTextKeepIndent, htmlToPlainLines, isScreenplayContent } from '../utils/pasteSanitizer'
 import { safeGetDocument, safeGetWindow } from '../utils/env'
 import { createSearchPlugin } from './useScriptSearch'
 import { useMultiCursor } from './useMultiCursor'
@@ -1052,27 +1052,8 @@ export function useScriptEditorLogic(options: UseScriptEditorLogicOptions) {
     // text/plain оттуда часто без структуры или вовсе пустой — восстанавливаем
     // построчный текст из блочных тегов и скармливаем сценарному парсеру.
     if (htmlText && /<html[\s>]|<body[\s>]|<p[\s>]|<div[\s>]|<li[\s>]/i.test(htmlText)) {
-      const doc = new DOMParser().parseFromString(htmlText, 'text/html')
-      const lines: string[] = []
-      const BLOCK_TAGS = new Set(['P', 'DIV', 'LI', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'BLOCKQUOTE', 'PRE', 'TR'])
-      const walk = (el: Element) => {
-        for (const child of Array.from(el.children)) {
-          const tag = child.tagName
-          if (tag === 'BR') { lines.push(''); continue }
-          if (BLOCK_TAGS.has(tag)) {
-            // Вложенные блоки — рекурсивно, иначе текст слипнется в одну строку
-            if (child.querySelector('p,div,li,h1,h2,h3,h4,h5,h6,br,blockquote,pre,tr')) {
-              walk(child)
-            } else {
-              lines.push((child.textContent || '').replace(/\s+/g, ' ').trim())
-            }
-          } else {
-            walk(child)
-          }
-        }
-      }
-      walk(doc.body)
-      const fromHtml = sanitizePlainTextKeepIndent(lines.join('\n'))
+      // T-328: HTML→текст живёт в utils/pasteSanitizer — hooks не трогают DOM напрямую
+      const fromHtml = sanitizePlainTextKeepIndent(htmlToPlainLines(htmlText))
       // Берём HTML-версию, только если она не хуже plain text (есть структура)
       if (fromHtml.split('\n').filter((l) => l.trim()).length > keepIndent.split('\n').filter((l) => l.trim()).length) {
         keepIndent = fromHtml

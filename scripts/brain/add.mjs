@@ -46,7 +46,10 @@ const path = join(ROOT, cfg.file)
 if (!existsSync(path)) { console.error(`Нет файла: ${path}`); process.exit(1) }
 
 const content = readFileSync(path, 'utf8')
-const ids = [...content.matchAll(new RegExp(`\\b${cfg.prefix}-(\\d+)\\b`, 'g'))].map(m => +m[1])
+// T-328: ID считаем только по ПЕРВОЙ колонке таблицы (^| T-N |) —
+// упоминания чужих ID в текстах («см. T-298..T-303») больше не
+// раздувают следующий номер
+const ids = [...content.matchAll(new RegExp(`^\\|\\s*${cfg.prefix}-(\\d+)\\s*\\|`, 'gm'))].map(m => +m[1])
 const next = `${cfg.prefix}-${ids.length ? Math.max(...ids) + 1 : 1}`
 const date = today()
 const source = esc(a4) || `пользователь ${date}`

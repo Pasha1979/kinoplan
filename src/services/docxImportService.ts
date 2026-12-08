@@ -53,6 +53,36 @@ function hasZipSignature(buffer: ArrayBuffer): boolean {
   return v.getUint8(0) === 0x50 && v.getUint8(1) === 0x4b
 }
 
+// T-327: mammoth читает w:ind в AST (paragraph.indent.start, twips),
+// но в HTML его не выводит — отступ терялся и DIALOG_INDENT не работал.
+// Возвращаем его пробелами: порог 720 twips (0.5") отсекает обычные
+// абзацные отступы, 10 пробелов ≥ DIALOG_INDENT (8) в parseScreenplayText.
+const MAMMOTH_INDENT_MIN_TWIPS = 720
+const MAMMOTH_INDENT_SPACES = 10
+
+interface MammothParagraph {
+  type?: string
+  indent?: { start?: string | null }
+  children?: MammothParagraph[]
+}
+
+export function restoreParagraphIndents<T>(doc: T): T {
+  const visit = (node: MammothParagraph) => {
+    if (!node || typeof node !== 'object') return
+    const twips = node.indent?.start ? parseInt(node.indent.start, 10) : 0
+    if (node.type === 'paragraph' && twips >= MAMMOTH_INDENT_MIN_TWIPS) {
+      node.children = node.children || []
+      node.children.unshift({
+        type: 'run',
+        children: [{ type: 'text', value: ' '.repeat(MAMMOTH_INDENT_SPACES) }],
+      } as unknown as MammothParagraph)
+    }
+    ;(node.children || []).forEach(visit)
+  }
+  visit(doc as MammothParagraph)
+  return doc
+}
+
 export async function docxToScreenplayHtml(buffer: ArrayBuffer): Promise<DocxImportResult> {
   if (!hasZipSignature(buffer)) {
     throw new DocxImportError('not-docx', 'Файл не является документом Word (.docx)')
@@ -64,7 +94,7 @@ export async function docxToScreenplayHtml(buffer: ArrayBuffer): Promise<DocxImp
   if (typeof Buffer !== 'undefined') input.buffer = Buffer.from(buffer)
   let result: Awaited<ReturnType<typeof mammoth.convertToHtml>>
   try {
-    result = await mammoth.convertToHtml(input)
+    result = await mammoth.convertToHtml(input, { transformDocument: restoreParagraphIndents })
   } catch (e) {
     throw new DocxImportError('corrupt', `Файл повреждён или не читается: ${(e as Error)?.message || 'ошибка структуры'}`)
   }

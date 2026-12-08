@@ -137,6 +137,37 @@ export function sanitizePlainTextKeepIndent(text: string): string {
 }
 
 /**
+ * T-328: HTML (Word/Google Docs/веб) → построчный plain text.
+ * Вынесено из хука в utils — hooks/store/services не должны
+ * трогать DOMParser напрямую (R-30, arch:check).
+ * Блочные теги становятся строками, <br> — пустой строкой,
+ * вложенные блоки обходятся рекурсивно (иначе текст слипается).
+ */
+export function htmlToPlainLines(html: string): string {
+  const doc = new DOMParser().parseFromString(html, 'text/html')
+  const lines: string[] = []
+  const BLOCK_TAGS = new Set(['P', 'DIV', 'LI', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'BLOCKQUOTE', 'PRE', 'TR'])
+  const walk = (el: Element) => {
+    for (const child of Array.from(el.children)) {
+      const tag = child.tagName
+      if (tag === 'BR') { lines.push(''); continue }
+      if (BLOCK_TAGS.has(tag)) {
+        // Вложенные блоки — рекурсивно, иначе текст слипнется в одну строку
+        if (child.querySelector('p,div,li,h1,h2,h3,h4,h5,h6,br,blockquote,pre,tr')) {
+          walk(child)
+        } else {
+          lines.push((child.textContent || '').replace(/\s+/g, ' ').trim())
+        }
+      } else {
+        walk(child)
+      }
+    }
+  }
+  walk(doc.body)
+  return lines.join('\n')
+}
+
+/**
  * Check if content looks like a screenplay (has scene headers).
  */
 export function isScreenplayContent(text: string): boolean {

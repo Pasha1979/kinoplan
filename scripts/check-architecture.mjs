@@ -11,8 +11,13 @@ const STRICT_DIRS = ['store', 'services', 'hooks']
 const EXCLUDE = [/env\.ts$/, /[\\/]adapters[\\/]/, /\.test\.[tj]sx?$/, /\.spec\.[tj]sx?$/]
 // Файлы-абстракции: их назначение — прямой доступ к DOM/storage
 const ALLOWLIST = [/services[\\/]storageService\.ts$/, /services[\\/]pageCounter\.ts$/]
+// T-328: расширено — localStorage.* целиком (length/key обходили старый regex),
+// DOMParser/navigator/sessionStorage — тоже прямые API, только через env.ts/adapters
 const BANNED = [
-  /localStorage\.(getItem|setItem|removeItem|clear)/,
+  /localStorage\./,
+  /sessionStorage\./,
+  /DOMParser/,
+  /navigator\./,
   /window\./,
   /document\./,
   /console\.(log|info)/,

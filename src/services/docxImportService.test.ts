@@ -23,6 +23,28 @@ async function makeDocx(paragraphs: string[]): Promise<ArrayBuffer> {
   return zip.generateAsync({ type: 'arraybuffer' })
 }
 
+// T-327: вариант с произвольным XML внутри <w:p> — для w:ind и пр.
+async function makeDocxRaw(paragraphsXml: string[]): Promise<ArrayBuffer> {
+  const zip = new JSZip()
+  zip.file('[Content_Types].xml', `<?xml version="1.0" encoding="UTF-8"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+  <Default Extension="xml" ContentType="application/xml"/>
+  <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
+</Types>`)
+  zip.file('_rels/.rels', `<?xml version="1.0" encoding="UTF-8"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>
+</Relationships>`)
+  const body = paragraphsXml.map((p) => `<w:p>${p}</w:p>`).join('')
+  zip.file('word/document.xml', `<?xml version="1.0" encoding="UTF-8"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body}</w:body></w:document>`)
+  return zip.generateAsync({ type: 'arraybuffer' })
+}
+
+const para = (text: string, indLeftTwips?: number) =>
+  `<w:pPr>${indLeftTwips ? `<w:ind w:left="${indLeftTwips}"/>` : ''}</w:pPr><w:r><w:t xml:space="preserve">${text}</w:t></w:r>`
+
 describe('mammothHtmlToText', () => {
   it('абзацы → строки, теги и сущности снимаются', () => {
     const html = '<p>ИНТ. ДОМ - ДЕНЬ.</p><p>&nbsp;</p><p>ИВАН</p><p>Привет, &laquo;мир&raquo;!</p>'
@@ -55,6 +77,35 @@ describe('docxToScreenplayHtml (T-31)', () => {
     expect(r.html).toContain('Привет, Маша!')
     // две шапки сцен
     expect(r.html.match(/data-type="scene-header"/g)).toHaveLength(2)
+  })
+
+  it('T-327: w:ind отступ → реплика распознаётся по DIALOG_INDENT', async () => {
+    // Word-скрипт: пустая строка между блоками, диалог сдвинут w:left=2160 twips (1.5")
+    const buf = await makeDocxRaw([
+      para('1. ИНТ. ДОМ - ДЕНЬ.'),
+      para('Иван сидит за столом.'),
+      para('ИВАН'),
+      para(''),
+      para('Привет, Маша!', 2160),
+      para(''),
+      para('Маша отвечает.', 2160),
+    ])
+    const r = await docxToScreenplayHtml(buf)
+    // Без отступа эти строки после пустой строки стали бы действием
+    expect(r.html.match(/data-type="scene-dialog"/g)?.length).toBeGreaterThanOrEqual(2)
+    expect(r.html).toContain('Привет, Маша!')
+  })
+
+  it('T-327: та же строка БЕЗ w:ind после пустой строки — действие, не диалог', async () => {
+    const buf = await makeDocxRaw([
+      para('1. ИНТ. ДОМ - ДЕНЬ.'),
+      para('ИВАН'),
+      para(''),
+      para('Текст без отступа.'),
+    ])
+    const r = await docxToScreenplayHtml(buf)
+    expect(r.html).not.toContain('data-type="scene-dialog"')
+    expect(r.html).toContain('Текст без отступа.')
   })
 
   it('пустой docx → ноль блоков', async () => {

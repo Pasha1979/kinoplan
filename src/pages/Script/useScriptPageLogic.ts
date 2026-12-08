@@ -44,12 +44,14 @@ export function useScriptPageLogic(opts?: { onBeforeSceneReorder?: (scriptId: st
   // T-175: «Продолжить работу» — вкладка, заданная карточкой проекта, берётся один раз
   const [activeTab, setActiveTab] = useState<ScriptTab>(() => {
     const pending = useUiStore.getState().pendingScriptTab
-    if (pending) {
-      useUiStore.getState().setPendingScriptTab(null)
-      return pending as ScriptTab
-    }
-    return 'text'
+    return (pending as ScriptTab) || 'text'
   })
+  // T-326: pendingScriptTab сбрасываем в эффекте, а не в инициализаторе —
+  // set() стора во время рендера дёргал подписчиков → dev-warning
+  // «Cannot update … while rendering …» при навигации Home→Script
+  useEffect(() => {
+    useUiStore.getState().setPendingScriptTab(null)
+  }, [])
   // Запоминаем последнюю вкладку сценария на проект
   useEffect(() => {
     if (currentProjectId) useUiStore.getState().setLastScriptTab(currentProjectId, activeTab)
