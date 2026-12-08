@@ -13,6 +13,8 @@ export interface DemoTourStep {
   target?: string
   title: string
   text: string
+  /** true — область цели остаётся кликабельной (шаг предлагает что-то нажать/напечатать) */
+  interactive?: boolean
 }
 
 interface DemoTourProps {
@@ -31,6 +33,11 @@ export default function DemoTour({ steps, currentTab, onTabChange, onClose, isDa
   const [rect, setRect] = useState<DOMRect | null>(null)
   const [tipPos, setTipPos] = useState<{ left: number; top: number; placement: 'top' | 'bottom' }>({ left: 0, top: 0, placement: 'bottom' })
   const measureRef = useRef<() => void>(() => {})
+  const currentTabRef = useRef(currentTab)
+
+  useEffect(() => {
+    currentTabRef.current = currentTab
+  }, [currentTab])
 
   const step = steps[Math.min(idx, steps.length - 1)]
 
@@ -58,9 +65,15 @@ export default function DemoTour({ steps, currentTab, onTabChange, onClose, isDa
     measureRef.current = measure
   }, [measure])
 
-  // Шаг сменился: переключаем вкладку и ищем цель (с ретраями — вкладка рендерится асинхронно)
+  // Переключение вкладки — ТОЛЬКО при смене шага: ручной клик пользователя
+  // по другой вкладке не должен «дёргать» тур обратно
   useEffect(() => {
-    if (step.tab && step.tab !== currentTab) onTabChange(step.tab)
+    if (step.tab && step.tab !== currentTabRef.current) onTabChange(step.tab)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [idx])
+
+  // Поиск и замер цели — при смене шага и при смене вкладки (в т.ч. ручной)
+  useEffect(() => {
     let tries = 0
     let timer: ReturnType<typeof setTimeout> | null = null
     const tick = () => {
@@ -71,7 +84,6 @@ export default function DemoTour({ steps, currentTab, onTabChange, onClose, isDa
     }
     timer = setTimeout(tick, 60)
     return () => { if (timer) clearTimeout(timer) }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [idx, currentTab])
 
   // Перепозиционирование при скролле/ресайзе
@@ -100,22 +112,46 @@ export default function DemoTour({ steps, currentTab, onTabChange, onClose, isDa
 
   return (
     <div className="fixed inset-0 z-[10000]" data-testid="demo-tour">
-      {/* Блокер кликов по странице */}
-      <div className="absolute inset-0" style={{ background: 'transparent' }} />
+      {/* Блокер кликов по странице — на интерактивных шагах область цели
+          остаётся свободной (дим собирается из 4 прямоугольников вокруг неё) */}
+      {(!rect || !step.interactive) && (
+        <div className="absolute inset-0" style={{ background: 'transparent' }} />
+      )}
 
-      {/* Прожектор: вырезка вокруг цели через box-shadow */}
+      {/* Прожектор: вырезка вокруг цели */}
       {rect && (
-        <div
-          className="absolute pointer-events-none transition-all duration-200"
-          style={{
-            left: rect.left - PAD,
-            top: rect.top - PAD,
-            width: rect.width + PAD * 2,
-            height: rect.height + PAD * 2,
-            borderRadius: 12,
-            boxShadow: '0 0 0 9999px rgba(0,0,0,0.62), 0 0 0 2px rgba(129,140,248,0.9)',
-          }}
-        />
+        <>
+          <div
+            className="absolute pointer-events-none transition-all duration-200"
+            style={{
+              left: rect.left - PAD,
+              top: rect.top - PAD,
+              width: rect.width + PAD * 2,
+              height: rect.height + PAD * 2,
+              borderRadius: 12,
+              boxShadow: step.interactive
+                ? '0 0 0 2px rgba(129,140,248,0.9)'
+                : '0 0 0 9999px rgba(0,0,0,0.62), 0 0 0 2px rgba(129,140,248,0.9)',
+            }}
+          />
+          {step.interactive && (() => {
+            const vw = window.innerWidth
+            const vh = window.innerHeight
+            const x1 = rect.left - PAD
+            const y1 = rect.top - PAD
+            const x2 = rect.right + PAD
+            const y2 = rect.bottom + PAD
+            const dim = { position: 'absolute' as const, background: 'rgba(0,0,0,0.62)' }
+            return (
+              <>
+                <div style={{ ...dim, left: 0, top: 0, width: vw, height: Math.max(0, y1) }} />
+                <div style={{ ...dim, left: 0, top: y2, width: vw, height: Math.max(0, vh - y2) }} />
+                <div style={{ ...dim, left: 0, top: y1, width: Math.max(0, x1), height: y2 - y1 }} />
+                <div style={{ ...dim, left: x2, top: y1, width: Math.max(0, vw - x2), height: y2 - y1 }} />
+              </>
+            )
+          })()}
+        </>
       )}
       {!rect && (
         <div className="absolute inset-0" style={{ background: 'rgba(0,0,0,0.62)' }} />
