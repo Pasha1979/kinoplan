@@ -1,5 +1,5 @@
 import { memo } from 'react'
-import { ChevronLeft, Save, Settings, X, ChevronRight, AlertTriangle, HelpCircle, Clock, Lock, Unlock, Search, Maximize2, Columns2, MessageSquareText, Wand2, Download, AlignVerticalJustifyCenter, List, Compass } from 'lucide-react'
+import { ChevronLeft, Save, Settings, X, ChevronRight, AlertTriangle, HelpCircle, Clock, Lock, Unlock, Search, Maximize2, Columns2, MessageSquareText, Wand2, Download, AlignVerticalJustifyCenter, List, Compass, LogOut } from 'lucide-react'
 import type { Scene, Script } from '../../../store/scriptStore'
 import { calculateSceneTiming, formatDuration } from '../../../utils/sceneTiming'
 import { useUiStore, type EnterPreset } from '../../../store/uiStore'
@@ -36,6 +36,8 @@ interface ScriptHeaderProps {
   onExport?: () => void
   /** T-351: кнопка «Тур» — только для демо-проектов */
   onStartTour?: () => void
+  /** T-160/R-96: выход из демо — удалить демо-проект и вернуться на Home */
+  onExitDemo?: () => void
 }
 
 function ScriptHeader({
@@ -63,6 +65,7 @@ function ScriptHeader({
   onToggleDialoguePicker,
   onExport,
   onStartTour,
+  onExitDemo,
 
   onFormat,
 }: ScriptHeaderProps) {
@@ -398,6 +401,19 @@ function ScriptHeader({
             data-tour="btn-tour"
           >
             <Compass size={15} />
+          </button>
+        )}
+        {/* T-160/R-96: выход из демо-режима — демо-проект не сохраняется */}
+        {onExitDemo && (
+          <button
+            onClick={onExitDemo}
+            className="w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer"
+            style={{ color: '#f87171' }}
+            onMouseEnter={e => (e.currentTarget as HTMLElement).style.background = isDark ? 'rgba(248,113,113,0.12)' : '#fef2f2'}
+            onMouseLeave={e => (e.currentTarget as HTMLElement).style.background = 'transparent'}
+            title="Выйти из демо — проект не сохранится, вернёт на главную"
+          >
+            <LogOut size={15} />
           </button>
         )}
         {/* Кнопка правой панели — только на вкладке ТЕКСТ */}

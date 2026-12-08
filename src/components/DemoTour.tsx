@@ -23,12 +23,14 @@ interface DemoTourProps {
   onTabChange: (tab: ScriptTab) => void
   onClose: () => void
   isDark: boolean
+  /** T-160/R-96: выход из демо-режима — удалить демо-проект и вернуться на Home */
+  onExitDemo?: () => void
 }
 
 const PAD = 8
 const TIP_W = 300
 
-export default function DemoTour({ steps, currentTab, onTabChange, onClose, isDark }: DemoTourProps) {
+export default function DemoTour({ steps, currentTab, onTabChange, onClose, isDark, onExitDemo }: DemoTourProps) {
   const [idx, setIdx] = useState(0)
   const [rect, setRect] = useState<DOMRect | null>(null)
   const [tipPos, setTipPos] = useState<{ left: number; top: number; placement: 'top' | 'bottom' }>({ left: 0, top: 0, placement: 'bottom' })
@@ -192,6 +194,20 @@ export default function DemoTour({ steps, currentTab, onTabChange, onClose, isDa
             {idx + 1} / {steps.length}
           </span>
           <div className="flex gap-2">
+            {last && onExitDemo && (
+              <button
+                onClick={onExitDemo}
+                className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors"
+                style={{
+                  color: '#f87171',
+                  background: isDark ? 'rgba(248,113,113,0.12)' : '#fef2f2',
+                  border: `1px solid ${isDark ? 'rgba(248,113,113,0.3)' : 'rgba(248,113,113,0.4)'}`,
+                }}
+                title="Демо-проект не сохраняется — удалит его и вернёт на главную"
+              >
+                Выйти из демо
+              </button>
+            )}
             <button
               onClick={() => setIdx((i) => Math.max(0, i - 1))}
               disabled={idx === 0}

@@ -76,6 +76,7 @@ import FormatModal from './components/FormatModal'
 import ScriptBreakdown from '../../components/ScriptBreakdown'
 import { browserFS, FileSelectionCancelled } from '../../adapters/BrowserFS'
 import { docxToScreenplayHtml, DocxImportError } from '../../services/docxImportService'
+import { projectService } from '../../services/projectService'
 import { saveScriptContent, flushWrites } from '../../services/storageService'
 
 export default function ScriptPage() {
@@ -203,6 +204,17 @@ export default function ScriptPage() {
       useNormalizedProjectStore.getState().updateProject(project.id, { demoTourPending: false })
     }
   }, [project])
+  // T-160/R-96: выход из демо — проект не сохраняется, каскадно удаляется и возвращаем на Home
+  const handleExitDemo = useCallback(async () => {
+    if (!project) return
+    setTourState('closed')
+    try {
+      await projectService.deleteProject(project.id)
+    } catch {
+      // ошибка уже показана тостом внутри сервиса
+    }
+    navigate('/')
+  }, [project, navigate])
   const [showExportModal, setShowExportModal] = useState(false)
   const [formatRawText, setFormatRawText] = useState('')
   const focusMode = useFocusMode()
@@ -1193,6 +1205,7 @@ export default function ScriptPage() {
           onFormat={handleOpenFormat}
           onExport={currentScript ? () => setShowExportModal(true) : undefined}
           onStartTour={isDemoProject ? () => setTourState('replay') : undefined}
+          onExitDemo={isDemoProject ? handleExitDemo : undefined}
         />}
 
         {/* Dialogue Character Picker — dropdown под шапкой */}
@@ -1722,6 +1735,7 @@ export default function ScriptPage() {
           onTabChange={setActiveTab}
           onClose={handleTourClose}
           isDark={isDark}
+          onExitDemo={handleExitDemo}
         />
       )}
 

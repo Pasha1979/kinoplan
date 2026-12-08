@@ -222,12 +222,38 @@ export default function ScriptBreakdown({ scenes, isDark, blocks, onUpdateScene,
 
   // Если выбран режим статистики — показываем CharacterStats
   if (activeView === 'stats') {
+    // Переключатель режимов должен быть и здесь — иначе из «Стат» нет
+    // возврата к «Элементам»/«Сценам» (баг: вкладки пропадали)
     return (
-      <CharacterStats
-        characters={characterData}
-        totalScenes={scenes.length}
-        isDark={isDark}
-      />
+      <div className="flex-1 flex flex-col overflow-hidden" style={{ background: isDark ? '#0f0f20' : '#f5f5f5' }}>
+        <div className="shrink-0 flex gap-1 px-4 py-2 border-b" style={{ background: cardBg, borderColor: border }}>
+          <button
+            onClick={() => setActiveView('elements')}
+            className="flex-1 px-2 py-1.5 rounded-lg text-xs font-medium transition-all hover:bg-white/5 text-gray-500"
+          >
+            Элементы
+          </button>
+          <button
+            onClick={() => setActiveView('table')}
+            className="flex-1 px-2 py-1.5 rounded-lg text-xs font-medium transition-all hover:bg-white/5 text-gray-500"
+          >
+            <Table size={12} className="inline mr-1" />
+            Сцены
+          </button>
+          <button
+            onClick={() => setActiveView('stats')}
+            className="flex-1 px-2 py-1.5 rounded-lg text-xs font-medium transition-all bg-indigo-500/20 text-indigo-400"
+          >
+            <BarChart3 size={12} className="inline mr-1" />
+            Стат
+          </button>
+        </div>
+        <CharacterStats
+          characters={characterData}
+          totalScenes={scenes.length}
+          isDark={isDark}
+        />
+      </div>
     )
   }
 
