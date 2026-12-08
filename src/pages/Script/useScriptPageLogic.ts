@@ -133,7 +133,10 @@ export function useScriptPageLogic(opts?: { onBeforeSceneReorder?: (scriptId: st
       // заметки/маркеры других серий
       const validSceneIds = new Set<string>()
       st.scripts.forEach((s) => s.scenes?.forEach((sc) => validSceneIds.add(sc.id)))
-      const pruned = pruneDanglingSceneRefs({ script: scr, validSceneIds, notes: st.notes })
+      // pruneNotes:false — заметки не чистим автоматом (см. danglingSceneRefs):
+      // это пользовательский текст, а отображения заметок пока нет —
+      // мёртвая заметка безвредна, потерянная невосстановима
+      const pruned = pruneDanglingSceneRefs({ script: scr, validSceneIds, notes: st.notes, pruneNotes: false })
       if (!pruned.changed) return
       st.updateScript(scriptIdToPrune, {
         actMarkers: pruned.actMarkers,

@@ -32,6 +32,7 @@ import { safeGetDocument, safeGetWindow } from '../utils/env'
 import { createSearchPlugin } from './useScriptSearch'
 import { useMultiCursor } from './useMultiCursor'
 import { SCENE_NUMBER, bumpSceneNumber } from '../utils/sceneNumber'
+import { renumberSceneNumbers } from '../utils/sceneNumbering'
 
 // T-279: полный список типов шапки (9) — единый источник для детекта и автонумерации.
 // Точка после типа обязательна во всех паттернах («ИНТ» внутри «ИНТРИГА» не шапка).
@@ -912,6 +913,35 @@ export function useScriptEditorLogic(options: UseScriptEditorLogicOptions) {
         tr.setSelection(TextSelection.near(tr.doc.resolve(Math.min(inside, tr.doc.content.size))))
         return true
       }).run()
+
+      // T-341fix: «prev+1» дублирует номер следующей сцены (1,2,2,3) —
+      // прогоняем каноническую перенумерацию по всем шапкам, как это
+      // делают операции доски (renumberHeaders). Варианты/суффиксы
+      // («-ФБ», «.a», «(бывш)») сохраняет renumberSceneNumbers.
+      if (editor) {
+        const { state: s2 } = editor
+        const numRe = new RegExp(`^\\s*(${SCENE_NUMBER})\\.`)
+        const heads: Array<{ from: number; to: number; num: string }> = []
+        const nums: string[] = []
+        s2.doc.descendants((n, pos) => {
+          if (n.type.name !== 'sceneHeader') return
+          const text = n.textContent
+          const m = text.match(numRe)
+          if (!m) return
+          const start = pos + 1 + text.indexOf(m[1])
+          heads.push({ from: start, to: start + m[1].length, num: m[1] })
+          nums.push(m[1])
+        })
+        if (heads.length > 1) {
+          const isSer = projectTypeRef.current === 'serial' && currentSeriesRef.current > 0
+          const next = renumberSceneNumbers(nums, isSer, currentSeriesRef.current || 1)
+          const tr2 = s2.tr
+          for (let i = heads.length - 1; i >= 0; i--) {
+            if (next[i] !== heads[i].num) tr2.insertText(next[i], heads[i].from, heads[i].to)
+          }
+          if (tr2.docChanged) editor.view.dispatch(tr2)
+        }
+      }
       return true
     }
 

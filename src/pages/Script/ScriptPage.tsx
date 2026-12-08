@@ -889,10 +889,14 @@ export default function ScriptPage() {
       handleSceneReorder(fromIndex, toIndex)
       return
     }
-    // Соседи по месту вставки — ближайшие сцены с обычным днём (спец/УДАЛЕНА не границы)
-    const rest = scenes.filter((s) => s.id !== sc.id && !s.isOmitted)
-    const isOrd = (s: Scene) => s.storyDay?.kind === 'normal' && s.storyDay.value != null
-    const prev = rest.slice(0, toIndex).reverse().find(isOrd) ?? null
+    // Соседи по месту вставки — ближайшие сцены с обычным днём (спец/УДАЛЕНА не границы).
+    // toIndex — индекс в массиве БЕЗ перетаскиваемой сцены (как splice в
+    // handleSceneReorder): omitted-сцены сохраняем для выравнивания позиций
+    // и отсекаем только при поиске соседей — иначе под omitted
+    // смотрел не на тех соседей.
+    const rest = scenes.filter((s) => s.id !== sc.id)
+    const isOrd = (s: Scene) => !s.isOmitted && s.storyDay?.kind === 'normal' && s.storyDay.value != null
+    const prev = [...rest.slice(0, toIndex)].reverse().find(isOrd) ?? null
     const next = rest.slice(toIndex).find(isOrd) ?? null
     const analysis = analyzeSceneMove(sc, prev, next)
     if (analysis.fits) handleSceneReorder(fromIndex, toIndex)

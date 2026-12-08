@@ -49,27 +49,51 @@ export function useScriptSearch(editor: Editor | null) {
       const found: SearchMatch[] = []
       const { doc } = editor.state
 
-      // T-336: итерируем ТЕКСТОВЫЕ узлы, а не textContent блока —
-      // pos текстового узла уже учитывает hardBreak/инлайн-ноды,
-      // поэтому позиции не «плывут» после Shift+Enter.
-      doc.descendants((node, pos, parent) => {
-        if (!node.isText || !node.text) return
-        const blockType = parent?.type.name || ''
-        if (!SEARCHABLE_BLOCKS.has(blockType)) return
-        if (f.length > 0 && !f.includes(blockType as SearchBlockType)) return
+      // T-336: итерируем текстовые БЛОКИ и собираем inline-текст
+      // соседних text-узлов в «прогоны»: pos текстового узла уже
+      // учитывает hardBreak/инлайн-ноды, поэтому позиции не «плывут».
+      // T-336fix: соседние text-узлы (граница bold/italic — не нода)
+      // склеиваются в один прогон → совпадение на стыке марок
+      // («ИВАН» где «ИВ» жирное) снова находится; hardBreak — атом,
+      // разрывает прогон (как и раньше — через границу строки не ищем).
+      doc.descendants((node, pos) => {
+        const blockType = node.type.name
+        if (!node.isBlock || !SEARCHABLE_BLOCKS.has(blockType)) return
+        if (f.length > 0 && !f.includes(blockType as SearchBlockType)) return false
 
-        const lowerText = node.text.toLowerCase()
-        let idx = lowerText.indexOf(lowerQuery)
-
-        while (idx !== -1) {
-          found.push({
-            from: pos + idx,
-            to: pos + idx + q.length,
-            text: node.text.slice(idx, idx + q.length),
-            blockType,
-          })
-          idx = lowerText.indexOf(lowerQuery, idx + 1)
+        let runText = ''
+        let runStart = -1
+        let runEnd = -1
+        const flush = () => {
+          if (runStart < 0) return
+          const lowerRun = runText.toLowerCase()
+          let idx = lowerRun.indexOf(lowerQuery)
+          while (idx !== -1) {
+            found.push({
+              from: runStart + idx,
+              to: runStart + idx + q.length,
+              text: runText.slice(idx, idx + q.length),
+              blockType,
+            })
+            idx = lowerRun.indexOf(lowerQuery, idx + 1)
+          }
+          runText = ''
+          runStart = -1
+          runEnd = -1
         }
+
+        node.forEach((child, offset) => {
+          const cpos = pos + 1 + offset
+          if (child.isText && child.text) {
+            if (runStart >= 0 && cpos === runEnd) runText += child.text
+            else { flush(); runText = child.text; runStart = cpos }
+            runEnd = cpos + child.text.length
+          } else {
+            flush()
+          }
+        })
+        flush()
+        return false
       })
 
       setMatches(found)

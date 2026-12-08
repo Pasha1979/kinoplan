@@ -175,4 +175,21 @@ describe('parseScreenplayText — регрессии аудита-5 (T-326)', ()
     const blocks = parseScreenplayText("1. ИНТ. КВАРТИРА — ДЕНЬ\nD'ARTAGNAN")
     expect(blocks.some((b) => b.type === 'sceneCast' && b.content.includes('ARTAGNAN'))).toBe(true)
   })
+
+  it('короткое caps-действие «ОН УШЁЛ.» не вклеивается в шапку', () => {
+    const blocks = parseScreenplayText('1. ИНТ. КВАРТИРА — ДЕНЬ\nОН УШЁЛ.')
+    expect(blocks[0]).toEqual({ type: 'sceneHeader', content: '1. ИНТ. КВАРТИРА — ДЕНЬ' })
+    expect(blocks[1]?.type).toBe('sceneAction')
+  })
+
+  it('строка с закрывающей кавычкой не вклеивается в шапку', () => {
+    const blocks = parseScreenplayText('1. ИНТ. КВАРТИРА — ДЕНЬ\nОН ГОВОРИТ: «ПРИВЕТ»')
+    expect(blocks[0]).toEqual({ type: 'sceneHeader', content: '1. ИНТ. КВАРТИРА — ДЕНЬ' })
+    expect(blocks[1]?.type).not.toBe('sceneHeader')
+  })
+
+  it('caps-аббревиатура без пробелов «КПП.» остаётся продолжением шапки', () => {
+    const blocks = parseScreenplayText('15-1. ИНТ. ДОМ. НОЧЬ\nКПП.')
+    expect(blocks[0].content).toContain('КПП.')
+  })
 })

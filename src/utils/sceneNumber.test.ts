@@ -39,4 +39,11 @@ describe('bumpSceneNumber', () => {
     expect(bumpSceneNumber('3', 3)).toBe('6')
     expect(bumpSceneNumber('5-А', 2)).toBe('5-В')
   })
+  it('канонический алфавит LETTERS (без Й/О/Ъ/Ы/Ь) и границы', () => {
+    expect(bumpSceneNumber('5-И')).toBe('5-К')   // не '5-Й'
+    expect(bumpSceneNumber('5-Н')).toBe('5-П')   // не '5-О'
+    expect(bumpSceneNumber('5-Щ')).toBe('5-Э')   // не '5-Ъ'
+    expect(bumpSceneNumber('5-Я')).toBe('5-А2')  // перенос, не '5-а'
+    expect(bumpSceneNumber('5-Z')).toBe('5-A2')  // латиница: перенос как у кириллицы
+  })
 })

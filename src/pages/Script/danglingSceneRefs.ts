@@ -20,6 +20,11 @@ export interface DanglingRefsInput {
   /** id сцен, существующих хотя бы в одном скрипте проекта */
   validSceneIds: Set<string>
   notes: ScriptNote[]
+  /** T-329fix: автo-чистка заметок выключена — ScriptNote это
+   *  пользовательский текст, а UI заметок ещё placeholder: мёртвая
+   *  заметка безвредна (не отображается), потерянная — невосстановима.
+   *  Структурные ссылки (маркеры/связи/группы) чистим всегда. */
+  pruneNotes?: boolean
 }
 
 export interface DanglingRefsOutput {
@@ -58,8 +63,9 @@ export function pruneDanglingSceneRefs(input: DanglingRefsInput): DanglingRefsOu
     (nextGroups?.length !== sceneGroups.length ||
       sceneGroups.some((g, i) => !sameIds(g.sceneIds, nextGroups?.[i]?.sceneIds)))
 
-  const nextNotes = notes.filter((n) => valid.has(n.sceneId))
-  const notesChanged = nextNotes.length !== notes.length
+  const doPruneNotes = input.pruneNotes !== false
+  const nextNotes = doPruneNotes ? notes.filter((n) => valid.has(n.sceneId)) : notes
+  const notesChanged = doPruneNotes && nextNotes.length !== notes.length
 
   return {
     actMarkers: nextMarkers,

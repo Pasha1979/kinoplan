@@ -7,6 +7,8 @@
  * Грязная реальность: «1-2 4 -1» (пробелы), «1-14 + 1-15» (комбинированный),
  * «14-42-БОБ», «1.a» — сегмент через -/+ любые букво-цифры, либо пробел+цифры.
  */
+import { LETTERS } from './sceneNumbering'
+
 export const SCENE_NUMBER = '[0-9]+(?:\\s*[-+]\\s*[0-9A-Za-zА-Яа-яЁё]+|\\s+[0-9]+)*(?:\\.[A-Za-zА-Яа-яЁё]+)?(?:\\s*\\([^)]*\\))?'
 
 /**
@@ -15,6 +17,23 @@ export const SCENE_NUMBER = '[0-9]+(?:\\s*[-+]\\s*[0-9A-Za-zА-Яа-яЁё]+|\\s
  * «1.a»→«1.b». Инкрементится последний числовой сегмент;
  * суффикс-литера из одной буквы инкрементится как буква.
  */
+// Следующая литера по каноническому алфавиту сцен (LETTERS без Й/О/Ъ/Ы/Ь).
+// Переполнение — «А2», как letterAt в sceneNumbering. Регистр сохраняется.
+const LATIN = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
+function bumpLetter(ch: string): string | null {
+  const up = ch.toUpperCase()
+  const lower = ch !== up
+  let next: string | null = null
+  const ci = LETTERS.indexOf(up)
+  if (ci >= 0) next = ci + 1 < LETTERS.length ? LETTERS[ci + 1] : `${LETTERS[0]}2`
+  else {
+    const li = LATIN.indexOf(up)
+    if (li >= 0) next = li + 1 < LATIN.length ? LATIN[li + 1] : `${LATIN[0]}2`
+  }
+  if (!next) return null
+  return lower ? next.toLowerCase() : next
+}
+
 export function bumpSceneNumber(num: string, offset = 1): string {
   const m = num.match(/^(.*\D)?(\d+)(\D*)$/)
   if (!m) return num
@@ -23,15 +42,14 @@ export function bumpSceneNumber(num: string, offset = 1): string {
   const suffix = m[3] || ''
   const lit = suffix.match(/^([-+.])([А-ЯA-ZА-Яа-яёA-Za-z])$/)
   if (lit) {
-    const ch = lit[2]
-    const lower = ch === ch.toLowerCase() && ch !== ch.toUpperCase()
-    const code = (lower ? ch.toUpperCase() : ch).charCodeAt(0)
-    const isUpperAlpha = (code >= 65 && code <= 90) || (code >= 0x410 && code <= 0x42f)
-    if (isUpperAlpha) {
-      let next = String.fromCharCode(code + offset)
-      if (lower) next = next.toLowerCase()
-      return `${prefix}${digits}${lit[1]}${next}`
+    // offset>1 для литер — редкость; идём по алфавиту offset раз
+    let cur = lit[2]
+    for (let i = 0; i < offset; i++) {
+      const n = bumpLetter(cur)
+      if (!n) break
+      cur = n
     }
+    if (cur !== lit[2]) return `${prefix}${digits}${lit[1]}${cur}`
   }
   return `${prefix}${parseInt(digits, 10) + offset}${suffix}`
 }

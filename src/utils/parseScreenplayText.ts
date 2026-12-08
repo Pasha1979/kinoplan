@@ -32,6 +32,8 @@ const TRANSITION_PATTERN = /^(РАССВЕТ|ЗАТЕМНЕНИЕ|ПЕРЕХОД
 /** T-325: строка с финальной пунктуацией — предложение/ремарка, не имя.
  *  Без этого CAPS-строка действия «МУЖЧИНА В ЧЁРНОМ.» становилась персонажем. */
 const END_PUNCT_RE = /[.!?…:;]\s*$/
+// Закрывающая кавычка на конце — реплика/действие, не продолжение шапки
+const END_QUOTE_RE = /[»"']\s*$/
 
 /** Проверяет, является ли строка именем персонажа */
 function isCharacterName(line: string): boolean {
@@ -142,8 +144,11 @@ export function parseScreenplayText(text: string): ScreenplayBlock[] {
       // CAPS-имена («ОСИНА») — это cast, не продолжение шапки.
       const looksLikeHeaderContinuation =
         /^[\s—–-]*(ДЕНЬ|НОЧЬ|УТРО|ВЕЧЕР|РАССВЕТ|ЗАКАТ|ПОЛДЕНЬ|ПОЛНОЧЬ)\b/i.test(trimmed) ||
-        (!END_PUNCT_RE.test(trimmed) && /[.»]/.test(trimmed)) ||
-        (trimmed === trimmed.toUpperCase() && trimmed.endsWith('.') && trimmed.length <= 12)
+        // «ДОМ. КВ.5» — точка внутри, но строка не кончается пунктуацией/кавычкой
+        (!END_PUNCT_RE.test(trimmed) && !END_QUOTE_RE.test(trimmed) && /[.»]/.test(trimmed)) ||
+        // «КПП.»/«С.Ш.» — caps-аббревиатура БЕЗ пробелов; «ОН УШЁЛ.» —
+        // короткое caps-действие с пробелами, в шапку не вклеиваем
+        (trimmed === trimmed.toUpperCase() && trimmed.endsWith('.') && trimmed.length <= 12 && !/\s/.test(trimmed))
       if (looksLikeHeaderContinuation && trimmed.length < 60) {
         const lastBlock = blocks[blocks.length - 1]
         if (lastBlock && lastBlock.type === 'sceneHeader') {
