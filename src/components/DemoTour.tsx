@@ -111,11 +111,13 @@ export default function DemoTour({ steps, currentTab, onTabChange, onClose, isDa
   const border = isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.08)'
 
   return (
-    <div className="fixed inset-0 z-[10000]" data-testid="demo-tour">
+    <div className="fixed inset-0 z-[10000] pointer-events-none" data-testid="demo-tour">
       {/* Блокер кликов по странице — на интерактивных шагах область цели
-          остаётся свободной (дим собирается из 4 прямоугольников вокруг неё) */}
+          остаётся свободной (дим собирается из 4 прямоугольников вокруг неё).
+          pointer-events-auto обязателен: корень pointer-events-none,
+          иначе клики проходили бы и сквозь дим */}
       {(!rect || !step.interactive) && (
-        <div className="absolute inset-0" style={{ background: 'transparent' }} />
+        <div className="absolute inset-0" style={{ background: 'transparent', pointerEvents: 'auto' }} />
       )}
 
       {/* Прожектор: вырезка вокруг цели */}
@@ -141,7 +143,7 @@ export default function DemoTour({ steps, currentTab, onTabChange, onClose, isDa
             const y1 = rect.top - PAD
             const x2 = rect.right + PAD
             const y2 = rect.bottom + PAD
-            const dim = { position: 'absolute' as const, background: 'rgba(0,0,0,0.62)' }
+            const dim = { position: 'absolute' as const, background: 'rgba(0,0,0,0.62)', pointerEvents: 'auto' as const }
             return (
               <>
                 <div style={{ ...dim, left: 0, top: 0, width: vw, height: Math.max(0, y1) }} />
@@ -154,7 +156,7 @@ export default function DemoTour({ steps, currentTab, onTabChange, onClose, isDa
         </>
       )}
       {!rect && (
-        <div className="absolute inset-0" style={{ background: 'rgba(0,0,0,0.62)' }} />
+        <div className="absolute inset-0" style={{ background: 'rgba(0,0,0,0.62)', pointerEvents: 'auto' }} />
       )}
 
       {/* Карточка подсказки */}
@@ -169,6 +171,7 @@ export default function DemoTour({ steps, currentTab, onTabChange, onClose, isDa
           border: `1px solid ${border}`,
           padding: '16px 18px',
           zIndex: 1,
+          pointerEvents: 'auto',
         }}
       >
         <div className="flex items-start justify-between gap-3 mb-1">
