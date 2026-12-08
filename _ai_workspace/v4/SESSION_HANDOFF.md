@@ -1,10 +1,10 @@
-# HANDOFF (автоген) · 2026-12-08 · `fix/audit-5` · 0140113 chore(brain): sync в конце сессии — аудит-
+# HANDOFF (автоген) · 2026-12-08 · `main` · 77b819b T-326/327/328: React-warning при навигации
 
 Сделано:
+- 77b819b T-326/327/328: React-warning при навигации, DOCX-отс
+- 5af502c chore(brain): handoff после sync
 - 0140113 chore(brain): sync в конце сессии — аудит-5 на прове
 - 9b9c77e Аудит-5: 4 критических + механики сценария по внешне
-- 58fed30 chore(brain): sync в конце сессии — аудит-4 влит в m
-- e3a6f32 chore(brain): handoff/checkpoint после мержа-волны
 
 Дальше:
 1. ✅ Критические: error-стор partialize · отмена импорта (cancel) · UUID-
