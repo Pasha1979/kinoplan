@@ -41,6 +41,27 @@ function fmtDuration(sec: number): string {
   return `${m}:${String(s).padStart(2, '0')}`
 }
 
+// T-350: кнопка тулбара — модульный компонент (inner-component
+// пересоздавался каждый рендер → ремоунт кнопок и потеря фокуса)
+function ToolbarBtn({ active, title, onClick, color, children }: { active?: boolean; title: string; onClick: () => void; color: string; children: React.ReactNode }) {
+  return (
+    <button
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={onClick}
+      title={title}
+      className="flex items-center justify-center rounded-md transition-all"
+      style={{
+        width: 26, height: 26,
+        background: active ? 'rgba(251,146,60,0.25)' : 'transparent',
+        color: active ? '#fb923c' : color,
+        border: active ? '1px solid rgba(251,146,60,0.4)' : '1px solid transparent',
+      }}
+    >
+      {children}
+    </button>
+  )
+}
+
 // Клавиши как в основном редакторе: Enter создаёт блок следующего типа
 const EnterFlow = Extension.create({
   name: 'sceneEnterFlow',
@@ -151,40 +172,23 @@ export function SceneTextEditor({ initialHtml, sceneNumber, scriptFormat, isDark
 
   const save = () => { if (editor) onSaveHtml?.(editor.getHTML()) }
 
-  const TBtn = ({ active, title, onClick, children }: { active?: boolean; title: string; onClick: () => void; children: React.ReactNode }) => (
-    <button
-      onMouseDown={(e) => e.preventDefault()}
-      onClick={onClick}
-      title={title}
-      className="flex items-center justify-center rounded-md transition-all"
-      style={{
-        width: 26, height: 26,
-        background: active ? 'rgba(251,146,60,0.25)' : 'transparent',
-        color: active ? '#fb923c' : textSecondary,
-        border: active ? '1px solid rgba(251,146,60,0.4)' : '1px solid transparent',
-      }}
-    >
-      {children}
-    </button>
-  )
-
   return (
     <div>
       <div className="flex items-center justify-between mb-1.5">
         <div className="text-[10px] font-bold" style={{ color: textSecondary }}>ТЕКСТ СЦЕНЫ</div>
         <div className="flex items-center gap-0.5">
-          <TBtn title="Жирный" active={editor?.isActive('bold')} onClick={() => editor?.chain().focus().toggleBold().run()}><Bold size={12} /></TBtn>
-          <TBtn title="Курсив" active={editor?.isActive('italic')} onClick={() => editor?.chain().focus().toggleItalic().run()}><Italic size={12} /></TBtn>
-          <TBtn title="Подчёркнутый" active={editor?.isActive('underline')} onClick={() => editor?.chain().focus().toggleUnderline().run()}><Underline size={12} /></TBtn>
-          <TBtn title="Зачёркнутый" active={editor?.isActive('strike')} onClick={() => editor?.chain().focus().toggleStrike().run()}><Strikethrough size={12} /></TBtn>
+          <ToolbarBtn color={textSecondary} title="Жирный" active={editor?.isActive('bold')} onClick={() => editor?.chain().focus().toggleBold().run()}><Bold size={12} /></ToolbarBtn>
+          <ToolbarBtn color={textSecondary} title="Курсив" active={editor?.isActive('italic')} onClick={() => editor?.chain().focus().toggleItalic().run()}><Italic size={12} /></ToolbarBtn>
+          <ToolbarBtn color={textSecondary} title="Подчёркнутый" active={editor?.isActive('underline')} onClick={() => editor?.chain().focus().toggleUnderline().run()}><Underline size={12} /></ToolbarBtn>
+          <ToolbarBtn color={textSecondary} title="Зачёркнутый" active={editor?.isActive('strike')} onClick={() => editor?.chain().focus().toggleStrike().run()}><Strikethrough size={12} /></ToolbarBtn>
           <span style={{ width: 6 }} />
-          <TBtn title="Первая заглавная" onClick={() => transformCase('cap')}><span className="text-[10px] font-bold">Аа</span></TBtn>
-          <TBtn title="ВСЕ ЗАГЛАВНЫЕ" onClick={() => transformCase('upper')}><span className="text-[10px] font-bold">АА</span></TBtn>
-          <TBtn title="все прописные" onClick={() => transformCase('lower')}><span className="text-[10px] font-bold">аа</span></TBtn>
+          <ToolbarBtn color={textSecondary} title="Первая заглавная" onClick={() => transformCase('cap')}><span className="text-[10px] font-bold">Аа</span></ToolbarBtn>
+          <ToolbarBtn color={textSecondary} title="ВСЕ ЗАГЛАВНЫЕ" onClick={() => transformCase('upper')}><span className="text-[10px] font-bold">АА</span></ToolbarBtn>
+          <ToolbarBtn color={textSecondary} title="все прописные" onClick={() => transformCase('lower')}><span className="text-[10px] font-bold">аа</span></ToolbarBtn>
           <span style={{ width: 6 }} />
-          <TBtn title="Отменить" onClick={() => editor?.commands.undo()}><Undo2 size={12} /></TBtn>
-          <TBtn title="Авто-исправить форматирование" onClick={autoFix}><Wand2 size={12} /></TBtn>
-          <TBtn title="Сохранить сцену" onClick={save}><Save size={12} /></TBtn>
+          <ToolbarBtn color={textSecondary} title="Отменить" onClick={() => editor?.commands.undo()}><Undo2 size={12} /></ToolbarBtn>
+          <ToolbarBtn color={textSecondary} title="Авто-исправить форматирование" onClick={autoFix}><Wand2 size={12} /></ToolbarBtn>
+          <ToolbarBtn color={textSecondary} title="Сохранить сцену" onClick={save}><Save size={12} /></ToolbarBtn>
         </div>
       </div>
       <div

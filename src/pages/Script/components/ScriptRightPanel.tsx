@@ -25,6 +25,33 @@ import { Layers } from 'lucide-react'
 
 export type { ValidationIssue }
 
+// T-350: placeholder-вкладка — модульный компонент (inner-component
+// пересоздавался каждый рендер → ремоунт)
+function PlaceholderTab({ icon, title, isDark, textPrimary, textSecondary }: { icon: React.ReactNode; title: string; isDark: boolean; textPrimary: string; textSecondary: string }) {
+  return (
+    <div className="flex-1 flex items-center justify-center px-4">
+      <div className="text-center">
+        <div
+          className="w-12 h-12 rounded-xl mx-auto mb-3 flex items-center justify-center"
+          style={{
+            background: isDark
+              ? 'rgba(99,102,241,0.1)'
+              : 'rgba(99,102,241,0.05)',
+          }}
+        >
+          {icon}
+        </div>
+        <p className="text-sm font-medium mb-1" style={{ color: textPrimary }}>
+          {title}
+        </p>
+        <p className="text-xs" style={{ color: textSecondary }}>
+          В разработке
+        </p>
+      </div>
+    </div>
+  )
+}
+
 /* ── Severity helpers (module-level — чистые) ── */
 const severityColor = (s: ErrorSeverity) => {
   switch (s) {
@@ -466,30 +493,6 @@ function ScriptRightPanel({
     )
   }
 
-  /* ── Placeholder tabs ── */
-  const PlaceholderTab = ({ icon, title }: { icon: React.ReactNode; title: string }) => (
-    <div className="flex-1 flex items-center justify-center px-4">
-      <div className="text-center">
-        <div
-          className="w-12 h-12 rounded-xl mx-auto mb-3 flex items-center justify-center"
-          style={{
-            background: isDark
-              ? 'rgba(99,102,241,0.1)'
-              : 'rgba(99,102,241,0.05)',
-          }}
-        >
-          {icon}
-        </div>
-        <p className="text-sm font-medium mb-1" style={{ color: textPrimary }}>
-          {title}
-        </p>
-        <p className="text-xs" style={{ color: textSecondary }}>
-          В разработке
-        </p>
-      </div>
-    </div>
-  )
-
   /* ───────────────────────────────────────────────────────────── */
   /*  Render                                                       */
   /* ───────────────────────────────────────────────────────────── */
@@ -710,6 +713,9 @@ function ScriptRightPanel({
         <PlaceholderTab
           icon={<StickyNote size={24} style={{ color: isDark ? '#818cf8' : '#6366f1' }} />}
           title="Заметки к сцене"
+          isDark={isDark}
+          textPrimary={textPrimary}
+          textSecondary={textSecondary}
         />
       )}
 
@@ -718,6 +724,9 @@ function ScriptRightPanel({
         <PlaceholderTab
           icon={<GitBranch size={24} style={{ color: isDark ? '#818cf8' : '#6366f1' }} />}
           title="Версии сценария"
+          isDark={isDark}
+          textPrimary={textPrimary}
+          textSecondary={textSecondary}
         />
       )}
 

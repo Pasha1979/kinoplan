@@ -62,6 +62,34 @@ interface DevelopmentViewProps {
 const uid = () => `dev-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`
 const emptyDev: ProjectDevelopment = { characters: [], locations: [], synopsis: {}, folders: [] }
 
+// T-350: закладка «картотеки» — модульный компонент (inner-component
+// пересоздавался каждый рендер → ремоунт табов)
+function DevSubTab({ active, onClick, icon, label, color, panelBg, border }: {
+  active: boolean; onClick: () => void; icon: React.ReactNode; label: string
+  color: string; panelBg: string; border: string
+}) {
+  return (
+    <button
+      onClick={onClick}
+      className="flex items-center gap-2 text-sm font-medium transition-all relative"
+      style={{
+        padding: '11px 22px',
+        color: active ? '#fb923c' : color,
+        background: active ? panelBg : 'transparent',
+        borderTopLeftRadius: 10,
+        borderTopRightRadius: 10,
+        border: `1px solid ${active ? border : 'transparent'}`,
+        borderBottom: 'none',
+        marginBottom: -1,
+        zIndex: active ? 1 : 0,
+        fontWeight: active ? 600 : 500,
+      }}
+    >
+      {icon}{label}
+    </button>
+  )
+}
+
 function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development, onDevelopmentChange, onSceneClick, contentsByEpisode = {}, scriptFormat = 'russian', onSaveSceneHtml, onMergeCharacters, onMergeLocations, onRenameCharacter, onRenameLocation, onDeleteCharacter, onDeleteLocation }: DevelopmentViewProps) {
   const [tab, setTab] = useState<'chars' | 'locs' | 'synopsis' | 'episodes'>('chars')
   const [editChar, setEditChar] = useState<DevCharacter | 'new' | null>(null)
@@ -293,30 +321,8 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
     setDragItemId(null)
   }
 
-  // Закладка в стиле картотеки: активная «срастается» с панелью контента
-  const SubTab = ({ k, icon, label }: { k: typeof tab; icon: React.ReactNode; label: string }) => {
-    const active = tab === k
-    return (
-      <button
-        onClick={() => { setTab(k); setFolderFilter('all'); setMergeSource(null); setMergeConfirm(null) }}
-        className="flex items-center gap-2 text-sm font-medium transition-all relative"
-        style={{
-          padding: '11px 22px',
-          color: active ? '#fb923c' : textSecondary,
-          background: active ? panelBg : 'transparent',
-          borderTopLeftRadius: 10,
-          borderTopRightRadius: 10,
-          border: `1px solid ${active ? border : 'transparent'}`,
-          borderBottom: 'none',
-          marginBottom: -1,
-          zIndex: active ? 1 : 0,
-          fontWeight: active ? 600 : 500,
-        }}
-      >
-        {icon}{label}
-      </button>
-    )
-  }
+  // T-350: выбор вкладки — единый обработчик для DevSubTab
+  const selectTab = (k: typeof tab) => { setTab(k); setFolderFilter('all'); setMergeSource(null); setMergeConfirm(null) }
 
   const isContentTab = tab === 'chars' || tab === 'locs'
   const panelBg = isDark ? 'rgba(255,255,255,0.03)' : '#ffffff'
@@ -330,10 +336,10 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
 
           {/* Закладки — язычки картотеки, активная срастается с панелью */}
           <div className="flex items-end gap-0.5 px-2">
-            <SubTab k="chars" icon={<Users size={15} />} label="Персонажи" />
-            <SubTab k="locs" icon={<MapPin size={15} />} label="Локации" />
-            <SubTab k="synopsis" icon={<FileText size={15} />} label="Синопсис" />
-            <SubTab k="episodes" icon={<ListTree size={15} />} label="Посерийник" />
+            <DevSubTab active={tab === 'chars'} onClick={() => selectTab('chars')} icon={<Users size={15} />} label="Персонажи" color={textSecondary} panelBg={panelBg} border={border} />
+            <DevSubTab active={tab === 'locs'} onClick={() => selectTab('locs')} icon={<MapPin size={15} />} label="Локации" color={textSecondary} panelBg={panelBg} border={border} />
+            <DevSubTab active={tab === 'synopsis'} onClick={() => selectTab('synopsis')} icon={<FileText size={15} />} label="Синопсис" color={textSecondary} panelBg={panelBg} border={border} />
+            <DevSubTab active={tab === 'episodes'} onClick={() => selectTab('episodes')} icon={<ListTree size={15} />} label="Посерийник" color={textSecondary} panelBg={panelBg} border={border} />
           </div>
           <div className="rounded-b-xl rounded-tr-xl p-4 space-y-5"
             style={{ background: panelBg, border: `1px solid ${border}` }}>
@@ -1250,11 +1256,14 @@ function Empty({ text, isDark }: { text: string; isDark: boolean }) {
 }
 
 /* ── Вкладка Синопсис ── */
-function SynopsisTab({ syn, onChange, isDark, textPrimary, textSecondary, fieldBg, border }: {
-  syn: DevSynopsis; onChange: (s: DevSynopsis) => void;
+// T-350: карточка поля синопсиса — модульный компонент (inner F
+// пересоздавался каждый рендер → textarea теряла фокус на каждый символ)
+function SynopsisField({ label, hint, field, rows, syn, onChange, isDark, textPrimary, textSecondary, fieldBg, border }: {
+  label: string; hint?: string; field: keyof DevSynopsis; rows: number
+  syn: DevSynopsis; onChange: (s: DevSynopsis) => void
   isDark: boolean; textPrimary: string; textSecondary: string; fieldBg: string; border: string
 }) {
-  const F = ({ label, hint, field, rows }: { label: string; hint?: string; field: keyof DevSynopsis; rows: number }) => (
+  return (
     <div className="rounded-xl p-4" style={{ background: isDark ? '#13132a' : '#fff', border: `1px solid ${border}` }}>
       <div className="flex items-baseline gap-2 mb-1">
         <div className="text-[10px] font-bold" style={{ color: '#fb923c' }}>{label}</div>
@@ -1270,16 +1279,43 @@ function SynopsisTab({ syn, onChange, isDark, textPrimary, textSecondary, fieldB
       />
     </div>
   )
+}
+
+function SynopsisTab({ syn, onChange, isDark, textPrimary, textSecondary, fieldBg, border }: {
+  syn: DevSynopsis; onChange: (s: DevSynopsis) => void;
+  isDark: boolean; textPrimary: string; textSecondary: string; fieldBg: string; border: string
+}) {
+  const fieldProps = { syn, onChange, isDark, textPrimary, textSecondary, fieldBg, border }
   return (
     <div className="space-y-4">
-      <F label="ЛОГЛАЙН" hint="герой + желание + препятствие — одно предложение" field="logline" rows={2} />
-      <F label="СИНОПСИС" hint="краткое содержание — 1 абзац" field="synopsis" rows={5} />
-      <F label="ЗАМЕТКИ" hint="мир, темы, тон, референсы" field="notes" rows={6} />
+      <SynopsisField label="ЛОГЛАЙН" hint="герой + желание + препятствие — одно предложение" field="logline" rows={2} {...fieldProps} />
+      <SynopsisField label="СИНОПСИС" hint="краткое содержание — 1 абзац" field="synopsis" rows={5} {...fieldProps} />
+      <SynopsisField label="ЗАМЕТКИ" hint="мир, темы, тон, референсы" field="notes" rows={6} {...fieldProps} />
     </div>
   )
 }
 
 /* ── Модал персонажа — расширенная ── */
+// T-350: поле и разделитель модалки персонажа — модульные компоненты
+// (inner F/S пересоздавались каждый рендер → инпуты теряли фокус)
+function CharField({ label, color, children }: { label: string; color: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <div className="text-[11px] font-semibold mb-1.5" style={{ color }}>{label}</div>
+      {children}
+    </div>
+  )
+}
+
+function CharDivider({ l }: { l: string }) {
+  return (
+    <div className="flex items-center gap-2 pt-1">
+      <span className="text-[10px] font-bold tracking-widest" style={{ color: '#fb923c' }}>{l}</span>
+      <div className="flex-1 h-px" style={{ background: 'rgba(249,115,22,0.25)' }} />
+    </div>
+  )
+}
+
 function CharModal({ char, isNew, isSerial, episodesCount, isDark, scenes, charSceneIds, allCharacters, onClose, onSave, onDelete, onShowScenes }: {
   char: DevCharacter; isNew: boolean; isSerial?: boolean; episodesCount?: number; isDark: boolean
   scenes: Array<Scene & { _episode?: number }>
@@ -1315,19 +1351,6 @@ function CharModal({ char, isNew, isSerial, episodesCount, isDark, scenes, charS
   const durTotal = charScenes.reduce((a, s) => a + (s.manualDuration ?? s.duration ?? 0), 0)
   const firstScene = charScenes[0]
 
-  const F = ({ label, children }: { label: string; children: React.ReactNode }) => (
-    <div>
-      <div className="text-[11px] font-semibold mb-1.5" style={{ color: textSecondary }}>{label}</div>
-      {children}
-    </div>
-  )
-  const S = ({ l }: { l: string }) => (
-    <div className="flex items-center gap-2 pt-1">
-      <span className="text-[10px] font-bold tracking-widest" style={{ color: '#fb923c' }}>{l}</span>
-      <div className="flex-1 h-px" style={{ background: 'rgba(249,115,22,0.25)' }} />
-    </div>
-  )
-
   return (
     <div className="fixed inset-0 z-[70] flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.65)', backdropFilter: 'blur(2px)' }} onClick={onClose}>
       <div
@@ -1344,21 +1367,21 @@ function CharModal({ char, isNew, isSerial, episodesCount, isDark, scenes, charS
         <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5">
           {/* Имя + тип + серия */}
           <div className="grid grid-cols-3 gap-4">
-            <F label="ИМЯ">
+            <CharField color={textSecondary} label="ИМЯ">
               <input value={name} onChange={(e) => setName(e.target.value.toUpperCase())} placeholder="ИВАН"
                 className="w-full rounded-lg px-3 py-2 text-sm outline-none font-bold"
                 style={{ background: fieldBg, border: `1px solid ${border}`, color: textPrimary }} />
-            </F>
-            <F label="ТИП">
+            </CharField>
+            <CharField color={textSecondary} label="ТИП">
               <DevSelect
                 value={type}
                 onChange={(v) => setType(v as DevCharacterType)}
                 isDark={isDark}
                 options={Object.entries(CHAR_TYPES).map(([v, t]) => ({ v, l: t.l }))}
               />
-            </F>
+            </CharField>
             {isSerial ? (
-              <F label="СЕРИЯ">
+              <CharField color={textSecondary} label="СЕРИЯ">
                 <DevSelect
                   value={ep === '' ? '' : String(ep)}
                   onChange={(v) => setEp(v === '' ? '' : Number(v))}
@@ -1368,7 +1391,7 @@ function CharModal({ char, isNew, isSerial, episodesCount, isDark, scenes, charS
                     ...Array.from({ length: episodesCount || 8 }, (_, i) => ({ v: String(i + 1), l: `Серия ${i + 1}` })),
                   ]}
                 />
-              </F>
+              </CharField>
             ) : <div />}
           </div>
 
@@ -1391,63 +1414,63 @@ function CharModal({ char, isNew, isSerial, episodesCount, isDark, scenes, charS
           )}
 
           {/* Биография */}
-          <S l="БИОГРАФИЯ" />
+          <CharDivider l="БИОГРАФИЯ" />
           <div className="grid grid-cols-2 gap-4">
-            <F label="ВОЗРАСТ">
+            <CharField color={textSecondary} label="ВОЗРАСТ">
               <input value={age} onChange={(e) => setAge(e.target.value)} placeholder="35"
                 className="w-full rounded-lg px-3 py-2.5 text-[13px] outline-none" style={{ background: fieldBg, border: `1px solid ${border}`, color: textPrimary }} />
-            </F>
-            <F label="ПРОФЕССИЯ">
+            </CharField>
+            <CharField color={textSecondary} label="ПРОФЕССИЯ">
               <input value={profession} onChange={(e) => setProfession(e.target.value)} placeholder="Следователь"
                 className="w-full rounded-lg px-3 py-2.5 text-[13px] outline-none" style={{ background: fieldBg, border: `1px solid ${border}`, color: textPrimary }} />
-            </F>
-            <F label="ВНЕШНОСТЬ">
+            </CharField>
+            <CharField color={textSecondary} label="ВНЕШНОСТЬ">
               <input value={appearance} onChange={(e) => setAppearance(e.target.value)} placeholder="Высокий, шрам…"
                 className="w-full rounded-lg px-3 py-2.5 text-[13px] outline-none" style={{ background: fieldBg, border: `1px solid ${border}`, color: textPrimary }} />
-            </F>
-            <F label="ХАРАКТЕР">
+            </CharField>
+            <CharField color={textSecondary} label="ХАРАКТЕР">
               <input value={temperament} onChange={(e) => setTemperament(e.target.value)} placeholder="Вспыльчивый, циничный…"
                 className="w-full rounded-lg px-3 py-2.5 text-[13px] outline-none" style={{ background: fieldBg, border: `1px solid ${border}`, color: textPrimary }} />
-            </F>
+            </CharField>
           </div>
-          <F label="ПРОТОТИП / РЕФЕРЕНС">
+          <CharField color={textSecondary} label="ПРОТОТИП / РЕФЕРЕНС">
             <input value={prototype} onChange={(e) => setPrototype(e.target.value)} placeholder="Реальный человек или актёр на взгляд…"
               className="w-full rounded-lg px-3 py-2.5 text-[13px] outline-none" style={{ background: fieldBg, border: `1px solid ${border}`, color: textPrimary }} />
-          </F>
+          </CharField>
 
-          <F label="ОПИСАНИЕ">
+          <CharField color={textSecondary} label="ОПИСАНИЕ">
             <textarea value={desc} onChange={(e) => setDesc(e.target.value)} rows={3} placeholder="Кто он, драматическая функция, характер…"
               className="w-full rounded-lg px-3 py-2.5 text-[13px] resize-none outline-none leading-relaxed"
               style={{ background: fieldBg, border: `1px solid ${border}`, color: textPrimary }} />
-          </F>
+          </CharField>
 
           {/* Драматургия */}
-          <S l="ДРАМАТУРГИЯ" />
+          <CharDivider l="ДРАМАТУРГИЯ" />
           <div className="grid grid-cols-2 gap-4">
-            <F label="ЖЕЛАНИЕ / ЦЕЛЬ">
+            <CharField color={textSecondary} label="ЖЕЛАНИЕ / ЦЕЛЬ">
               <textarea value={desire} onChange={(e) => setDesire(e.target.value)} rows={2} placeholder="Чего хочет…"
                 className="w-full rounded-lg px-3 py-2.5 text-[13px] resize-none outline-none leading-relaxed"
                 style={{ background: fieldBg, border: `1px solid ${border}`, color: textPrimary }} />
-            </F>
-            <F label="СТРАХ / СЛАБОСТЬ">
+            </CharField>
+            <CharField color={textSecondary} label="СТРАХ / СЛАБОСТЬ">
               <textarea value={fear} onChange={(e) => setFear(e.target.value)} rows={2} placeholder="Что мешает…"
                 className="w-full rounded-lg px-3 py-2.5 text-[13px] resize-none outline-none leading-relaxed"
                 style={{ background: fieldBg, border: `1px solid ${border}`, color: textPrimary }} />
-            </F>
-            <F label="СЕКРЕТ">
+            </CharField>
+            <CharField color={textSecondary} label="СЕКРЕТ">
               <textarea value={secret} onChange={(e) => setSecret(e.target.value)} rows={2} placeholder="Что скрывает…"
                 className="w-full rounded-lg px-3 py-2.5 text-[13px] resize-none outline-none leading-relaxed"
                 style={{ background: fieldBg, border: `1px solid ${border}`, color: textPrimary }} />
-            </F>
-            <F label="КОНФЛИКТ">
+            </CharField>
+            <CharField color={textSecondary} label="КОНФЛИКТ">
               <textarea value={conflict} onChange={(e) => setConflict(e.target.value)} rows={2} placeholder="С кем/с чем борется…"
                 className="w-full rounded-lg px-3 py-2.5 text-[13px] resize-none outline-none leading-relaxed"
                 style={{ background: fieldBg, border: `1px solid ${border}`, color: textPrimary }} />
-            </F>
+            </CharField>
           </div>
 
           {/* Отношения с другими персонажами */}
-          <S l="ОТНОШЕНИЯ" />
+          <CharDivider l="ОТНОШЕНИЯ" />
           <div>
             <div className="space-y-2">
               {rels.map((r) => (
@@ -1482,11 +1505,11 @@ function CharModal({ char, isNew, isSerial, episodesCount, isDark, scenes, charS
             </div>
           </div>
 
-          <F label="АРКА (откуда → куда)">
+          <CharField color={textSecondary} label="АРКА (откуда → куда)">
             <textarea value={arc} onChange={(e) => setArc(e.target.value)} rows={3} placeholder="Из труса — в героя…"
               className="w-full rounded-lg px-3 py-2.5 text-[13px] resize-none outline-none leading-relaxed"
               style={{ background: fieldBg, border: `1px solid ${border}`, color: textPrimary }} />
-          </F>
+          </CharField>
 
           {/* Сцены, где появляется → выборка с редактированием */}
           {!isNew && charScenes.length > 0 && onShowScenes && (
