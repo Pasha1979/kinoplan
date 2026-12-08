@@ -53,10 +53,14 @@ export function findCharDuplicates(chars: DevCharacter[]): DupPair[] {
   return out
 }
 
-/** Регекс для замены имени в тексте: граница — не буква и не цифра (кириллица+латиница) */
+/** Регекс для замены имени в тексте: граница — не буква и не цифра (кириллица+латиница).
+ *  T-334: 'i' — текст может быть в любом регистре; е/ё взаимозаменяемы
+ *  (norm() мапит Ё→Е, а сырой regex без этого не находил «Ёлка» в «Елка»). */
 export const nameBoundaryRegex = (name: string): RegExp => {
-  const esc = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  return new RegExp(`(?<![А-ЯЁA-Z0-9])${esc}(?![А-ЯЁA-Z0-9])`, 'g')
+  const esc = name
+    .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    .replace(/[её]/g, '[её]').replace(/[ЕЁ]/g, '[ЕЁ]')
+  return new RegExp(`(?<![А-ЯЁA-Z0-9])${esc}(?![А-ЯЁA-Z0-9])`, 'gi')
 }
 
 export interface MergeResult {

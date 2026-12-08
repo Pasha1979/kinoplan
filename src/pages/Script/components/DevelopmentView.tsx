@@ -222,7 +222,7 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
         || a.name.localeCompare(b.name, 'ru'),
     }[sortBy]
     return [...list].sort(by)
-  }, [dev.characters, search, typeFilter, epFilter, sortBy, folderFilter, charNamesInText, scenes, folders])
+  }, [dev.characters, search, typeFilter, epFilter, sortBy, folderFilter, noScenesOnly, charNamesInText, scenes, folders])
 
   const filteredLocs = useMemo(() => {
     let list = dev.locations
@@ -273,11 +273,22 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
     const to = ordered.indexOf(targetId)
     if (from < 0 || to < 0) return
     ordered.splice(to, 0, ...ordered.splice(from, 1))
-    const orderMap = new Map(ordered.map((id, i) => [id, i]))
+    // T-333: под фильтром видимых меньше, чем всех — нумеровать order
+    // только по видимым давало дубликаты (скрытые хранили старый order).
+    // Видимые id вписываем в их же слоты полного списка в новом порядке,
+    // скрытые остаются на месте → order уникален 0..n-1.
+    const full = kind === 'chars' ? dev.characters : dev.locations
+    const visibleSet = new Set(ordered)
+    // полный список в ТЕКУЩЕМ эффективном порядке (order asc, stable) —
+    // array order не совпадает с порядком отображения manual-сортировки
+    const fullSorted = [...full].sort((a, b) => (a.order ?? 999) - (b.order ?? 999))
+    let vi = 0
+    const fullOrdered = fullSorted.map((x) => (visibleSet.has(x.id) ? ordered[vi++] : x.id))
+    const orderMap = new Map(fullOrdered.map((id, i) => [id, i]))
     if (kind === 'chars') {
-      setDev({ characters: dev.characters.map((c) => ({ ...c, order: orderMap.has(c.id) ? orderMap.get(c.id) : (c.order ?? 999) })) })
+      setDev({ characters: dev.characters.map((c) => ({ ...c, order: orderMap.get(c.id) ?? (c.order ?? 999) })) })
     } else {
-      setDev({ locations: dev.locations.map((l) => ({ ...l, order: orderMap.has(l.id) ? orderMap.get(l.id) : (l.order ?? 999) })) })
+      setDev({ locations: dev.locations.map((l) => ({ ...l, order: orderMap.get(l.id) ?? (l.order ?? 999) })) })
     }
     setDragItemId(null)
   }
@@ -1550,7 +1561,9 @@ function LocModal({ loc, isNew, isDark, scenes, locSceneIds, onClose, onSave, on
         <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
           <div>
             <div className="text-[10px] font-bold mb-1" style={{ color: textSecondary }}>НАЗВАНИЕ</div>
-            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="КВАРТИРА ИВАНА"
+            {/* T-334: капс как у персонажей — иначе merge/rename
+                (nameBoundaryRegex) не находил имя в капсовых шапках */}
+            <input value={name} onChange={(e) => setName(e.target.value.toUpperCase())} placeholder="КВАРТИРА ИВАНА"
               className="w-full rounded-lg px-3 py-2 text-sm outline-none font-bold"
               style={{ background: fieldBg, border: `1px solid ${border}`, color: textPrimary }} />
           </div>

@@ -3,12 +3,12 @@ import { createPortal } from 'react-dom'
 import { useEditor, EditorContent } from '@tiptap/react'
 import { Extension } from '@tiptap/core'
 import StarterKit from '@tiptap/starter-kit'
-import { SCENE_NUMBER } from '../../../utils/sceneNumber'
+import { SCENE_NUMBER, bumpSceneNumber } from '../../../utils/sceneNumber'
 
 // Клавиши как в основном редакторе: Enter создаёт блок следующего типа
 // T-326: новая шапка из перехода получает номер — иначе в документ
 // попадала шапка без номера и ломала нумерацию/экстрактор
-const createEnterFlow = (baseSceneNum: number) => Extension.create({
+const createEnterFlow = (baseSceneNum: string) => Extension.create({
   name: 'sceneEnterFlow',
   addKeyboardShortcuts() {
     return {
@@ -26,11 +26,11 @@ const createEnterFlow = (baseSceneNum: number) => Extension.create({
         const nxt = next[type]
         if (!nxt) return false
         const ok = editor.chain().focus().splitBlock().setNode(nxt as never).run()
-        if (ok && nxt === 'sceneHeader' && baseSceneNum > 0) {
+        if (ok && nxt === 'sceneHeader' && baseSceneNum) {
           // номер = базовый номер редактируемой сцены + число шапок во фрагменте
           let headers = 0
           editor.state.doc.forEach((n) => { if (n.type.name === 'sceneHeader') headers++ })
-          const num = baseSceneNum + Math.max(0, headers - 1)
+          const num = bumpSceneNumber(baseSceneNum, Math.max(0, headers - 1))
           editor.chain().focus().insertContent(`${num}. `).run()
         }
         return ok
@@ -156,7 +156,8 @@ function SceneEditModal({ scene, script, sceneIndex, isDark, onClose, onSave }: 
       }),
       SceneHeader, SceneCast, SceneAction,
       SceneCharacter, SceneDialog, SceneParenthetical, SceneTransition,
-      createEnterFlow(parseInt(String(scene.number).match(/\d+/)?.[0] ?? '0', 10) || 0),
+      // T-340: полный номер сцены (серия/литеры/суффиксы), не только цифры
+      createEnterFlow(String(scene.number || '')),
     ],
     content: initialHtml,
     autofocus: 'start',

@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef } from 'react'
+import { useState, useCallback, useRef, useEffect } from 'react'
 import type { Editor } from '@tiptap/react'
 import { Decoration, DecorationSet } from 'prosemirror-view'
 import { Plugin, PluginKey } from 'prosemirror-state'
@@ -14,6 +14,11 @@ export interface SearchMatch {
 }
 
 export const searchPluginKey = new PluginKey('scriptSearch')
+
+const SEARCHABLE_BLOCKS = new Set([
+  'sceneHeader', 'sceneCast', 'sceneAction', 'sceneCharacter',
+  'sceneDialog', 'sceneParenthetical', 'sceneTransition', 'paragraph',
+])
 
 export function useScriptSearch(editor: Editor | null) {
   const [query, setQuery] = useState('')
@@ -44,23 +49,23 @@ export function useScriptSearch(editor: Editor | null) {
       const found: SearchMatch[] = []
       const { doc } = editor.state
 
-      doc.descendants((node, pos) => {
-        const blockType = node.type.name
-        const isTextBlock = ['sceneHeader', 'sceneCast', 'sceneAction', 'sceneCharacter', 'sceneDialog', 'sceneParenthetical', 'sceneTransition', 'paragraph'].includes(blockType)
-        if (!isTextBlock || !node.isBlock) return
-
+      // T-336: итерируем ТЕКСТОВЫЕ узлы, а не textContent блока —
+      // pos текстового узла уже учитывает hardBreak/инлайн-ноды,
+      // поэтому позиции не «плывут» после Shift+Enter.
+      doc.descendants((node, pos, parent) => {
+        if (!node.isText || !node.text) return
+        const blockType = parent?.type.name || ''
+        if (!SEARCHABLE_BLOCKS.has(blockType)) return
         if (f.length > 0 && !f.includes(blockType as SearchBlockType)) return
 
-        const text = node.textContent
-        const lowerText = text.toLowerCase()
+        const lowerText = node.text.toLowerCase()
         let idx = lowerText.indexOf(lowerQuery)
 
         while (idx !== -1) {
-          // pos + 1 — начало текстового содержимого блока
           found.push({
-            from: pos + 1 + idx,
-            to: pos + 1 + idx + q.length,
-            text: text.slice(idx, idx + q.length),
+            from: pos + idx,
+            to: pos + idx + q.length,
+            text: node.text.slice(idx, idx + q.length),
             blockType,
           })
           idx = lowerText.indexOf(lowerQuery, idx + 1)
@@ -121,6 +126,16 @@ export function useScriptSearch(editor: Editor | null) {
     clearDecorations(editor)
   }, [editor])
 
+  // T-336: правки документа с открытой панелью поиска делали позиции
+  // совпадений устаревшими → replaceCurrent удалял чужой диапазон.
+  // Пересчитываем совпадения на каждое обновление документа (debounce внутри search).
+  useEffect(() => {
+    if (!editor || !isOpen || !query.trim()) return
+    const handler = () => search(query, filter)
+    editor.on('update', handler)
+    return () => { editor.off('update', handler) }
+  }, [editor, isOpen, query, filter, search])
+
   // Заменить текущее совпадение
   const replaceCurrent = useCallback(() => {
     const m = matchesRef.current
@@ -131,10 +146,9 @@ export function useScriptSearch(editor: Editor | null) {
     }
     const match = m[currentIndexRef.current]
     if (!match) return
-    editor.chain()
-      .deleteRange({ from: match.from, to: match.to })
-      .insertContentAt(match.from, replaceText)
-      .run()
+    // T-336: insertText — plain text, без HTML-парсинга
+    // (replaceText с '<'/'&' раньше ломал содержимое документа)
+    editor.view.dispatch(editor.state.tr.insertText(replaceText, match.from, match.to))
     // Сбрасываем индекс и очищаем matches перед асинхронным перезапуском поиска
     currentIndexRef.current = 0
     setCurrentIndex(0)
@@ -150,12 +164,16 @@ export function useScriptSearch(editor: Editor | null) {
     if (!editor || !m.length) return
     // Заменяем с конца, чтобы не сбить позиции
     const sorted = [...m].sort((a, b) => b.from - a.from)
-    const chain = editor.chain()
-    sorted.forEach(match => {
-      chain.deleteRange({ from: match.from, to: match.to })
-        .insertContentAt(match.from, replaceText)
-    })
-    chain.run()
+    const tr = editor.state.tr
+    // T-336: пропускаем перекрывающиеся совпадения («аа» в «ааа») —
+    // иначе вторая замена попадала в уже изменённый диапазон
+    let prevFrom: number | null = null
+    for (const match of sorted) {
+      if (prevFrom !== null && match.to > prevFrom) continue
+      tr.insertText(replaceText, match.from, match.to)
+      prevFrom = match.from
+    }
+    editor.view.dispatch(tr)
     // Сбрасываем индекс и очищаем matches после массовой замены
     currentIndexRef.current = 0
     setCurrentIndex(0)

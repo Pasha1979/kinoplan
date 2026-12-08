@@ -62,6 +62,39 @@ describe('scriptParser', () => {
     it('should return null for invalid format', () => {
       expect(parseSceneHeader('INVALID HEADER')).toBeNull()
     })
+
+    // T-335: составные номера и точечный формат — раньше давали null
+    // или теряли префикс серии → элементы разбивки писались чужой сцене
+    it('T-335: серия «1-5.» сохраняет полный номер', () => {
+      const header = parseSceneHeader('1-5. ИНТ. ДОМ — ДЕНЬ')
+      expect(header?.number).toBe('1-5')
+      expect(header?.location).toBe('ДОМ')
+      expect(header?.timeOfDay).toBe('ДЕНЬ')
+    })
+
+    it('T-335: литерная «5-А.» парсится', () => {
+      const header = parseSceneHeader('5-А. ИНТ. ДОМ — НОЧЬ')
+      expect(header?.number).toBe('5-А')
+      expect(header?.type).toBe('INT')
+    })
+
+    it('T-335: суффикс флешбека «14-16-ФБ.» парсится', () => {
+      const header = parseSceneHeader('14-16-ФБ. ИНТ. ДОМ — ДЕНЬ')
+      expect(header?.number).toBe('14-16-ФБ')
+    })
+
+    it('T-335: точечный формат «1. ИНТ. ДОМ. ДЕНЬ.» — время по время-слову', () => {
+      const header = parseSceneHeader('1. ИНТ. ДОМ. ДЕНЬ.')
+      expect(header).not.toBeNull()
+      expect(header?.location).toBe('ДОМ')
+      expect(header?.timeOfDay).toBe('ДЕНЬ')
+    })
+
+    it('T-335: серия в EN-шапке «2-3. EXT.»', () => {
+      const header = parseSceneHeader('2-3. EXT. STREET - NIGHT')
+      expect(header?.number).toBe('2-3')
+      expect(header?.type).toBe('EXT')
+    })
   })
 
   describe('parseCharacter', () => {

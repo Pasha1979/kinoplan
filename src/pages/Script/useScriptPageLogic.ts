@@ -9,6 +9,7 @@ import { syncBibleWithScenes } from './components/bibleSync'
 import { useToastStore } from '../../store/toastStore'
 import type { ScriptFormat, TimingSystem, Scene } from '../../store/scriptStore'
 import { mergeIncomingScenes } from './sceneMerge'
+import { pruneDanglingSceneRefs } from './danglingSceneRefs'
 
 export type ScriptView = 'empty' | 'editor'
 export type ScriptTab = 'text' | 'title' | 'cards' | 'development' | 'plan' | 'statistics' | 'breakdown'
@@ -108,42 +109,35 @@ export function useScriptPageLogic(opts?: { onBeforeSceneReorder?: (scriptId: st
     // T-288: вынесено в чистую функцию — матч по номеру только для уникальных номеров
     const dedupedScenes = mergeIncomingScenes(currentScript?.scenes, newScenes, project?.id || '')
 
+    // T-329: чистим висячие ссылки на РЕАЛЬНО удалённые сцены — actMarkers,
+    // sceneLinks, sceneGroups и заметки иначе копят мёртвые UUID.
+    // removedIds считаем ДО updateScript по diff id — сравнение длин после
+    // записи всегда ложно (мёртвый код первой версии).
+    const prevIds = new Set((currentScript?.scenes ?? []).map((s) => s.id))
+    const newIds = new Set(dedupedScenes.map((s) => s.id))
+    const removedIds = [...prevIds].filter((id) => !newIds.has(id))
+
     // 1. Синхронизируем scriptStore (единый источник истины)
     useScriptStore.getState().updateScript(currentScriptId, { scenes: dedupedScenes })
 
-    // T-326: чистим висячие ссылки на удалённые сцены — actMarkers,
-    // sceneLinks, sceneGroups и заметки иначе копят мёртвые UUID
-    {
-      const validIds = new Set(dedupedScenes.map((s) => s.id))
+    if (removedIds.length > 0) {
       const st = useScriptStore.getState()
       const scr = st.scripts.find((s) => s.id === currentScriptId)
-      const markerKeys = scr?.actMarkers ? Object.keys(scr.actMarkers) : []
-      // T-326: чистим только при реальном сокращении числа сцен — иначе
-      // транзиентная «потеря» сцены на середине правки шапки снесла бы
-      // маркеры/заметки живой сцены
-      const countDropped = dedupedScenes.length < (scr?.scenes?.length ?? Infinity)
-      if (countDropped) {
-        const danglingMarkers = markerKeys.filter((k) => !validIds.has(k))
-        const links = scr?.sceneLinks ?? []
-        const danglingLinks = links.some((l) => !validIds.has(l.from) || !validIds.has(l.to))
-        const groups = scr?.sceneGroups ?? []
-        const danglingGroups = groups.some((g) => g.sceneIds.some((id) => !validIds.has(id)))
-        const danglingNotes = st.notes.some((n) => !validIds.has(n.sceneId))
-        if (danglingMarkers.length || danglingLinks || danglingGroups || danglingNotes) {
-          const actMarkers = scr?.actMarkers
-            ? Object.fromEntries(Object.entries(scr.actMarkers).filter(([k]) => validIds.has(k)))
-            : scr?.actMarkers
-          const sceneLinks = danglingLinks
-            ? links.filter((l) => validIds.has(l.from) && validIds.has(l.to))
-            : scr?.sceneLinks
-          const sceneGroups = danglingGroups
-            ? groups
-                .map((g) => ({ ...g, sceneIds: g.sceneIds.filter((id) => validIds.has(id)) }))
-                .filter((g) => g.sceneIds.length > 0)
-            : scr?.sceneGroups
-          st.updateScript(currentScriptId, { actMarkers, sceneLinks, sceneGroups })
-          if (danglingNotes) {
-            useScriptStore.setState((s) => ({ notes: s.notes.filter((n) => validIds.has(n.sceneId)) }))
+      if (scr) {
+        // validSceneIds — id сцен ВСЕХ скриптов проекта: notes глобальны
+        // и не имеют scriptId, validIds только текущей серии сносил бы
+        // заметки/маркеры других серий
+        const validSceneIds = new Set<string>()
+        st.scripts.forEach((s) => s.scenes?.forEach((sc) => validSceneIds.add(sc.id)))
+        const pruned = pruneDanglingSceneRefs({ script: scr, validSceneIds, notes: st.notes })
+        if (pruned.changed) {
+          useScriptStore.getState().updateScript(currentScriptId, {
+            actMarkers: pruned.actMarkers,
+            sceneLinks: pruned.sceneLinks,
+            sceneGroups: pruned.sceneGroups,
+          })
+          if (pruned.notes.length !== st.notes.length) {
+            useScriptStore.setState({ notes: pruned.notes })
           }
         }
       }
@@ -154,7 +148,9 @@ export function useScriptPageLogic(opts?: { onBeforeSceneReorder?: (scriptId: st
     if (pid) {
       useNormalizedProjectStore.getState().setScenesBatch(
         // Полный объект — setScenesBatch заменяет сцены проекта целиком, срезанный маппинг теряет поля
-        dedupedScenes.map(s => ({ ...s, projectId: pid }))
+        // T-343: scriptId и в live-пути — иначе батч без scriptId работает
+        // по legacy-семантике и сносит no-scriptId сцены других серий
+        dedupedScenes.map(s => ({ ...s, projectId: pid, scriptId: currentScriptId ?? undefined }))
       )
     }
 

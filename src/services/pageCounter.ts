@@ -143,7 +143,6 @@ export class PageCounter {
     // Честный подсчёт: страницы в нашей канонической вёрстке (SCRIPT_STYLES),
     // теми же стилями что и экспорт — без подгоночного коэффициента под Word
     const rawPages = contentHeightMm / usablePageHeightMm
-    const totalPages = Math.max(MIN_SCENE_PAGES, parseFloat(rawPages.toFixed(1)))
 
     // --- page breaks ---
     // Замеряем блоки DOM, математика пагинации — в чистой paginateBlocks (T-94).
@@ -166,6 +165,15 @@ export class PageCounter {
       : 24
     const usablePageHeightPx = usablePageHeightMm * this.mmToPx
     const { breaks } = paginateBlocks(measured, usablePageHeightPx, lineHeightPx)
+
+    // T-344: breaks[0] — всегда старт 1-й страницы, значит breaks.length ===
+    // реальному числу страниц в канонической вёрстке. Оценка по высоте
+    // (rawPages, округление до 0.1) расходилась с числом breaks — единый
+    // источник правды теперь paginateBlocks; rawPages — фолбэк для пустого дока
+    const totalPages = Math.max(
+      MIN_SCENE_PAGES,
+      breaks.length > 0 ? breaks.length : Math.ceil(rawPages),
+    )
 
     return { totalPages, breaks, blocks: measured }
   }

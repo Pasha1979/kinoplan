@@ -28,6 +28,7 @@ import OutlineView from '../../components/OutlineView'
 import { useUiStore } from '../../store/uiStore'
 import ScriptEditorTiptap from '../../components/ScriptEditorTiptap'
 import { extractBlocksFromHtml, type FormatBlock } from '../../utils/formatBlockExtractor'
+import { localISODate } from '../../utils/localDate'
 
 // T-321: кэш разбора HTML серии в блоки. episodeScripts пересобирается при
 // любом обновлении скрипта — без кэша сериал из 8 серий парсил ~megabyte
@@ -979,7 +980,7 @@ export default function ScriptPage() {
     phone: '',
     address: '',
     draftNumber: '1',
-    date: new Date().toISOString().split('T')[0],
+    date: localISODate(),
     print: true,
   }), [project?.name, currentScript?.title])
 

@@ -143,6 +143,9 @@ function astar(sx: number, sy: number, ex: number, ey: number, obs: CardRect[], 
   const s = toCell(sx, sy), g = toCell(ex, ey)
   const si = freeNear(s.c, s.r), gi = freeNear(g.c, g.r)
   if (si < 0 || gi < 0) return null
+  // T-344: старт и финиш в одной клетке — путь из одной точки схлопывался
+  // в {end} (pts[0] и pts[last] — один элемент). Сразу отдаём прямую.
+  if (si === gi) return [{ x: sx, y: sy }, { x: ex, y: ey }]
   const gc = gi % cols, gr = (gi / cols) | 0
   const N = cols * rows
   const gs = new Float64Array(N).fill(Infinity)
@@ -313,6 +316,10 @@ function CardsView({ isDark, scenes, blocks, isSerial, episodesCount = 8, onScen
   // Группы: карточка → id группы (по сериям)
   const groupOf = (ep: number, sceneId: string) =>
     (groupsByEpisode[ep] || []).find((g) => g.sceneIds.includes(sceneId))
+  // T-331: мультивыбор осознан — сцена может быть в НЕСКОЛЬКИХ группах,
+  // показываем все (groupOf возвращал только первую → членство скрывалось)
+  const groupsOf = (ep: number, sceneId: string) =>
+    (groupsByEpisode[ep] || []).filter((g) => g.sceneIds.includes(sceneId))
   const updateGroups = (ep: number, fn: (gs: SceneGroup[]) => SceneGroup[]) =>
     onGroupsChange?.(ep, fn(groupsByEpisode[ep] || []))
 
@@ -345,6 +352,26 @@ function CardsView({ isDark, scenes, blocks, isSerial, episodesCount = 8, onScen
   const readiness = useMemo(() => scriptReadiness(scenes, draftStatuses), [scenes, draftStatuses])
 
   const groups = useMemo(() => groupByEpisode(visible), [visible])
+
+  // T-330: handleMoveScenes ждёт индекс в ПОЛНОМ массиве серии, а колонки
+  // строятся из отфильтрованного visible — при активном фильтре позиция
+  // дропа мазала. Маппим ep → упорядоченные id всех сцен серии.
+  const fullOrderByEp = useMemo(() => {
+    const m = new Map<number, string[]>()
+    scenes.forEach((sc) => {
+      const ep = sc._episode ?? 1
+      const arr = m.get(ep) ?? []
+      arr.push(sc.id)
+      m.set(ep, arr)
+    })
+    return m
+  }, [scenes])
+  // Индекс вставки в полном массиве серии по целевой карточке;
+  // -1 если цель не найдена (фолбэк — индекс в отфильтрованной колонке)
+  const dropIndexFor = (episode: number, targetSceneId: string, fallback: number) => {
+    const idx = (fullOrderByEp.get(episode) ?? []).indexOf(targetSceneId)
+    return idx >= 0 ? idx : fallback
+  }
 
   // ── Связи сцен (фаза 6) ──
   const linksOf = (sceneId: string) => sceneLinks.filter((l) => l.from === sceneId || l.to === sceneId)
@@ -662,7 +689,7 @@ function CardsView({ isDark, scenes, blocks, isSerial, episodesCount = 8, onScen
                   const isSel = selected.has(sc.id)
                   const isDrop = dropKey === `${episode}:${i}`
                   const isHover = hoverId === sc.id
-                  const grp = groupOf(episode, sc.id)
+                  const grps = groupsOf(episode, sc.id)
                   // Маркеры актов этой сцены (могут быть несколько)
                   const epMarkers = actMarkers?.[episode] ?? {}
                   const scMarkers = Object.entries(epMarkers).filter(([, sid]) => sid === sc.id)
@@ -728,7 +755,9 @@ function CardsView({ isDark, scenes, blocks, isSerial, episodesCount = 8, onScen
                           onMarkerSet?.(dragMarker, sc.id, episode)
                           setDragMarker(null)
                         } else if (dragIds.length) {
-                          onMoveScenes?.(dragIds, episode, i)
+                          // T-330: i — индекс в отфильтрованной колонке,
+                          // handleMoveScenes ждёт индекс полного массива серии
+                          onMoveScenes?.(dragIds, episode, dropIndexFor(episode, sc.id, i))
                         }
                         setDragIds([]); setDropKey(null); setSelected(new Set())
                       }}
@@ -859,12 +888,17 @@ function CardsView({ isDark, scenes, blocks, isSerial, episodesCount = 8, onScen
                           {sc.cast.length > 3 && <span className="text-[9px]" style={{ color: textSecondary }}>+{sc.cast.length - 3}</span>}
                         </div>
                       )}
-                      {/* Метка сюжетной линии — цвет группы */}
-                      {grp && (
-                        <div className="mt-1.5 flex items-center gap-1.5">
-                          <span className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ background: grp.color }} />
-                          <span className="text-[8px] font-semibold uppercase tracking-wide truncate" style={{ color: grp.color }}>
-                            {grp.name}
+                      {/* Метки сюжетных линий — цвета ВСЕХ групп сцены (T-331) */}
+                      {grps.length > 0 && (
+                        <div className="mt-1.5 flex items-center gap-1.5 min-w-0"
+                          title={grps.map((g) => g.name).join(' · ')}>
+                          <span className="flex items-center gap-0.5 flex-shrink-0">
+                            {grps.map((g) => (
+                              <span key={g.id} className="w-1.5 h-1.5 rounded-full" style={{ background: g.color }} />
+                            ))}
+                          </span>
+                          <span className="text-[8px] font-semibold uppercase tracking-wide truncate" style={{ color: grps[0].color }}>
+                            {grps.map((g) => g.name).join(' · ')}
                           </span>
                         </div>
                       )}
@@ -896,7 +930,8 @@ function CardsView({ isDark, scenes, blocks, isSerial, episodesCount = 8, onScen
                   onDragLeave={() => setDropKey((k) => (k === `${episode}:end` ? null : k))}
                   onDrop={(e) => {
                     e.preventDefault()
-                    onMoveScenes?.(dragIds, episode, items.length)
+                    // T-330: «в конец серии» = длина ПОЛНОГО массива, не видимых
+                    onMoveScenes?.(dragIds, episode, (fullOrderByEp.get(episode) ?? items.map((s) => s.id)).length)
                     setDragIds([]); setDropKey(null); setSelected(new Set())
                   }}
                 >
@@ -1161,18 +1196,26 @@ function CardsView({ isDark, scenes, blocks, isSerial, episodesCount = 8, onScen
           </div>
           {/* Группы */}
           <div className="mt-2 pt-2" style={{ borderTop: `1px solid ${border}` }}>
-            <div className="text-[10px] mb-1.5 px-1" style={{ color: textSecondary }}>В группу</div>
+            <div className="text-[10px] mb-1.5 px-1" style={{ color: textSecondary }}>Группы (можно несколько)</div>
             <div className="px-1 pb-1 space-y-0.5">
-              {(groupsByEpisode[ctxMenu.ep] || []).map((g) => (
+              {(groupsByEpisode[ctxMenu.ep] || []).map((g) => {
+                // T-331: toggle — сцена может состоять в нескольких группах
+                const inGroup = g.sceneIds.includes(ctxMenu.id)
+                return (
                 <button key={g.id}
                   className={`w-full flex items-center gap-2 text-left px-1.5 py-1 rounded text-[11px] transition-colors ${isDark ? 'text-gray-300 hover:bg-indigo-500/20 hover:text-indigo-200' : 'text-gray-600 hover:bg-indigo-500/10 hover:text-indigo-700'}`}
                   onClick={() => {
-                    updateGroups(ctxMenu.ep, (gs) => gs.map((x) => x.id === g.id ? { ...x, sceneIds: [...new Set([...x.sceneIds, ctxMenu.id])] } : x))
+                    updateGroups(ctxMenu.ep, (gs) => gs.map((x) => x.id === g.id
+                      ? { ...x, sceneIds: inGroup ? x.sceneIds.filter((id) => id !== ctxMenu.id) : [...new Set([...x.sceneIds, ctxMenu.id])] }
+                      : x).filter((x) => x.sceneIds.length > 0))
                     setCtxMenu(null)
                   }}>
-                  <span className="w-2 h-2 rounded-full" style={{ background: g.color }} />{g.name}
+                  <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: g.color }} />
+                  <span className="flex-1 truncate">{g.name}</span>
+                  {inGroup && <span style={{ color: g.color }}>✓</span>}
                 </button>
-              ))}
+                )
+              })}
               <button
                 className="w-full text-left px-1.5 py-1 rounded text-[11px]"
                 style={{ color: '#fb923c' }}
@@ -1188,10 +1231,12 @@ function CardsView({ isDark, scenes, blocks, isSerial, episodesCount = 8, onScen
                   className="w-full text-left px-1.5 py-1 rounded text-[11px]"
                   style={{ color: textSecondary }}
                   onClick={() => {
+                    // T-331: «убрать» = из ВСЕХ групп (точечное удаление —
+                    // toggle-кнопками выше)
                     updateGroups(ctxMenu.ep, (gs) => gs.map((x) => ({ ...x, sceneIds: x.sceneIds.filter((id) => id !== ctxMenu.id) })).filter((x) => x.sceneIds.length > 0))
                     setCtxMenu(null)
                   }}>
-                  Убрать из группы
+                  Убрать из всех групп
                 </button>
               )}
             </div>

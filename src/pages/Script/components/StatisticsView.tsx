@@ -5,7 +5,7 @@ import {
   MessageSquare, AlignLeft, Info, ChevronDown, ChevronRight,
   Move, Scaling, Settings2, RotateCcw, Check, CalendarDays,
 } from 'lucide-react'
-import { useScriptStats, type ScriptStatsAlert } from '../../../hooks/useScriptStats'
+import { useScriptStats, type ScriptStatsAlert, type SceneTimingStat } from '../../../hooks/useScriptStats'
 import { useScriptStore } from '../../../store/scriptStore'
 import type { Scene } from '../../../types/scene'
 
@@ -347,8 +347,8 @@ function StatisticsView({ isDark, scenes, blocks, precisePages, onSceneClick, is
   const [activeSeries, setActiveSeries] = useState<number | 'all'>('all')
 
   // Фильтр по серии: метка _episode скрипта-владельца (надёжнее разбора номера)
-  const sceneEpisode = (sc: Scene): number | undefined =>
-    (sc as Scene & { _episode?: number })._episode
+  const sceneEpisode = (sc: Scene | SceneTimingStat): number | undefined =>
+    (sc as { _episode?: number })._episode
   const filteredScenes = (activeSeries === 'all' || !isSerial
     ? scenes
     : scenes.filter((sc) => (sceneEpisode(sc) ?? parseInt(sc.number.split('-')[0])) === activeSeries)
@@ -397,9 +397,24 @@ function StatisticsView({ isDark, scenes, blocks, precisePages, onSceneClick, is
       document.removeEventListener('pointerup', onUp)
       const idx = indexAt(ev.clientY)
       setDragMarker(null)
-      const sceneId = stats.sceneTimings[idx]?.id
-      if (sceneId && currentScriptId) {
-        updateScript(currentScriptId, { actMarkers: { ...actMarkers, [key]: sceneId } })
+      const scene = stats.sceneTimings[idx]
+      const sceneId = scene?.id
+      if (sceneId) {
+        // T-342: scenes — все серии проекта, а actMarkers пишется в конкретный
+        // script. Маркер должен лечь в сценарий-ВЛАДЕЛЕЦ сцены, иначе драг
+        // под фильтром серии (или «все серии») привязывал чужую сцену к
+        // текущему сценарию.
+        const scripts = useScriptStore.getState().scripts
+        const cur = scripts.find((s) => s.id === currentScriptId)
+        const ep = sceneEpisode(scene) ?? parseInt(scene.number.split('-')[0], 10)
+        const owner =
+          cur?.projectId && Number.isFinite(ep) && ep > 0
+            ? scripts.find((s) => s.projectId === cur.projectId && (s.episodeNumber ?? 1) === ep)
+            : undefined
+        const targetId = owner?.id ?? currentScriptId
+        if (targetId) {
+          updateScript(targetId, { actMarkers: { ...(owner?.actMarkers ?? {}), [key]: sceneId } })
+        }
       }
     }
     document.addEventListener('pointermove', onMove)

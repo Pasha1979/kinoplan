@@ -133,7 +133,9 @@ export function parseScreenplayText(text: string): ScreenplayBlock[] {
     }
 
     // Продолжение шапки сцены (если Word разбил на строки)
-    if (prevType === 'sceneHeader' && trimmed && !isSceneHeader(trimmed)) {
+    // T-344: переход («ЗАТЕМНЕНИЕ.») — caps+точка ≤12 — не должен
+    // вклеиваться в шапку: пропускаем его в transition-ветку ниже
+    if (prevType === 'sceneHeader' && trimmed && !isSceneHeader(trimmed) && !isTransition(trimmed)) {
       // T-326: продолжение — это хвост локации/время («— ДЕНЬ», «кв. 5»,
       // «КПП.»), а не первая строка действия или состава. Предложение
       // с финальной пунктуацией («Иван входит.») в шапку не вклеиваем;

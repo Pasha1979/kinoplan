@@ -31,7 +31,7 @@ import { sanitizeHtml, sanitizePlainText, sanitizePlainTextKeepIndent, htmlToPla
 import { safeGetDocument, safeGetWindow } from '../utils/env'
 import { createSearchPlugin } from './useScriptSearch'
 import { useMultiCursor } from './useMultiCursor'
-import { SCENE_NUMBER } from '../utils/sceneNumber'
+import { SCENE_NUMBER, bumpSceneNumber } from '../utils/sceneNumber'
 
 // T-279: полный список типов шапки (9) — единый источник для детекта и автонумерации.
 // Точка после типа обязательна во всех паттернах («ИНТ» внутри «ИНТРИГА» не шапка).
@@ -870,25 +870,41 @@ export function useScriptEditorLogic(options: UseScriptEditorLogicOptions) {
 
     // Ctrl+Shift+S (Cmd+Shift+S на Mac) — новая сцена
     if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.code === 'KeyS') {
+      const { state } = view
+      const { $from } = state.selection
+      if ($from.depth < 1) return false
+      const blockPos = $from.before(1)
+      const block = state.doc.nodeAt(blockPos)
+      // T-341: курсор внутри шапки — команды нет, но клавишу НЕ съедаем
+      // (раньше preventDefault вызывался до проверки → мёртвое нажатие)
+      if (!block || block.type.name === 'sceneHeader') return false
+      const HeaderType = state.schema.nodes['sceneHeader']
+      if (!HeaderType) return false
+
       event.preventDefault()
 
-      const nextNumber = getNextSceneNumber(view.state.doc)
+      // T-341: номер = предыдущая шапка +1 с сохранением формы
+      // («1-5»→«1-6», «14-16-ФБ»→«14-17-ФБ»), фолбэк — max+1.
+      // Иначе вставка в середину давала 1,4,2,3 до ручной перенумерации.
+      let prevNum: string | null = null
+      state.doc.descendants((node, pos) => {
+        if (node.type.name === 'sceneHeader' && pos < blockPos) {
+          const m = node.textContent.trim().match(new RegExp(`^(${SCENE_NUMBER})\\.`))
+          if (m) prevNum = m[1]
+        }
+      })
       const isSerial = projectTypeRef.current === 'serial' && currentSeriesRef.current > 0
+      const bumped = prevNum ? bumpSceneNumber(prevNum, 1) : null
+      const num = bumped ?? String(getNextSceneNumber(state.doc))
+      // у серии номер уже с префиксом («2-16») — не дублируем серию
       const headerText = isSerial
-        ? `${currentSeriesRef.current}-${nextNumber}. `
-        : `${nextNumber}. `
+        ? `${num.includes('-') ? num : `${currentSeriesRef.current}-${num}`}. `
+        : `${num}. `
 
       // T-326: шапка вставляется ПОСЛЕ текущего блока целиком — старый
       // splitBlock()+setNode резал блок посередине и хвост реплики/действия
       // попадал внутрь новой шапки («5. <остаток текста>»)
-      editor?.chain().command(({ tr, state }) => {
-        const { $from } = state.selection
-        if ($from.depth < 1) return false
-        const blockPos = $from.before(1)
-        const block = state.doc.nodeAt(blockPos)
-        if (!block || block.type.name === 'sceneHeader') return false
-        const HeaderType = state.schema.nodes['sceneHeader']
-        if (!HeaderType) return false
+      editor?.chain().command(({ tr }) => {
         const headerNode = HeaderType.create(null, state.schema.text(headerText))
         const insertPos = blockPos + block.nodeSize
         tr.insert(insertPos, headerNode)

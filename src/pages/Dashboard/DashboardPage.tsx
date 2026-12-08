@@ -8,6 +8,7 @@ import { useUiStore } from '../../store/uiStore'
 import { useTaskStore } from '../../store/taskStore'
 import { computeAlerts } from '../../store/alertStore'
 import type { AlertLevel } from '../../store/alertStore'
+import { localISODate } from '../../utils/localDate'
 
 const ALERT_CONFIG: Record<AlertLevel, { color: string; bg: string; border: string; icon: React.ReactNode }> = {
   critical: {
@@ -158,7 +159,7 @@ function TodayWidget({ shootingDays, isDark }: {
   shootingDays: import('../../types/project').ShootingDay[]
   isDark: boolean
 }) {
-  const todayStr = new Date().toISOString().slice(0, 10)
+  const todayStr = localISODate(new Date())
   const todayShoot = shootingDays.find(d => d.date === todayStr)
   const events: TodayEvent[] = []
 
@@ -502,7 +503,7 @@ function WeekAtAGlance({ shootingDays, isDark }: {
   const days = Array.from({ length: 7 }, (_, i) => {
     const d = new Date(today)
     d.setDate(today.getDate() + i)
-    const iso = d.toISOString().slice(0, 10)
+    const iso = localISODate(d)
     const found = shootingDays.find(s => s.date === iso)
     return { date: d, iso, data: found ?? null }
   })
@@ -526,7 +527,7 @@ function WeekAtAGlance({ shootingDays, isDark }: {
 
       <div className="grid grid-cols-7 gap-2">
         {days.map(({ date, iso, data }) => {
-          const isToday = iso === today.toISOString().slice(0, 10)
+          const isToday = iso === localISODate(today)
           const cfg = data ? DAY_TYPE_CONFIG[data.type] : null
           const dayNum = date.getDate()
           const dayName = DAY_SHORT[date.getDay()]

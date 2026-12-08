@@ -24,6 +24,8 @@ export interface SceneTimingStat {
   number: string
   durationSec: number
   pages: number
+  /** серия-владелец (T-342: нужен для записи маркеров актов в нужный script) */
+  _episode?: number
 }
 
 export interface NamedCount {
@@ -304,6 +306,7 @@ export function useScriptStats(
       number: sc.number,
       durationSec: sc.manualDuration ?? sc.duration ?? 0,
       pages: sc.pages || 0,
+      _episode: (sc as Scene & { _episode?: number })._episode,
     }))
 
     // Страницы — сумма страниц сцен текущего набора. Для сериала под «Все»

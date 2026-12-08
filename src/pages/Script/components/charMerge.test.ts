@@ -50,6 +50,11 @@ describe('nameBoundaryRegex', () => {
     const re = nameBoundaryRegex('ИВАН ПЕТРОВ')
     expect('ИВАН ПЕТРОВ молчит.'.replace(re, 'ИВАН')).toBe('ИВАН молчит.')
   })
+  it('T-334: регистр и ё/е не мешают совпадению', () => {
+    expect('Иван вошёл.'.replace(nameBoundaryRegex('ИВАН'), 'X')).toBe('X вошёл.')
+    expect('ЕЛКА во дворе.'.replace(nameBoundaryRegex('ЁЛКА'), 'X')).toBe('X во дворе.')
+    expect('Иванов не тронут.'.replace(nameBoundaryRegex('ИВАН'), 'X')).toBe('Иванов не тронут.')
+  })
 })
 
 describe('mergeCharacters', () => {

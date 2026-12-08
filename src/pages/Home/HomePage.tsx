@@ -634,7 +634,11 @@ export default function HomePage() {
                       ? 'Архив пуст — переместить проект можно через правый клик по карточке'
                       : activeTab === 'recent'
                         ? 'Нет недавно открытых проектов'
-                        : 'Нет проектов — создайте первый'}
+                        // T-344: на «Все» проекты есть, но все в архиве —
+                        // «создайте первый» было бы ложью
+                        : projectList.length > 0
+                          ? 'Все проекты в архиве — смотрите вкладку «Архив»'
+                          : 'Нет проектов — создайте первый'}
               </div>
             ) : isDraggable ? (
               <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>

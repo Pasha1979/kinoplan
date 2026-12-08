@@ -1,4 +1,5 @@
 import type { BreakdownCategory } from '../components/ScriptBreakdown'
+import { SCENE_NUMBER } from './sceneNumber'
 
 export interface ParsedElement {
   id: string
@@ -55,17 +56,27 @@ export function parseSceneHeader(content: string): {
     text = content.slice(0, content.lastIndexOf(timingMatch[0])).trim()
   }
 
-  // Регулярка для русского формата: "1. ИНТ. КВАРТИРА ИВАНА — ДЕНЬ"
-  // Также поддерживаем ПАВ., НАТ. (FilmToolz)
-  const russianMatch = text.match(/(\d+)\.\s*(ИНТ|ЭКСТ|ИНТ\/ЭКСТ|ПАВ|НАТ|НАТ\/ИНТ)\.?\s*([^—]+)\s*—\s*(.+)/i)
+  // T-335: номер — общий SCENE_NUMBER (серия «1-5», литеры «5-А»,
+  // суффиксы «14-16-ФБ», «1.a», «(бывш)»), а не голый \d+ — иначе
+  // серия теряла префикс, а литерные/суффиксные шапки давали null
+  // и элементы разбивки писались чужой сцене.
+  // Формы хвоста: «— ДЕНЬ» (тире) или «. ДЕНЬ.» (точечный, время —
+  // обязательно время-слово, иначе «ДОМ.» съест хвост локации).
+  const TYPE_ALT = 'ИНТ-ЭКСТ|ИНТ-НАТ|НАТ-ИНТ|ИНТ\\/ЭКСТ|НАТ\\/ИНТ|ИНТ\\/НАТ|ИНТ|ЭКСТ|ПАВ|НАТ'
+  const TIME_ALT = 'ДЕНЬ|НОЧЬ|УТРО|ВЕЧЕР|РАССВЕТ|ЗАКАТ|ПОЛДЕНЬ|ПОЛНОЧЬ|DAY|NIGHT|MORNING|EVENING|DAWN|DUSK'
+  const russianMatch = text.match(new RegExp(
+    `^(${SCENE_NUMBER})\\.\\s*(${TYPE_ALT})\\.?\\s+(.+?)(?:\\s*[—–]\\s*(.+)|\\s*\\.\\s*(${TIME_ALT})\\.?)\\s*$`,
+    'i',
+  ))
   if (russianMatch) {
-    const [, number, typeRaw, locationRaw, timeOfDay] = russianMatch
+    const [, number, typeRaw, locationRaw, timeDash, timeDot] = russianMatch
     let type: 'INT' | 'EXT' | 'INT/EXT' | 'PAV'
     const upper = typeRaw.toUpperCase()
     if (upper === 'ИНТ') type = 'INT'
     else if (upper === 'ЭКСТ' || upper === 'НАТ') type = 'EXT'
     else if (upper === 'ПАВ') type = 'PAV'
     else type = 'INT/EXT'
+    const timeRaw = (timeDash ?? timeDot ?? '').trim()
 
     // Разбиваем локацию на location + sublocation через точку
     let location = locationRaw.trim().toUpperCase()
@@ -81,16 +92,17 @@ export function parseSceneHeader(content: string): {
       type,
       location,
       sublocation,
-      timeOfDay: timeOfDay.trim().toUpperCase(),
+      timeOfDay: timeRaw.toUpperCase(),
       manualDuration
     }
   }
 
   // Регулярка для английского формата: "INT. APARTMENT — DAY" или "1. INT. APARTMENT — DAY"
-  const englishMatch = text.match(/(\d+\.)?\s*(INT|EXT|INT\/EXT|PAV|EXT\/INT)\.?\s*([^—-]+)\s*[-—]\s*(.+)/i)
+  // T-335: номер — SCENE_NUMBER и здесь (серия/литеры в EN-шапках тоже)
+  const englishMatch = text.match(new RegExp(`^(${SCENE_NUMBER}\\.)?\\s*(INT|EXT|INT\\/EXT|INT-EXT|PAV|EXT\\/INT)\\.?\\s*([^—-]+)\\s*[-—]\\s*(.+)`, 'i'))
   if (englishMatch) {
     const [, numberPart, typeRaw, locationRaw, timeOfDay] = englishMatch
-    const type = typeRaw.toUpperCase() as 'INT' | 'EXT' | 'INT/EXT' | 'PAV'
+    const type = typeRaw.toUpperCase().replace('-', '/') as 'INT' | 'EXT' | 'INT/EXT' | 'PAV'
 
     let location = locationRaw.trim().toUpperCase()
     let sublocation: string | undefined
@@ -101,7 +113,7 @@ export function parseSceneHeader(content: string): {
     }
 
     return {
-      number: numberPart ? numberPart.replace('.', '') : '1',
+      number: numberPart ? numberPart.replace(/\.$/, '') : '1',
       type,
       location,
       sublocation,
@@ -133,7 +145,7 @@ export function parseActionForProps(content: string): Array<{ name: string; cont
   // Ключевые слова для реквизита (расширяемый список)
   const propKeywords = [
     'ПИСТОЛЕТ', 'РЕВОЛЬВЕР', 'НОЖ', 'АВТОМАТ', 'ОРУЖИЕ',
-    'ТЕЛЕФОН', 'СМАРТФОН', 'АЙФОН', 'ТЕЛЕФОН',
+    'ТЕЛЕФОН', 'СМАРТФОН', 'АЙФОН',
     'МАШИНА', 'АВТОМОБИЛЬ', 'ТАЧКА', 'МОТОЦИКЛ',
     'ЧЕМОДАН', 'СУМКА', 'ПАКЕТ', 'КОРОБКА',
     'КНИГА', 'ТЕТРАДЬ', 'БУМАГИ', 'ДОКУМЕНТЫ',

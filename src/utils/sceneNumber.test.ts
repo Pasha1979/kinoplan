@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { SCENE_NUMBER } from './sceneNumber'
+import { SCENE_NUMBER, bumpSceneNumber } from './sceneNumber'
 
 const HEADER_RE = new RegExp(`^(${SCENE_NUMBER})\\.\\s*(ИНТ-ЭКСТ\\.?|ИНТ\\.?|ЭКСТ\\.?|ПАВ\\.?|НАТ\\/ИНТ\\.?|НАТ\\.?)\\s+(.+)$`, 'i')
 
@@ -20,5 +20,23 @@ describe('SCENE_NUMBER', () => {
 
   it('не принимает строку без типа сцены', () => {
     expect('Просто текст. ДОМ — ДЕНЬ'.match(HEADER_RE)).toBeNull()
+  })
+})
+
+// T-340/T-341: bumpSceneNumber — форма номера сохраняется
+describe('bumpSceneNumber', () => {
+  it('plain и серия', () => {
+    expect(bumpSceneNumber('5')).toBe('6')
+    expect(bumpSceneNumber('1-5')).toBe('1-6')
+  })
+  it('литеры и суффиксы', () => {
+    expect(bumpSceneNumber('5-А')).toBe('5-Б')
+    expect(bumpSceneNumber('1.a')).toBe('1.b')
+    expect(bumpSceneNumber('14-16-ФБ')).toBe('14-17-ФБ')
+    expect(bumpSceneNumber('1-9 (бывш)')).toBe('1-10 (бывш)')
+  })
+  it('offset > 1', () => {
+    expect(bumpSceneNumber('3', 3)).toBe('6')
+    expect(bumpSceneNumber('5-А', 2)).toBe('5-В')
   })
 })

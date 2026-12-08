@@ -168,3 +168,33 @@ describe('T-315: setScenesBatch — изоляция по scriptId', () => {
     expect(scenes['s1a']).toBeDefined()
   })
 })
+
+// T-343: легаси-сцены без scriptId самовосстанавливают владельца по id
+// из scriptStore — штампуются на месте и заменяются по scriptId-семантике
+describe('T-343: setScenesBatch — самовосстановление scriptId легаси', () => {
+  const mk = (id: string, scriptId?: string): Scene =>
+    ({ id, projectId: 'p1', scriptId, number: '1' }) as Scene
+
+  it('легаси-сцена получает scriptId из scriptStore и чистится батчем своего сценария', async () => {
+    const { useScriptStore } = await import('./scriptStore')
+    useScriptStore.setState({
+      scripts: [
+        { id: 'script-1', projectId: 'p1', title: 'S1', scenes: [{ id: 'leg-a' }] },
+        { id: 'script-2', projectId: 'p1', title: 'S2', scenes: [{ id: 'leg-b' }] },
+      ] as never,
+      currentScriptId: 'script-1',
+    })
+    const store = useNormalizedProjectStore.getState()
+    // легаси-записи в нормализованном сторе (как до T-315)
+    store.setScenesBatch([mk('leg-a'), mk('leg-b')])
+    // live-батч серии 1 (теперь со scriptId): leg-a заменяется, leg-b живёт
+    store.setScenesBatch([mk('new-a', 'script-1')])
+    const { scenes } = useNormalizedProjectStore.getState()
+    expect(scenes['leg-a']).toBeUndefined()
+    expect(scenes['new-a']).toBeDefined()
+    expect(scenes['leg-b']).toBeDefined()
+    // leg-b дописан scriptId на месте
+    expect(scenes['leg-b'].scriptId).toBe('script-2')
+    useScriptStore.setState({ scripts: [], currentScriptId: null })
+  })
+})

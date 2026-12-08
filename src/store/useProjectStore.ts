@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { persist, createJSONStorage } from 'zustand/middleware'
 import { pouchStorage } from '../services/storageService'
 import { immer } from 'zustand/middleware/immer'
+import { useScriptStore } from './scriptStore'
 import type { Project } from '../types/project'
 import type { Scene } from '../types/scene'
 export type { Scene }
@@ -109,19 +110,39 @@ export const useNormalizedProjectStore = create<NormalizedProjectStore>()(
           // сцены. Ключ (projectId, scriptId): правка одной серии сериала не
           // затирает нормализованные сцены остальных серий.
           // Сцены без scriptId (легаси/импорт) — прежняя семантика по projectId.
-          const legacyProjects = new Set(
-            scenes.filter((s) => !s.scriptId).map((s) => s.projectId),
+          //
+          // T-343: легаси-сцены без scriptId самовосстанавливаются — владелец
+          // выводится по id сцены из scriptStore (нормализованные сцены — копии
+          // с тем же id). Иначе после штамповки scriptId в live-пути старые
+          // no-scriptId сцены зависали бы в сторе навсегда.
+          const ownerBySceneId = new Map<string, string>()
+          useScriptStore.getState().scripts.forEach((s) =>
+            s.scenes?.forEach((sc) => {
+              if (sc.id && !ownerBySceneId.has(sc.id)) ownerBySceneId.set(sc.id, s.id)
+            }),
           )
-          const keys = new Set(scenes.map((s) => `${s.projectId}::${s.scriptId ?? ''}`))
+          const effScriptId = (s: { id: string; scriptId?: string }) =>
+            s.scriptId ?? ownerBySceneId.get(s.id)
+          const stamped = scenes.map((s) => {
+            const sid = effScriptId(s)
+            return sid && sid !== s.scriptId ? { ...s, scriptId: sid } : s
+          })
+          const legacyProjects = new Set(
+            stamped.filter((s) => !s.scriptId).map((s) => s.projectId),
+          )
+          const keys = new Set(stamped.map((s) => `${s.projectId}::${s.scriptId ?? ''}`))
           Object.keys(state.scenes).forEach((id) => {
             const sc = state.scenes[id]
-            if (sc.scriptId
-              ? keys.has(`${sc.projectId}::${sc.scriptId}`)
+            const scSid = effScriptId(sc)
+            // легаси-сцена в сторе — дописываем владельца на месте
+            if (!sc.scriptId && scSid) sc.scriptId = scSid
+            if (scSid
+              ? keys.has(`${sc.projectId}::${scSid}`)
               : legacyProjects.has(sc.projectId)) {
               delete state.scenes[id]
             }
           })
-          scenes.forEach((s) => { state.scenes[s.id] = s })
+          stamped.forEach((s) => { state.scenes[s.id] = s })
         }),
 
       updateScene: (sceneId, updates) => {

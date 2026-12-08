@@ -2,6 +2,9 @@
   "name": "kinoplan",
   "private": true,
   "version": "0.1.0-beta",
+  "engines": {
+    "node": ">=20.11"
+  },
   "type": "module",
   "scripts": {
     "dev": "vite",

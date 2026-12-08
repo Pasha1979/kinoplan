@@ -19,8 +19,15 @@ const isType = (el: Element, ...types: string[]) => types.includes(dt(el))
 const speakerKey = (s: string) =>
   norm(s.replace(/\s*\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim())
 
+// T-337: хвост «— ВРЕМЯ» — жадно-корректный: локация лениво растёт до
+// ПОСЛЕДНЕГО валидного разделителя. Дефис внутри локации («КАФЕ-БАР»)
+// не разделитель — для '-' требуем пробелы вокруг; «. ДЕНЬ.» — время
+// только по время-слову, иначе «ДОМ. ДЕНЬ.» терял время при замене.
+const TIME_ALT = 'ДЕНЬ|НОЧЬ|УТРО|ВЕЧЕР|РАССВЕТ|ЗАКАТ|ПОЛДЕНЬ|ПОЛНОЧЬ|DAY|NIGHT|MORNING|EVENING|DAWN|DUSK'
+// T-337: тип через lookahead — атомарен, точка типа не «утекает»
+// в группу локации (шапка «1. ИНТ.» без локации больше не матчится)
 const HEADER_RE = new RegExp(
-  `^(${SCENE_NUMBER}\\.\\s*(?:ИНТ-ЭКСТ\\.?|ИНТ-НАТ\\.?|ИНТ\\.?|ЭКСТ\\.?|ПАВ\\.?|НАТ\\/ИНТ\\.?|ИНТ\\/НАТ\\.?|НАТ\\.?)\\s*)(.*?)(\\s*[—–-].*)?$`,
+  `^(${SCENE_NUMBER}\\.\\s*)(?=(ИНТ-ЭКСТ\\.?|ИНТ-НАТ\\.?|ИНТ\\.?|ЭКСТ\\.?|ПАВ\\.?|НАТ\\/ИНТ\\.?|ИНТ\\/НАТ\\.?|НАТ\\.?))\\2\\s*(.+?)(\\s*[—–]\\s*.+|\\s+-\\s+.+|\\s*\\.\\s*(?:${TIME_ALT})\\.?)?$`,
   'i',
 )
 
@@ -178,10 +185,14 @@ export function deleteLocationEverywhere(params: {
       const sid = el.getAttribute('data-scene-id') || ''
       if (!sceneLocPatches.has(sid) || !isType(el, 'scene-header', 'sceneHeader')) return
       const m = (el.textContent || '').trim().match(HEADER_RE)
-      // группы: 1 — «N. ИНТ. », 2 — локация, 3 — «— ВРЕМЯ» (может отсутствовать)
+      // группы: 1 — «N. », 2 — тип «ИНТ.», 3 — локация, 4 — «— ВРЕМЯ» (может отсутствовать)
       if (!m) return
+      const prefix = `${m[1]}${m[2]} `
       const locText = newLocById.get(sid) || ''
-      const next = `${m[1]}${locText ? `${locText} ` : ''}${(m[3] || '').trim()}`.replace(/\s+/g, ' ').trim()
+      // T-337: при пустой локации хвост «. ДЕНЬ.» не должен давать «ИНТ. . ДЕНЬ.»
+      let tail = (m[4] || '').trim()
+      if (!locText && tail.startsWith('.')) tail = tail.slice(1).trim()
+      const next = `${prefix}${locText ? `${locText} ` : ''}${tail}`.replace(/\s+/g, ' ').trim()
       if (next !== (el.textContent || '').trim()) { el.textContent = next; headersPatched++ }
     })
     return doc.body.innerHTML

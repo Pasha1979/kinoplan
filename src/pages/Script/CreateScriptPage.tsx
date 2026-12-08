@@ -9,7 +9,7 @@ import { safeGetDocument } from '../../utils/env'
 
 export default function CreateScriptPage() {
   const navigate = useNavigate()
-  const { addScript, setCurrentScript } = useScriptStore()
+  const { addScript, setCurrentScript, scripts } = useScriptStore()
   const { currentProjectId, projects } = useNormalizedProjectStore()
   const { theme } = useUiStore()
   const { showToast } = useToastStore()
@@ -80,6 +80,16 @@ export default function CreateScriptPage() {
 
     if (!project) {
       showToast('Проект не выбран', 'error')
+      return
+    }
+
+    // T-339: у проекта уже есть сценарии — повторное создание
+    // дало бы дубликат комплекта серий. Уводим на существующий.
+    const existing = scripts.find((s) => s.projectId === project.id)
+    if (existing) {
+      setCurrentScript(existing.id)
+      showToast('Сценарий для этого проекта уже создан', 'error')
+      navigate(`/project/${project.id}/script`)
       return
     }
 
