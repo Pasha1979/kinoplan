@@ -90,10 +90,41 @@ export interface DevFolder {
   collapsed?: boolean
 }
 
+/** Статус серии в плане посерийника */
+export type DevEpisodeStatus = 'idea' | 'planned' | 'drafting' | 'done'
+
+/** Запланированная сцена серии — пишется ДО сценария.
+ *  text — что происходит (1–2 предложения), note — зачем/значимость. */
+export interface DevPlannedScene {
+  id: string
+  text: string
+  note?: string
+}
+
+/** Серия в плане посерийника — «заявка» проекта, пишется ДО сценария.
+ *  number совпадает с episodeNumber Script-серии, когда та появится. */
+export interface DevEpisode {
+  /** Номер серии (1..N) */
+  number: number
+  /** Рабочее название серии — пусто = «Серия N» */
+  title?: string
+  /** Логлайн серии — 1–2 предложения */
+  logline?: string
+  /** Синопсис серии (~100–200 слов): ситуация → попытка → поворот → исход */
+  synopsis?: string
+  /** Исход серии: чем закончилась и какой крючок остался */
+  outcome?: string
+  status?: DevEpisodeStatus
+  /** План сцен серии — scene-by-scene outline до написания сценария */
+  scenePlan?: DevPlannedScene[]
+}
+
 export interface ProjectDevelopment {
   characters: DevCharacter[]
   locations: DevLocation[]
   synopsis: DevSynopsis
   /** Папки персонажей и локаций */
   folders?: DevFolder[]
+  /** План серий посерийника — карточки с синопсисами, не привязаны к тексту */
+  episodes?: DevEpisode[]
 }

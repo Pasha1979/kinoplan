@@ -5,7 +5,7 @@ import {
 } from 'lucide-react'
 import type { Scene } from '../../../types/scene'
 import type {
-  DevCharacter, DevCharacterType, DevFolder, DevLocation, DevRelationship, DevRelationType, DevSynopsis, ProjectDevelopment,
+  DevCharacter, DevCharacterType, DevEpisode, DevEpisodeStatus, DevFolder, DevLocation, DevPlannedScene, DevRelationship, DevRelationType, DevSynopsis, ProjectDevelopment,
 } from '../../../types/development'
 import { extractSceneHtml } from './sceneHtmlOps'
 import { SceneTextEditor } from './SceneDetailModal'
@@ -21,6 +21,12 @@ const CHAR_TYPES: Record<DevCharacterType, { l: string; c: string }> = {
   secondary: { l: 'Второго плана',  c: '#818cf8' },
   episodic:  { l: 'Эпизодическая',  c: '#9ca3af' },
   stock:     { l: 'Типаж',          c: '#a78bfa' },
+}
+const EP_STATUS: Record<DevEpisodeStatus, { l: string; c: string }> = {
+  idea:     { l: 'Идея',           c: '#9ca3af' },
+  planned:  { l: 'Запланирована',  c: '#818cf8' },
+  drafting: { l: 'В работе',       c: '#f59e0b' },
+  done:     { l: 'Готова',         c: '#34d399' },
 }
 const FOLDER_COLORS = ['#fb923c', '#818cf8', '#34d399', '#f59e0b', '#a78bfa', '#ef4444'] as const
 const REL_TYPES: Record<DevRelationType, string> = {
@@ -93,6 +99,7 @@ function DevSubTab({ active, onClick, icon, label, color, panelBg, border }: {
 function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development, onDevelopmentChange, onSceneClick, contentsByEpisode = {}, scriptFormat = 'russian', onSaveSceneHtml, onMergeCharacters, onMergeLocations, onRenameCharacter, onRenameLocation, onDeleteCharacter, onDeleteLocation }: DevelopmentViewProps) {
   const [tab, setTab] = useState<'chars' | 'locs' | 'synopsis' | 'episodes'>('chars')
   const [editChar, setEditChar] = useState<DevCharacter | 'new' | null>(null)
+  const [editEpisode, setEditEpisode] = useState<DevEpisode | null>(null)
   const [editLoc, setEditLoc] = useState<DevLocation | 'new' | null>(null)
   const [search, setSearch] = useState('')
   const [typeFilter, setTypeFilter] = useState<DevCharacterType | 'all'>('all')
@@ -210,6 +217,46 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
 
   /* ── Импорт ── */
   // T-278: иммутабельно — элементы стора заморожены (immer), мутация бросала TypeError
+  // ── Посерийник: план серий (питч до сценария) ──
+  const episodeNumbers = useMemo(() => {
+    const nums = new Set<number>()
+    for (let i = 1; i <= (episodesCount || 0); i++) nums.add(i)
+    for (const e of dev.episodes ?? []) nums.add(e.number)
+    for (const s of scenes) nums.add(s._episode ?? 1)
+    return [...nums].sort((a, b) => a - b)
+  }, [episodesCount, dev.episodes, scenes])
+
+  const epStats = useMemo(() => {
+    const m = new Map<number, { scenes: number; seconds: number; hasText: boolean }>()
+    const blank = () => ({ scenes: 0, seconds: 0, hasText: false })
+    for (const s of scenes) {
+      const n = s._episode ?? 1
+      const cur = m.get(n) ?? blank()
+      cur.scenes += 1
+      cur.seconds += s.manualDuration ?? s.duration ?? 0
+      m.set(n, cur)
+    }
+    for (const [n, html] of Object.entries(contentsByEpisode)) {
+      if (html?.trim()) {
+        const cur = m.get(Number(n)) ?? blank()
+        cur.hasText = true
+        m.set(Number(n), cur)
+      }
+    }
+    return m
+  }, [scenes, contentsByEpisode])
+
+  const saveEpisode = (ep: DevEpisode) => {
+    const list = dev.episodes ?? []
+    const exists = list.some((e) => e.number === ep.number)
+    setDev({
+      episodes: exists
+        ? list.map((e) => (e.number === ep.number ? ep : e))
+        : [...list, ep].sort((a, b) => a.number - b.number),
+    })
+    setEditEpisode(null)
+  }
+
   const importChars = () => {
     setDev({
       characters: mergeImportedNames(dev.characters, charNamesInText,
@@ -339,7 +386,9 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
             <DevSubTab active={tab === 'chars'} onClick={() => selectTab('chars')} icon={<Users size={15} />} label="Персонажи" color={textSecondary} panelBg={panelBg} border={border} />
             <DevSubTab active={tab === 'locs'} onClick={() => selectTab('locs')} icon={<MapPin size={15} />} label="Локации" color={textSecondary} panelBg={panelBg} border={border} />
             <DevSubTab active={tab === 'synopsis'} onClick={() => selectTab('synopsis')} icon={<FileText size={15} />} label="Синопсис" color={textSecondary} panelBg={panelBg} border={border} />
-            <DevSubTab active={tab === 'episodes'} onClick={() => selectTab('episodes')} icon={<ListTree size={15} />} label="Посерийник" color={textSecondary} panelBg={panelBg} border={border} />
+            {isSerial && (
+              <DevSubTab active={tab === 'episodes'} onClick={() => selectTab('episodes')} icon={<ListTree size={15} />} label="Посерийник" color={textSecondary} panelBg={panelBg} border={border} />
+            )}
           </div>
           <div className="rounded-b-xl rounded-tr-xl p-4 space-y-5"
             style={{ background: panelBg, border: `1px solid ${border}` }}>
@@ -488,10 +537,20 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
                         <div className="flex items-start justify-between gap-2 mb-2">
                           <div>
                             <div className="text-sm font-bold" style={{ color: textPrimary }}>{c.name}</div>
+                            {(c.age || c.profession) && (
+                              <div className="text-[10px] mt-0.5" style={{ color: textSecondary }}>
+                                {[c.age, c.profession].filter(Boolean).join(' · ')}
+                              </div>
+                            )}
                             <div className="flex items-center gap-1.5 mt-1">
                               <span className="text-[9px] px-1.5 py-0.5 rounded-full font-semibold" style={{ background: `${t.c}22`, color: t.c }}>{t.l}</span>
                               {c.episodeTag != null && isSerial && (
                                 <span className="text-[9px] px-1.5 py-0.5 rounded-full" style={{ background: 'rgba(99,102,241,0.15)', color: '#818cf8' }}>С{c.episodeTag}</span>
+                              )}
+                              {(c.relationships?.length ?? 0) > 0 && (
+                                <span className="text-[9px] px-1.5 py-0.5 rounded-full" style={{ background: 'rgba(52,211,153,0.12)', color: '#34d399' }}>
+                                  {c.relationships!.length} {c.relationships!.length === 1 ? 'связь' : 'связи'}
+                                </span>
                               )}
                             </div>
                           </div>
@@ -503,6 +562,16 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
                           </div>
                         </div>
                         {c.description && <p className="text-[11px] leading-snug mb-2 line-clamp-3" style={{ color: textSecondary }}>{c.description}</p>}
+                        {c.desire && (
+                          <p className="text-[10px] leading-snug mb-1 line-clamp-1" style={{ color: textPrimary }}>
+                            <span style={{ color: '#fb923c' }}>Хочет:</span> {c.desire}
+                          </p>
+                        )}
+                        {(c.fear || c.secret) && (
+                          <p className="text-[10px] leading-snug mb-1 line-clamp-1" style={{ color: textSecondary }}>
+                            <span style={{ color: '#f87171' }}>{c.fear ? 'Боится:' : 'Скрывает:'}</span> {c.fear || c.secret}
+                          </p>
+                        )}
                         {c.arc && <p className="text-[10px] italic leading-snug line-clamp-2" style={{ color: '#fb923c' }}>↳ {c.arc}</p>}
                       </div>
                     )
@@ -665,23 +734,62 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
               isDark={isDark} textPrimary={textPrimary} textSecondary={textSecondary} fieldBg={fieldBg} border={border} />
           )}
 
-          {/* ── Посерийник — заглушка до следующего обновления ── */}
+          {/* ── Посерийник — план серий (заявка): пишется ДО сценария ── */}
           {tab === 'episodes' && (
-            <div className="rounded-xl p-8 text-center" style={{ background: cardBg, border: `1px solid ${border}` }}>
-              <ListTree size={28} className="mx-auto mb-3" style={{ color: '#fb923c' }} />
-              <p className="text-sm font-medium mb-1" style={{ color: textPrimary }}>Посерийник</p>
-              <span
-                className="inline-block text-[10px] font-semibold px-2.5 py-1 rounded-full mb-2"
-                style={{
-                  color: '#fb923c',
-                  background: 'rgba(251,146,60,0.12)',
-                  border: '1px solid rgba(251,146,60,0.35)',
-                }}
-              >
-                Ожидается в следующем обновлении
-              </span>
-              <p className="text-xs" style={{ color: textSecondary }}>План по сериям — логлайн, статус, сцены каждой серии.</p>
-              {isSerial && <p className="text-[10px] mt-2" style={{ color: textSecondary }}>В проекте {episodesCount || 8} серий</p>}
+            <div className="space-y-4">
+              <div className="flex items-center flex-wrap" style={{ gap: 10 }}>
+                <button onClick={() => setEditEpisode({ number: (episodeNumbers[episodeNumbers.length - 1] ?? 0) + 1 })}
+                  className="flex items-center rounded-lg font-semibold"
+                  style={{ gap: 6, padding: '8px 14px', fontSize: 13, background: 'rgba(249,115,22,0.15)', color: '#fb923c', border: '1px solid rgba(249,115,22,0.3)' }}>
+                  <Plus size={14} /> Серия
+                </button>
+                <span style={{ fontSize: 12, color: textSecondary }}>
+                  {episodeNumbers.length} серий · {dev.episodes?.filter((e) => e.synopsis).length ?? 0} с синопсисом
+                </span>
+              </div>
+              {episodeNumbers.length === 0 ? (
+                <Empty text="Нет серий — добавьте план или укажите количество серий в проекте" isDark={isDark} />
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {episodeNumbers.map((n) => {
+                    const ep = dev.episodes?.find((e) => e.number === n)
+                    const st = epStats.get(n)
+                    const stt = ep?.status ? EP_STATUS[ep.status] : null
+                    return (
+                      <div
+                        key={n}
+                        className="rounded-xl p-4 cursor-pointer transition-all hover:-translate-y-0.5"
+                        style={{ background: cardBg, border: `1px solid ${border}`, borderTop: `2px solid ${stt?.c ?? border}` }}
+                        onClick={() => setEditEpisode(ep ?? { number: n })}
+                      >
+                        <div className="flex items-start justify-between gap-2 mb-1.5">
+                          <div>
+                            <div className="text-sm font-bold" style={{ color: textPrimary }}>
+                              Серия {n}{ep?.title ? ` — ${ep.title}` : ''}
+                            </div>
+                            {ep?.logline && (
+                              <p className="text-[11px] leading-snug mt-1" style={{ color: textPrimary }}>{ep.logline}</p>
+                            )}
+                          </div>
+                          {stt && (
+                            <span className="text-[9px] px-1.5 py-0.5 rounded-full font-semibold shrink-0" style={{ background: `${stt.c}22`, color: stt.c }}>{stt.l}</span>
+                          )}
+                        </div>
+                        {ep?.synopsis && (
+                          <p className="text-[11px] leading-snug mb-1.5 line-clamp-3" style={{ color: textSecondary }}>{ep.synopsis}</p>
+                        )}
+                        {ep?.outcome && (
+                          <p className="text-[10px] leading-snug mb-1.5 line-clamp-2" style={{ color: '#fb923c' }}>↳ Исход: {ep.outcome}</p>
+                        )}
+                        <div className="text-[10px]" style={{ color: st?.hasText ? textSecondary : '#f59e0b' }}>
+                          {st?.hasText ? `${st.scenes} сцен · ${Math.round(st.seconds / 60)} мин` : 'нет сценария'}
+                          {(ep?.scenePlan?.length ?? 0) > 0 && ` · ${ep!.scenePlan!.length} в плане`}
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
             </div>
           )}
           </div>
@@ -1125,6 +1233,10 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
           scenes={scenes}
           charSceneIds={editChar === 'new' ? [] : charSceneIds(editChar)}
           allCharacters={dev.characters}
+          onOpenCharacter={(id) => {
+            const t = dev.characters.find((x) => x.id === id)
+            if (t) setEditChar(t)
+          }}
           onClose={() => setEditChar(null)}
           onDelete={editChar === 'new' ? undefined : () => {
             requestDelete('chars', editChar as DevCharacter)
@@ -1145,6 +1257,16 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
             setEditChar(null)
             setScenesList({ title: c.name, color: CHAR_TYPES[c.type].c, sceneIds: charSceneIds(c) })
           }}
+        />
+      )}
+
+      {/* ── Модал серии посерийника ── */}
+      {editEpisode && (
+        <EpisodeModal
+          ep={editEpisode}
+          isDark={isDark}
+          onClose={() => setEditEpisode(null)}
+          onSave={saveEpisode}
         />
       )}
 
@@ -1316,11 +1438,12 @@ function CharDivider({ l }: { l: string }) {
   )
 }
 
-function CharModal({ char, isNew, isSerial, episodesCount, isDark, scenes, charSceneIds, allCharacters, onClose, onSave, onDelete, onShowScenes }: {
+function CharModal({ char, isNew, isSerial, episodesCount, isDark, scenes, charSceneIds, allCharacters, onOpenCharacter, onClose, onSave, onDelete, onShowScenes }: {
   char: DevCharacter; isNew: boolean; isSerial?: boolean; episodesCount?: number; isDark: boolean
   scenes: Array<Scene & { _episode?: number }>
   charSceneIds: string[]
   allCharacters: DevCharacter[]
+  onOpenCharacter?: (id: string) => void
   onClose: () => void; onSave: (c: DevCharacter) => void; onDelete?: () => void
   onShowScenes?: () => void
 }) {
@@ -1472,6 +1595,28 @@ function CharModal({ char, isNew, isSerial, episodesCount, isDark, scenes, charS
           {/* Отношения с другими персонажами */}
           <CharDivider l="ОТНОШЕНИЯ" />
           <div>
+            {/* Читаемый блок связей: клик по имени → карточка этого персонажа */}
+            {rels.some((r) => allCharacters.some((c) => c.id === r.targetId)) && (
+              <div className="flex flex-wrap gap-1.5 mb-2.5">
+                {rels.map((r) => {
+                  const target = allCharacters.find((c) => c.id === r.targetId)
+                  if (!target) return null
+                  return (
+                    <button
+                      key={r.id}
+                      onClick={() => onOpenCharacter?.(r.targetId)}
+                      title={`Открыть карточку: ${target.name}`}
+                      className="flex items-center gap-1 px-2 py-1 rounded-full text-[10px] font-medium transition-all hover:brightness-125"
+                      style={{ background: 'rgba(52,211,153,0.1)', color: '#34d399', border: '1px solid rgba(52,211,153,0.3)' }}
+                    >
+                      <span className="opacity-70">{REL_TYPES[r.type]}</span>
+                      <span className="font-bold">{target.name}</span>
+                      {r.note && <span className="opacity-60">({r.note})</span>}
+                    </button>
+                  )
+                })}
+              </div>
+            )}
             <div className="space-y-2">
               {rels.map((r) => (
                 <div key={r.id} className="flex items-center gap-2">
@@ -1739,6 +1884,134 @@ function ScenesListModal({ title, color, sceneList, isDark, onClose, onSceneClic
               </div>
             )
           })}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/* ── Модал серии посерийника — «заявка» проекта, пишется до сценария ── */
+function EpisodeModal({ ep, isDark, onClose, onSave }: {
+  ep: DevEpisode; isDark: boolean
+  onClose: () => void; onSave: (e: DevEpisode) => void
+}) {
+  const [title, setTitle] = useState(ep.title ?? '')
+  const [logline, setLogline] = useState(ep.logline ?? '')
+  const [synopsis, setSynopsis] = useState(ep.synopsis ?? '')
+  const [outcome, setOutcome] = useState(ep.outcome ?? '')
+  const [status, setStatus] = useState<DevEpisodeStatus>(ep.status ?? 'idea')
+  const [plan, setPlan] = useState<DevPlannedScene[]>(ep.scenePlan ?? [])
+  const textPrimary = isDark ? '#e5e7eb' : '#111827'
+  const textSecondary = isDark ? '#9ca3af' : '#6b7280'
+  const border = isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)'
+  const fieldBg = isDark ? 'rgba(255,255,255,0.05)' : '#f5f5f5'
+
+  return (
+    <div className="fixed inset-0 z-[70] flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.65)', backdropFilter: 'blur(2px)' }} onClick={onClose}>
+      <div
+        className="dev-modal rounded-2xl flex flex-col overflow-hidden"
+        style={{ background: isDark ? '#1a1a33' : '#fff', border: '1px solid rgba(249,115,22,0.35)', borderTop: '3px solid #fb923c', width: 'min(640px, 94vw)', maxHeight: '88vh' }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between px-5 py-3" style={{ borderBottom: `1px solid ${border}` }}>
+          <span className="text-sm font-bold" style={{ color: '#fb923c' }}>Серия {ep.number}</span>
+          <button onClick={onClose} className="p-1 rounded-lg hover:bg-white/10"><X size={15} style={{ color: textSecondary }} /></button>
+        </div>
+
+        <div className="flex-1 overflow-y-auto px-6 py-5 space-y-4">
+          <div className="grid grid-cols-3 gap-4">
+            <CharField color={textSecondary} label="НАЗВАНИЕ">
+              <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Рабочее название…"
+                className="w-full rounded-lg px-3 py-2 text-sm outline-none"
+                style={{ background: fieldBg, border: `1px solid ${border}`, color: textPrimary }} />
+            </CharField>
+            <CharField color={textSecondary} label="СТАТУС">
+              <DevSelect
+                value={status}
+                onChange={(v) => setStatus(v as DevEpisodeStatus)}
+                isDark={isDark}
+                options={Object.entries(EP_STATUS).map(([v, s]) => ({ v, l: s.l }))}
+              />
+            </CharField>
+          </div>
+
+          <CharField color={textSecondary} label="ЛОГЛАЙН">
+            <input value={logline} onChange={(e) => setLogline(e.target.value)} placeholder="1–2 предложения: герой + цель + препятствие…"
+              className="w-full rounded-lg px-3 py-2.5 text-[13px] outline-none"
+              style={{ background: fieldBg, border: `1px solid ${border}`, color: textPrimary }} />
+          </CharField>
+
+          <CharField color={textSecondary} label="СИНОПСИС СЕРИИ">
+            <textarea value={synopsis} onChange={(e) => setSynopsis(e.target.value)} rows={7}
+              placeholder="100–200 слов: ситуация → попытка → поворот → исход. Чем серия двигает сезон…"
+              className="w-full rounded-lg px-3 py-2.5 text-[13px] resize-none outline-none leading-relaxed"
+              style={{ background: fieldBg, border: `1px solid ${border}`, color: textPrimary }} />
+          </CharField>
+
+          <CharField color={textSecondary} label="ИСХОД СЕРИИ">
+            <textarea value={outcome} onChange={(e) => setOutcome(e.target.value)} rows={2}
+              placeholder="Чем закончилась серия, какой крючок остался…"
+              className="w-full rounded-lg px-3 py-2.5 text-[13px] resize-none outline-none leading-relaxed"
+              style={{ background: fieldBg, border: `1px solid ${border}`, color: textPrimary }} />
+          </CharField>
+
+          {/* План сцен серии — scene-by-scene outline до написания сценария */}
+          <CharDivider l="ПЛАН СЦЕН" />
+          <div className="space-y-2">
+            {plan.map((p, i) => (
+              <div key={p.id} className="flex items-start gap-2">
+                <span className="text-[10px] font-bold pt-2 w-6 text-right shrink-0" style={{ color: textSecondary }}>{i + 1}.</span>
+                <div className="flex-1 space-y-1">
+                  <input
+                    value={p.text}
+                    onChange={(e) => setPlan(plan.map((x) => x.id === p.id ? { ...x, text: e.target.value } : x))}
+                    placeholder="Что происходит в сцене…"
+                    className="w-full rounded-lg px-2.5 py-1.5 text-[12px] outline-none"
+                    style={{ background: fieldBg, border: `1px solid ${border}`, color: textPrimary }} />
+                  <input
+                    value={p.note ?? ''}
+                    onChange={(e) => setPlan(plan.map((x) => x.id === p.id ? { ...x, note: e.target.value } : x))}
+                    placeholder="Зачем сцена / её значимость (необязательно)…"
+                    className="w-full rounded-lg px-2.5 py-1 text-[11px] outline-none"
+                    style={{ background: 'transparent', border: `1px dashed ${border}`, color: textSecondary }} />
+                </div>
+                <div className="flex flex-col gap-0.5 pt-0.5">
+                  <button onClick={() => setPlan(plan.filter((_, j) => j !== i))} title="Удалить сцену"
+                    className="p-1 rounded hover:bg-white/10" style={{ color: textSecondary }}>
+                    <X size={11} />
+                  </button>
+                </div>
+              </div>
+            ))}
+            <button
+              onClick={() => setPlan([...plan, { id: uid(), text: '' }])}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-medium"
+              style={{ background: 'rgba(249,115,22,0.1)', color: '#fb923c', border: '1px dashed rgba(249,115,22,0.35)' }}
+            >
+              <Plus size={11} /> Сцена в план
+            </button>
+          </div>
+        </div>
+
+        <div className="flex items-center justify-end px-5 py-3" style={{ borderTop: `1px solid ${border}` }}>
+          <button
+            onClick={() => {
+              const cleaned = plan.filter((p) => p.text.trim()).map((p) => ({ ...p, text: p.text.trim(), note: p.note?.trim() || undefined }))
+              onSave({
+                ...ep,
+                title: title.trim() || undefined,
+                logline: logline.trim() || undefined,
+                synopsis: synopsis.trim() || undefined,
+                outcome: outcome.trim() || undefined,
+                status,
+                scenePlan: cleaned.length ? cleaned : undefined,
+              })
+            }}
+            className="px-5 py-2 rounded-lg text-xs font-bold"
+            style={{ background: '#fb923c', color: '#fff' }}
+          >
+            Сохранить
+          </button>
         </div>
       </div>
     </div>

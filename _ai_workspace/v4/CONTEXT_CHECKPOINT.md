@@ -1,4 +1,4 @@
-# CONTEXT_CHECKPOINT (автоген) · 2026-12-08 22:28 · `main` · f16fc96 chore(brain): sync после завершения демо-п
+# CONTEXT_CHECKPOINT (автоген) · 2026-12-08 23:48 · `main` · 4f4dfae fix(breakdown): вернуть переключатель видо
 > Страховка внутри сессии. Перед ответвлением/сменой модуля/потерей нити: npm run brain:checkpoint
 
 ## Текущая задача
