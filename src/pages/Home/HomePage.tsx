@@ -1,12 +1,13 @@
 import { useState, useEffect, useMemo, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Plus, Settings, Film, Search, Upload, Star, ArrowUpDown, X, FolderOpen, Tag, Copy, Download, Archive, ArchiveRestore, Trash2, HelpCircle } from 'lucide-react'
+import { Plus, Settings, Film, Search, Upload, Star, ArrowUpDown, X, FolderOpen, Tag, Copy, Download, Archive, ArchiveRestore, Trash2, HelpCircle, FlaskConical } from 'lucide-react'
 import { DndContext, PointerSensor, closestCenter, useSensor, useSensors } from '@dnd-kit/core'
 import type { DragEndEvent } from '@dnd-kit/core'
 import { SortableContext, arrayMove, rectSortingStrategy } from '@dnd-kit/sortable'
 import { useNormalizedProjectStore } from '../../store/useProjectStore'
 import { useToastStore } from '../../store/toastStore'
 import { projectService } from '../../services/projectService'
+import { createDemoProject } from '../../services/demoProjectService'
 import { useUiStore } from '../../store/uiStore'
 import { browserFS, FileSelectionCancelled } from '../../adapters/BrowserFS'
 import ProjectCard, { TYPE_LABELS, STATUS_LABELS, getOverallProgress } from './ProjectCard'
@@ -271,6 +272,23 @@ export default function HomePage() {
     }
   }
 
+  // T-160: демо-проект — одна кнопка, открывает сразу сценарий
+  const [isCreatingDemo, setIsCreatingDemo] = useState(false)
+  const handleCreateDemo = async () => {
+    if (isCreatingDemo) return
+    setIsCreatingDemo(true)
+    try {
+      const project = await createDemoProject()
+      updateLastOpenedAt(project.id)
+      useUiStore.getState().setPendingScriptTab('text')
+      navigate(`/project/${project.id}/script`)
+    } catch {
+      showToast('Не удалось создать демо-проект', 'error')
+    } finally {
+      setIsCreatingDemo(false)
+    }
+  }
+
   const handleDuplicate = async (project: Project) => {
     try {
       await duplicateProjectData(project)
@@ -458,6 +476,21 @@ export default function HomePage() {
               <Plus size={20} />
               Создать первый проект
             </button>
+            <button
+              onClick={() => void handleCreateDemo()}
+              disabled={isCreatingDemo}
+              className={`mt-4 flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-medium transition-all ${
+                theme === 'dark'
+                  ? 'border border-white/15 text-gray-300 hover:border-orange-500/40 hover:text-white hover:bg-white/5'
+                  : 'border border-gray-300 text-gray-600 hover:border-orange-400 hover:text-gray-900 hover:bg-gray-50'
+              } ${isCreatingDemo ? 'opacity-50 cursor-not-allowed' : ''}`}
+            >
+              <FlaskConical size={16} />
+              {isCreatingDemo ? 'Создаём демо…' : 'Попробовать демо-проект'}
+            </button>
+            <p className={`mt-3 text-xs ${theme === 'dark' ? 'text-gray-600' : 'text-gray-400'}`}>
+              Готовый пример: 15 сцен, все вкладки заполнены
+            </p>
           </div>
         ) : (
           <>
@@ -545,6 +578,21 @@ export default function HomePage() {
                 >
                   <Plus size={20} />
                   Новый проект
+                </button>
+                </LB>
+                <LB id="btn-demo">
+                <button
+                  onClick={() => void handleCreateDemo()}
+                  disabled={isCreatingDemo}
+                  className={`flex items-center gap-2 px-4 py-3 rounded-xl font-medium text-sm transition-colors ${
+                    theme === 'dark'
+                      ? 'border border-white/10 text-gray-300 hover:border-orange-500/40 hover:text-white hover:bg-white/5'
+                      : 'border border-gray-200 text-gray-600 hover:border-orange-400 hover:text-gray-800 hover:bg-gray-50'
+                  } ${isCreatingDemo ? 'opacity-50 cursor-not-allowed' : ''}`}
+                  title="Создать демо-проект с готовым сценарием"
+                >
+                  <FlaskConical size={16} />
+                  {isCreatingDemo ? 'Создаём…' : 'Демо'}
                 </button>
                 </LB>
               </div>
