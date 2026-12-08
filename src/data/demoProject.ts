@@ -595,5 +595,7 @@ export function buildDemoProjectData(): Partial<Project> {
     development: buildDemoDevelopment(),
     draftStatuses: DEMO_CUSTOM_STATUSES,
     storyDays: true,
+    // T-351: при первом открытии демо-проекта запускается интерактивный тур
+    demoTourPending: true,
   }
 }

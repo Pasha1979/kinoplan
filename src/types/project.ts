@@ -111,4 +111,6 @@ export interface Project {
   development?: import('./development').ProjectDevelopment
   /** Пользовательские редакционные статусы сцен (поверх встроенных DEFAULT_DRAFT_STATUSES) */
   draftStatuses?: import('./scene').DraftStatus[]
+  /** T-351: демо-тур ещё не пройден — ScriptPage автозапускает walkthrough один раз */
+  demoTourPending?: boolean
 }

@@ -89,6 +89,7 @@ function Section({ icon, title, count, isDark, border, textPrimary, textSecondar
   return (
     <div
       className="rounded-xl overflow-hidden"
+      data-tour="right-panel"
       style={{ border: `1px solid ${border}`, background: isDark ? 'rgba(255,255,255,0.03)' : '#f8fafc' }}
     >
       <button

@@ -579,7 +579,7 @@ function SortableSceneCard(props: Omit<SceneCardProps, 'dragStyle' | 'dragRef' |
   const accentColor = isDark ? '#6366f1' : '#4f46e5'
 
   return (
-    <div className="w-72 flex flex-col h-full relative"
+    <div className="w-72 flex flex-col h-full relative" data-tour="navigator"
       style={{ 
         background: cardBg,
         borderRight: `1px solid ${border}`,

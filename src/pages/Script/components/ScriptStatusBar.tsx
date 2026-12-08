@@ -43,7 +43,7 @@ function ScriptStatusBar({
   const StatusIcon = currentStatus.icon
 
   return (
-    <div className="shrink-0 flex items-center gap-6 px-6 py-2 border-t"
+    <div className="shrink-0 flex items-center gap-6 px-6 py-2 border-t" data-tour="statusbar"
       style={{ background: sidebarBg, borderColor: border }}>
       {/* Индикатор сохранения */}
       <span className="flex items-center gap-1.5 text-xs shrink-0" style={{ color: currentStatus.color }}>

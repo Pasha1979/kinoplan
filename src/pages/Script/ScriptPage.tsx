@@ -61,6 +61,8 @@ import type { Editor } from '@tiptap/react'
 import SearchBar from '../../components/SearchBar'
 import { useScriptSearch } from '../../hooks/useScriptSearch'
 import HelpModal from '../../components/HelpModal'
+import DemoTour from '../../components/DemoTour'
+import { DEMO_TOUR_STEPS } from './demoTourSteps'
 import { useHelpRequest } from '../../help/openHelp'
 import { runHotkeyDispatch } from '../../hotkeys/registry'
 import FocusModeOverlay from '../../components/FocusModeOverlay'
@@ -191,6 +193,16 @@ export default function ScriptPage() {
   // Deep-link: openHelp(pageId, anchor) из любого места приложения
   useHelpRequest(useCallback((req) => { setHelpRequest(req); setShowHelpModal(true) }, []))
   const [showAutoFormatModal, setShowAutoFormatModal] = useState(false)
+  // T-351: демо-тур — 'auto' = по флагу проекта, 'replay' = кнопка «Тур», 'closed' = пропущен/завершён
+  const [tourState, setTourState] = useState<'auto' | 'replay' | 'closed'>('auto')
+  const isDemoProject = !!project?.tags?.includes('демо')
+  const tourVisible = isDemoProject && tourState !== 'closed' && (project?.demoTourPending || tourState === 'replay')
+  const handleTourClose = useCallback(() => {
+    setTourState('closed')
+    if (project?.demoTourPending) {
+      useNormalizedProjectStore.getState().updateProject(project.id, { demoTourPending: false })
+    }
+  }, [project])
   const [showExportModal, setShowExportModal] = useState(false)
   const [formatRawText, setFormatRawText] = useState('')
   const focusMode = useFocusMode()
@@ -1180,6 +1192,7 @@ export default function ScriptPage() {
           onToggleDialoguePicker={dialogueMode.togglePicker}
           onFormat={handleOpenFormat}
           onExport={currentScript ? () => setShowExportModal(true) : undefined}
+          onStartTour={isDemoProject ? () => setTourState('replay') : undefined}
         />}
 
         {/* Dialogue Character Picker — dropdown под шапкой */}
@@ -1353,6 +1366,7 @@ export default function ScriptPage() {
             {/* ─── Split Screen container ─── */}
             <div
               ref={splitScreen.isActive ? splitScreen.containerRef : undefined}
+              data-tour="editor-area"
               className="flex-1 h-full flex overflow-hidden relative"
               style={focusMode.isFocused ? { maxWidth: 860, margin: '0 auto', width: '100%' } : undefined}
             >
@@ -1697,6 +1711,17 @@ export default function ScriptPage() {
           anchor={helpRequest?.anchor}
           isDark={isDark}
           onClose={() => { setShowHelpModal(false); setHelpRequest(null) }}
+        />
+      )}
+
+      {/* T-351: демо-тур — автозапуск один раз (флаг demoTourPending) + кнопка «Тур» для replay */}
+      {tourVisible && (
+        <DemoTour
+          steps={DEMO_TOUR_STEPS}
+          currentTab={activeTab}
+          onTabChange={setActiveTab}
+          onClose={handleTourClose}
+          isDark={isDark}
         />
       )}
 
