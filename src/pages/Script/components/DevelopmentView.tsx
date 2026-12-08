@@ -746,6 +746,7 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
                 <span style={{ fontSize: 12, color: textSecondary }}>
                   {episodeNumbers.length} серий · {dev.episodes?.filter((e) => e.synopsis).length ?? 0} с синопсисом
                 </span>
+                <span className="text-[10px]" style={{ color: textSecondary }}>План серий — пишется до сценария, как заявка на проект</span>
               </div>
               {episodeNumbers.length === 0 ? (
                 <Empty text="Нет серий — добавьте план или укажите количество серий в проекте" isDark={isDark} />
@@ -758,30 +759,36 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
                     return (
                       <div
                         key={n}
-                        className="rounded-xl p-4 cursor-pointer transition-all hover:-translate-y-0.5"
+                        className="rounded-xl p-5 cursor-pointer transition-all hover:-translate-y-0.5"
                         style={{ background: cardBg, border: `1px solid ${border}`, borderTop: `2px solid ${stt?.c ?? border}` }}
                         onClick={() => setEditEpisode(ep ?? { number: n })}
                       >
-                        <div className="flex items-start justify-between gap-2 mb-1.5">
+                        <div className="flex items-start justify-between gap-2 mb-2">
                           <div>
-                            <div className="text-sm font-bold" style={{ color: textPrimary }}>
+                            <div className="text-[15px] font-bold" style={{ color: textPrimary }}>
                               Серия {n}{ep?.title ? ` — ${ep.title}` : ''}
                             </div>
                             {ep?.logline && (
-                              <p className="text-[11px] leading-snug mt-1" style={{ color: textPrimary }}>{ep.logline}</p>
+                              <p className="text-[12px] leading-snug mt-1.5" style={{ color: textPrimary }}>{ep.logline}</p>
                             )}
                           </div>
                           {stt && (
-                            <span className="text-[9px] px-1.5 py-0.5 rounded-full font-semibold shrink-0" style={{ background: `${stt.c}22`, color: stt.c }}>{stt.l}</span>
+                            <span className="text-[10px] px-2 py-0.5 rounded-full font-semibold shrink-0" style={{ background: `${stt.c}22`, color: stt.c }}>{stt.l}</span>
                           )}
                         </div>
                         {ep?.synopsis && (
-                          <p className="text-[11px] leading-snug mb-1.5 line-clamp-3" style={{ color: textSecondary }}>{ep.synopsis}</p>
+                          <p className="text-[12px] leading-relaxed mb-2 line-clamp-4" style={{ color: textSecondary }}>{ep.synopsis}</p>
+                        )}
+                        {(ep?.scenePlan?.length ?? 0) > 0 && (
+                          <p className="text-[11px] leading-snug mb-2 line-clamp-2" style={{ color: textSecondary }}>
+                            <span style={{ color: '#fb923c' }}>План:</span> {ep!.scenePlan![0].text}
+                            {ep!.scenePlan!.length > 1 && <span style={{ color: textSecondary }}> …(+{ep!.scenePlan!.length - 1})</span>}
+                          </p>
                         )}
                         {ep?.outcome && (
-                          <p className="text-[10px] leading-snug mb-1.5 line-clamp-2" style={{ color: '#fb923c' }}>↳ Исход: {ep.outcome}</p>
+                          <p className="text-[11px] leading-snug mb-2 line-clamp-2" style={{ color: '#fb923c' }}>↳ Исход: {ep.outcome}</p>
                         )}
-                        <div className="text-[10px]" style={{ color: st?.hasText ? textSecondary : '#f59e0b' }}>
+                        <div className="text-[11px]" style={{ color: st?.hasText ? textSecondary : '#f59e0b' }}>
                           {st?.hasText ? `${st.scenes} сцен · ${Math.round(st.seconds / 60)} мин` : 'нет сценария'}
                           {(ep?.scenePlan?.length ?? 0) > 0 && ` · ${ep!.scenePlan!.length} в плане`}
                         </div>
@@ -1225,6 +1232,9 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
       {/* ── Модал персонажа ── */}
       {editChar && (
         <CharModal
+          // key по id — иначе при переходе по связи-чипу useState
+          // оставлял бы поля предыдущего персонажа
+          key={editChar === 'new' ? 'new' : (editChar as DevCharacter).id}
           char={editChar === 'new' ? { id: uid(), name: '', type: 'secondary' } : editChar}
           isNew={editChar === 'new'}
           isSerial={isSerial}
@@ -1595,6 +1605,7 @@ function CharModal({ char, isNew, isSerial, episodesCount, isDark, scenes, charS
           {/* Отношения с другими персонажами */}
           <CharDivider l="ОТНОШЕНИЯ" />
           <div>
+            <p className="text-[10px] mb-1.5" style={{ color: textSecondary }}>Клик по чипу — открыть карточку этого персонажа</p>
             {/* Читаемый блок связей: клик по имени → карточка этого персонажа */}
             {rels.some((r) => allCharacters.some((c) => c.id === r.targetId)) && (
               <div className="flex flex-wrap gap-1.5 mb-2.5">
@@ -1910,7 +1921,7 @@ function EpisodeModal({ ep, isDark, onClose, onSave }: {
     <div className="fixed inset-0 z-[70] flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.65)', backdropFilter: 'blur(2px)' }} onClick={onClose}>
       <div
         className="dev-modal rounded-2xl flex flex-col overflow-hidden"
-        style={{ background: isDark ? '#1a1a33' : '#fff', border: '1px solid rgba(249,115,22,0.35)', borderTop: '3px solid #fb923c', width: 'min(640px, 94vw)', maxHeight: '88vh' }}
+        style={{ background: isDark ? '#1a1a33' : '#fff', border: '1px solid rgba(249,115,22,0.35)', borderTop: '3px solid #fb923c', width: 'min(760px, 95vw)', maxHeight: '90vh' }}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between px-5 py-3" style={{ borderBottom: `1px solid ${border}` }}>
@@ -1948,13 +1959,6 @@ function EpisodeModal({ ep, isDark, onClose, onSave }: {
               style={{ background: fieldBg, border: `1px solid ${border}`, color: textPrimary }} />
           </CharField>
 
-          <CharField color={textSecondary} label="ИСХОД СЕРИИ">
-            <textarea value={outcome} onChange={(e) => setOutcome(e.target.value)} rows={2}
-              placeholder="Чем закончилась серия, какой крючок остался…"
-              className="w-full rounded-lg px-3 py-2.5 text-[13px] resize-none outline-none leading-relaxed"
-              style={{ background: fieldBg, border: `1px solid ${border}`, color: textPrimary }} />
-          </CharField>
-
           {/* План сцен серии — scene-by-scene outline до написания сценария */}
           <CharDivider l="ПЛАН СЦЕН" />
           <div className="space-y-2">
@@ -1966,13 +1970,13 @@ function EpisodeModal({ ep, isDark, onClose, onSave }: {
                     value={p.text}
                     onChange={(e) => setPlan(plan.map((x) => x.id === p.id ? { ...x, text: e.target.value } : x))}
                     placeholder="Что происходит в сцене…"
-                    className="w-full rounded-lg px-2.5 py-1.5 text-[12px] outline-none"
+                    className="w-full rounded-lg px-3 py-2 text-[13px] outline-none"
                     style={{ background: fieldBg, border: `1px solid ${border}`, color: textPrimary }} />
                   <input
                     value={p.note ?? ''}
                     onChange={(e) => setPlan(plan.map((x) => x.id === p.id ? { ...x, note: e.target.value } : x))}
                     placeholder="Зачем сцена / её значимость (необязательно)…"
-                    className="w-full rounded-lg px-2.5 py-1 text-[11px] outline-none"
+                    className="w-full rounded-lg px-3 py-1.5 text-[12px] outline-none"
                     style={{ background: 'transparent', border: `1px dashed ${border}`, color: textSecondary }} />
                 </div>
                 <div className="flex flex-col gap-0.5 pt-0.5">
@@ -1991,6 +1995,13 @@ function EpisodeModal({ ep, isDark, onClose, onSave }: {
               <Plus size={11} /> Сцена в план
             </button>
           </div>
+
+          <CharField color={textSecondary} label="ИСХОД СЕРИИ">
+            <textarea value={outcome} onChange={(e) => setOutcome(e.target.value)} rows={2}
+              placeholder="Чем закончилась серия, какой крючок остался…"
+              className="w-full rounded-lg px-3 py-2.5 text-[13px] resize-none outline-none leading-relaxed"
+              style={{ background: fieldBg, border: `1px solid ${border}`, color: textPrimary }} />
+          </CharField>
         </div>
 
         <div className="flex items-center justify-end px-5 py-3" style={{ borderTop: `1px solid ${border}` }}>

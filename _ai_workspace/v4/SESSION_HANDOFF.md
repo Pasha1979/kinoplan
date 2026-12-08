@@ -1,10 +1,10 @@
-# HANDOFF (автоген) · 2026-12-08 · `main` · 4f4dfae fix(breakdown): вернуть переключатель видо
+# HANDOFF (автоген) · 2026-12-08 · `main` · f3cbdad feat(development): карточки с глубиной, св
 
 Сделано:
+- f3cbdad feat(development): карточки с глубиной, связи в мода
 - 4f4dfae fix(breakdown): вернуть переключатель видов в под-вк
 - f16fc96 chore(brain): sync после завершения демо-проекта и т
 - 3ed8c5c feat(tour): финальный шаг тура подсвечивает кнопку r
-- d123099 fix(tour): клики проходили мимо вырезки — корень пер
 
 Дальше:
 1. Data-integrity: мой мёртвый cleanup + scriptId live-путь
