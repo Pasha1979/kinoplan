@@ -1,4 +1,4 @@
-import { useRef, useCallback, useState } from 'react'
+import { useRef, useCallback, useMemo, useState } from 'react'
 import type { Editor } from '@tiptap/core'
 import type { Node as PMNode } from '@tiptap/pm/model'
 import { Plugin, PluginKey } from 'prosemirror-state'
@@ -64,9 +64,10 @@ export function useMultiCursor() {
 
   // ProseMirror plugin: ranges живут в state и мапятся через mapping
   // каждой транзакции; decorations выводятся из ranges — отдельный
-  // meta-канал не нужен.
-  const pluginRef = useRef(
-    new Plugin<MultiCursorState>({
+  // meta-канал не нужен. useMemo — стабильный инстанс без ref-в-рендере.
+  const plugin = useMemo(
+    () =>
+      new Plugin<MultiCursorState>({
       key: pluginKey,
       state: {
         init(): MultiCursorState { return { ranges: [] } },
@@ -93,7 +94,8 @@ export function useMultiCursor() {
           )
         },
       },
-    })
+    }),
+    [],
   )
 
   const exitMultiSelection = useCallback((editor: Editor | null) => {
@@ -226,7 +228,7 @@ export function useMultiCursor() {
     editor.view.dispatch(tr)
     syncFromState(editor)
     return true
-  }, [syncFromState, commitRanges])
+  }, [syncFromState])
 
   // T-347: Backspace/Delete по ВСЕМ ranges (раньше удалялся только
   // диапазон под курсором, остальные «плыли»). Collapsed-каретка
@@ -264,14 +266,8 @@ export function useMultiCursor() {
     return true
   }, [syncFromState])
 
-  // Обратная совместимость: decorations теперь выводятся из state,
-  // внешних вызовов нет — оставлен no-op для API.
-  const updateDecorations = useCallback((_editor: Editor | null) => {
-    // decorations вычисляются пропом plugin'а на каждое состояние
-  }, [])
-
   return {
-    plugin: pluginRef.current,
+    plugin,
     isActiveRef,
     rangesRef,
     activeCount,
@@ -280,6 +276,5 @@ export function useMultiCursor() {
     applyTextToRanges,
     deleteRanges,
     refresh: syncFromState,
-    updateDecorations,
   }
 }
