@@ -1,10 +1,10 @@
-# HANDOFF (автоген) · 2026-12-08 · `main` · f3cbdad feat(development): карточки с глубиной, св
+# HANDOFF (автоген) · 2026-12-08 · `main` · 3ebabe8 fix(development): читаемость посерийника и
 
 Сделано:
+- 3ebabe8 fix(development): читаемость посерийника и навигация
 - f3cbdad feat(development): карточки с глубиной, связи в мода
 - 4f4dfae fix(breakdown): вернуть переключатель видов в под-вк
 - f16fc96 chore(brain): sync после завершения демо-проекта и т
-- 3ed8c5c feat(tour): финальный шаг тура подсвечивает кнопку r
 
 Дальше:
 1. Data-integrity: мой мёртвый cleanup + scriptId live-путь
