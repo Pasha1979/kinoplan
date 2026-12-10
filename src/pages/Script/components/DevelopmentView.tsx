@@ -378,7 +378,7 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
     <div className="flex-1 flex overflow-hidden" style={{ background: isDark ? '#0f0f20' : '#f5f5f5' }}>
       {/* ── Основной контент ── */}
       <div className="flex-1 overflow-y-auto p-6">
-        <div className="max-w-5xl mx-auto space-y-5">
+        <div className={tab === 'episodes' ? 'space-y-5' : 'max-w-5xl mx-auto space-y-5'}>
           <h2 className="text-lg font-bold" style={{ color: textPrimary }}>Разработка</h2>
 
           {/* Закладки — язычки картотеки, активная срастается с панелью */}
@@ -736,7 +736,7 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
 
           {/* ── Посерийник — layout как в IDE: список серий слева, редактор справа ── */}
           {tab === 'episodes' && (
-            <div className="flex gap-4" style={{ height: 'calc(100vh - 160px)' }}>
+            <div className="flex gap-4" style={{ height: 'calc(100vh - 220px)' }}>
               {/* Слева — список серий */}
               <div className="w-72 shrink-0 overflow-y-auto space-y-2">
                 <div className="flex items-center justify-between mb-2">
