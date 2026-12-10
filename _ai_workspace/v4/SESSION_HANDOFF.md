@@ -1,10 +1,10 @@
-# HANDOFF (автоген) · 2026-12-08 · `main` · 3ebabe8 fix(development): читаемость посерийника и
+# HANDOFF (автоген) · 2026-12-10 · `main` · dc32cb7 fix(episodes): кнопка + Серия в конце спис
 
 Сделано:
+- dc32cb7 fix(episodes): кнопка + Серия в конце списка, модалк
 - 3ebabe8 fix(development): читаемость посерийника и навигация
 - f3cbdad feat(development): карточки с глубиной, связи в мода
 - 4f4dfae fix(breakdown): вернуть переключатель видов в под-вк
-- f16fc96 chore(brain): sync после завершения демо-проекта и т
 
 Дальше:
 1. Data-integrity: мой мёртвый cleanup + scriptId live-путь
