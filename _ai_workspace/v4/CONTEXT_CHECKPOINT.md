@@ -1,4 +1,4 @@
-# CONTEXT_CHECKPOINT (автоген) · 2026-12-08 23:48 · `main` · 4f4dfae fix(breakdown): вернуть переключатель видо
+# CONTEXT_CHECKPOINT (автоген) · 2026-12-10 06:58 · `main` · 9f60279 refactor(episodes): layout как в IDE — спи
 > Страховка внутри сессии. Перед ответвлением/сменой модуля/потерей нити: npm run brain:checkpoint
 
 ## Текущая задача

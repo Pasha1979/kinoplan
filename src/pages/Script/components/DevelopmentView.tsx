@@ -785,6 +785,11 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
                   ep={dev.episodes?.find((e) => e.number === selectedEpisode) ?? { number: selectedEpisode }}
                   stats={epStats.get(selectedEpisode)}
                   isDark={isDark}
+                  cardBg={cardBg}
+                  border={border}
+                  textPrimary={textPrimary}
+                  textSecondary={textSecondary}
+                  fieldBg={fieldBg}
                   onSave={saveEpisode}
                 />
               ) : (
@@ -1888,10 +1893,15 @@ function ScenesListModal({ title, color, sceneList, isDark, onClose, onSceneClic
 
 /* ── Модал серии посерийника — «заявка» проекта, пишется до сценария ── */
 /* ── Редактор серии посерийника — панель справа без модального оверлея ── */
-function EpisodeEditor({ ep, stats, isDark, onSave }: {
+function EpisodeEditor({ ep, stats, isDark, cardBg, border, textPrimary, textSecondary, fieldBg, onSave }: {
   ep: DevEpisode
   stats?: { scenes: number; seconds: number; hasText: boolean }
   isDark: boolean
+  cardBg: string
+  border: string
+  textPrimary: string
+  textSecondary: string
+  fieldBg: string
   onSave: (e: DevEpisode) => void
 }) {
   const [title, setTitle] = useState(ep.title ?? '')
@@ -1900,10 +1910,6 @@ function EpisodeEditor({ ep, stats, isDark, onSave }: {
   const [outcome, setOutcome] = useState(ep.outcome ?? '')
   const [status, setStatus] = useState<DevEpisodeStatus>(ep.status ?? 'idea')
   const [plan, setPlan] = useState<DevPlannedScene[]>(ep.scenePlan ?? [])
-  const textPrimary = isDark ? '#e5e7eb' : '#111827'
-  const textSecondary = isDark ? '#9ca3af' : '#6b7280'
-  const border = isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)'
-  const fieldBg = isDark ? 'rgba(255,255,255,0.05)' : '#f5f5f5'
 
   return (
     <div className="flex-1 overflow-y-auto rounded-xl p-6 space-y-5" style={{ background: cardBg, border }}>

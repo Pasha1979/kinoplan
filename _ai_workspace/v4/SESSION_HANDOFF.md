@@ -1,10 +1,10 @@
-# HANDOFF (автоген) · 2026-12-10 · `main` · dc32cb7 fix(episodes): кнопка + Серия в конце спис
+# HANDOFF (автоген) · 2026-12-10 · `main` · 9f60279 refactor(episodes): layout как в IDE — спи
 
 Сделано:
+- 9f60279 refactor(episodes): layout как в IDE — список серий 
 - dc32cb7 fix(episodes): кнопка + Серия в конце списка, модалк
 - 3ebabe8 fix(development): читаемость посерийника и навигация
 - f3cbdad feat(development): карточки с глубиной, связи в мода
-- 4f4dfae fix(breakdown): вернуть переключатель видов в под-вк
 
 Дальше:
 1. Data-integrity: мой мёртвый cleanup + scriptId live-путь
