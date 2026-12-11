@@ -254,7 +254,6 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
         ? list.map((e) => (e.number === ep.number ? ep : e))
         : [...list, ep].sort((a, b) => a.number - b.number),
     })
-    setEditEpisode(null)
   }
 
   const importChars = () => {

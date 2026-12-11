@@ -1,4 +1,4 @@
-# CONTEXT_CHECKPOINT (автоген) · 2026-12-10 06:58 · `main` · 9f60279 refactor(episodes): layout как в IDE — спи
+# CONTEXT_CHECKPOINT (автоген) · 2026-12-10 07:04 · `main` · 506dfc8 fix(episodes): убрал max-w-5xl для episode
 > Страховка внутри сессии. Перед ответвлением/сменой модуля/потерей нити: npm run brain:checkpoint
 
 ## Текущая задача
