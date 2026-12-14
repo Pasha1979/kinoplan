@@ -536,12 +536,12 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
                         <div className="flex items-start justify-between gap-2 mb-2">
                           <div>
                             <div className="text-sm font-bold" style={{ color: textPrimary }}>{c.name}</div>
-                            {(c.age || c.profession) && (
+                            {(c.age || c.profession || c.distinctiveDetail) && (
                               <div className="text-[10px] mt-0.5" style={{ color: textSecondary }}>
-                                {[c.age, c.profession].filter(Boolean).join(' · ')}
+                                {[c.age, c.profession, c.distinctiveDetail].filter(Boolean).join(' · ')}
                               </div>
                             )}
-                            <div className="flex items-center gap-1.5 mt-1">
+                            <div className="flex items-center gap-1.5 mt-1 flex-wrap">
                               <span className="text-[9px] px-1.5 py-0.5 rounded-full font-semibold" style={{ background: `${t.c}22`, color: t.c }}>{t.l}</span>
                               {c.episodeTag != null && isSerial && (
                                 <span className="text-[9px] px-1.5 py-0.5 rounded-full" style={{ background: 'rgba(99,102,241,0.15)', color: '#818cf8' }}>С{c.episodeTag}</span>
@@ -549,6 +549,11 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
                               {(c.relationships?.length ?? 0) > 0 && (
                                 <span className="text-[9px] px-1.5 py-0.5 rounded-full" style={{ background: 'rgba(52,211,153,0.12)', color: '#34d399' }}>
                                   {c.relationships!.length} {c.relationships!.length === 1 ? 'связь' : 'связи'}
+                                </span>
+                              )}
+                              {(c.arcAct1 || c.arcAct2 || c.arcAct3) && (
+                                <span className="text-[9px] px-1.5 py-0.5 rounded-full" style={{ background: 'rgba(251,146,60,0.12)', color: '#fb923c' }}>
+                                  Арка по актам
                                 </span>
                               )}
                             </div>
@@ -566,12 +571,39 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
                             <span style={{ color: '#fb923c' }}>Хочет:</span> {c.desire}
                           </p>
                         )}
+                        {c.need && (
+                          <p className="text-[10px] leading-snug mb-1 line-clamp-1" style={{ color: textPrimary }}>
+                            <span style={{ color: '#818cf8' }}>Скрытый недостаток:</span> {c.need}
+                          </p>
+                        )}
+                        {(c.stakes || c.wound) && (
+                          <p className="text-[10px] leading-snug mb-1 line-clamp-1" style={{ color: textSecondary }}>
+                            {c.stakes && <><span style={{ color: '#f59e0b' }}>Ставки:</span> {c.stakes}</>}
+                            {c.stakes && c.wound && <span style={{ color: textSecondary }}> · </span>}
+                            {c.wound && <><span style={{ color: '#f87171' }}>Травма:</span> {c.wound}</>}
+                          </p>
+                        )}
+                        {c.contradiction && (
+                          <p className="text-[10px] leading-snug mb-1 line-clamp-1" style={{ color: '#a78bfa' }}>
+                            <span style={{ color: '#a78bfa' }}>Противоречие:</span> {c.contradiction}
+                          </p>
+                        )}
                         {(c.fear || c.secret) && (
                           <p className="text-[10px] leading-snug mb-1 line-clamp-1" style={{ color: textSecondary }}>
                             <span style={{ color: '#f87171' }}>{c.fear ? 'Боится:' : 'Скрывает:'}</span> {c.fear || c.secret}
                           </p>
                         )}
-                        {c.arc && <p className="text-[10px] italic leading-snug line-clamp-2" style={{ color: '#fb923c' }}>↳ {c.arc}</p>}
+                        {c.voiceSample && (
+                          <p className="text-[10px] leading-snug mb-1 line-clamp-2 italic" style={{ color: textSecondary }}>
+                            «{c.voiceSample}»
+                          </p>
+                        )}
+                        {c.arc && <p className="text-[10px] italic leading-snug mb-1 line-clamp-2" style={{ color: '#fb923c' }}>↳ {c.arc}</p>}
+                        {(c.arcAct1 || c.arcAct2 || c.arcAct3) && (
+                          <div className="text-[9px] leading-snug mt-1" style={{ color: textSecondary }}>
+                            <span style={{ color: '#fb923c' }}>Арка:</span> {c.arcAct1 || '—'} → {c.arcAct2 || '—'} → {c.arcAct3 || '—'}
+                          </div>
+                        )}
                       </div>
                     )
                   })}
