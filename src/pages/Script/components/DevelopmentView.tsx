@@ -1453,8 +1453,8 @@ function SynopsisTab({ syn, onChange, isDark, textPrimary, textSecondary, fieldB
 // (inner F/S пересоздавались каждый рендер → инпуты теряли фокус)
 function CharField({ label, color, children }: { label: string; color: string; children: React.ReactNode }) {
   return (
-    <div>
-      <div className="text-[11px] font-semibold mb-1.5" style={{ color }}>{label}</div>
+    <div className="rounded-xl px-3.5 py-3" style={{ background: 'rgba(128,128,128,0.07)', border: '1px solid rgba(128,128,128,0.16)' }}>
+      <div className="text-[11px] font-bold mb-2 uppercase tracking-[0.08em]" style={{ color }}>{label}</div>
       {children}
     </div>
   )
