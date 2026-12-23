@@ -1,10 +1,10 @@
-# HANDOFF (автоген) · 2026-12-11 · `main` · 5e6d77a fix(episodes): убрал stray setEditEpisode 
+# HANDOFF (автоген) · 2026-12-14 · `main` · e24eeee feat(dev): expanded character bible with i
 
 Сделано:
+- e24eeee feat(dev): expanded character bible with industry-st
 - 5e6d77a fix(episodes): убрал stray setEditEpisode — остаток 
 - 506dfc8 fix(episodes): убрал max-w-5xl для episodes-layout, 
 - 940b4b4 fix(episodes): EpisodeEditor — переданы цвета как пр
-- 9f60279 refactor(episodes): layout как в IDE — список серий 
 
 Дальше:
 1. Data-integrity: мой мёртвый cleanup + scriptId live-путь

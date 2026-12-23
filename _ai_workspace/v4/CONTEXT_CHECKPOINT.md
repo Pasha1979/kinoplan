@@ -1,4 +1,4 @@
-# CONTEXT_CHECKPOINT (автоген) · 2026-12-10 07:04 · `main` · 506dfc8 fix(episodes): убрал max-w-5xl для episode
+# CONTEXT_CHECKPOINT (автоген) · 2026-12-14 00:15 · `main` · e24eeee feat(dev): expanded character bible with i
 > Страховка внутри сессии. Перед ответвлением/сменой модуля/потерей нити: npm run brain:checkpoint
 
 ## Текущая задача

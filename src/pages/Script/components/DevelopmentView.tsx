@@ -1488,10 +1488,21 @@ function CharModal({ char, isNew, isSerial, episodesCount, isDark, scenes, charS
   const [appearance, setAppearance] = useState(char.appearance ?? '')
   const [temperament, setTemperament] = useState(char.temperament ?? '')
   const [prototype, setPrototype] = useState(char.prototype ?? '')
+  const [distinctiveDetail, setDistinctiveDetail] = useState(char.distinctiveDetail ?? '')
   const [desire, setDesire] = useState(char.desire ?? '')
+  const [need, setNeed] = useState(char.need ?? '')
+  const [wound, setWound] = useState(char.wound ?? '')
+  const [stakes, setStakes] = useState(char.stakes ?? '')
+  const [contradiction, setContradiction] = useState(char.contradiction ?? '')
   const [fear, setFear] = useState(char.fear ?? '')
   const [secret, setSecret] = useState(char.secret ?? '')
   const [conflict, setConflict] = useState(char.conflict ?? '')
+  const [voice, setVoice] = useState(char.voice ?? '')
+  const [habitUnderPressure, setHabitUnderPressure] = useState(char.habitUnderPressure ?? '')
+  const [voiceSample, setVoiceSample] = useState(char.voiceSample ?? '')
+  const [arcAct1, setArcAct1] = useState(char.arcAct1 ?? '')
+  const [arcAct2, setArcAct2] = useState(char.arcAct2 ?? '')
+  const [arcAct3, setArcAct3] = useState(char.arcAct3 ?? '')
   const [rels, setRels] = useState<DevRelationship[]>(char.relationships ?? [])
   const textPrimary = isDark ? '#e5e7eb' : '#111827'
   const textSecondary = isDark ? '#9ca3af' : '#6b7280'
@@ -1591,6 +1602,10 @@ function CharModal({ char, isNew, isSerial, episodesCount, isDark, scenes, charS
             <input value={prototype} onChange={(e) => setPrototype(e.target.value)} placeholder="Реальный человек или актёр на взгляд…"
               className="w-full rounded-lg px-3 py-2.5 text-[13px] outline-none" style={{ background: fieldBg, border: `1px solid ${border}`, color: textPrimary }} />
           </CharField>
+          <CharField color={textSecondary} label="ЗАПОМИНАЮЩАЯСЯ ДЕТАЛЬ">
+            <input value={distinctiveDetail} onChange={(e) => setDistinctiveDetail(e.target.value)} placeholder="Шрам, очки, характерная одежда…"
+              className="w-full rounded-lg px-3 py-2.5 text-[13px] outline-none" style={{ background: fieldBg, border: `1px solid ${border}`, color: textPrimary }} />
+          </CharField>
 
           <CharField color={textSecondary} label="ОПИСАНИЕ">
             <textarea value={desc} onChange={(e) => setDesc(e.target.value)} rows={3} placeholder="Кто он, драматическая функция, характер…"
@@ -1618,6 +1633,45 @@ function CharModal({ char, isNew, isSerial, episodesCount, isDark, scenes, charS
             </CharField>
             <CharField color={textSecondary} label="КОНФЛИКТ">
               <textarea value={conflict} onChange={(e) => setConflict(e.target.value)} rows={2} placeholder="С кем/с чем борется…"
+                className="w-full rounded-lg px-3 py-2.5 text-[13px] resize-none outline-none leading-relaxed"
+                style={{ background: fieldBg, border: `1px solid ${border}`, color: textPrimary }} />
+            </CharField>
+            <CharField color={textSecondary} label="СКРЫТЫЙ НЕДОСТАТОК">
+              <textarea value={need} onChange={(e) => setNeed(e.target.value)} rows={2} placeholder="Внутренний дефицит, о котором не знает…"
+                className="w-full rounded-lg px-3 py-2.5 text-[13px] resize-none outline-none leading-relaxed"
+                style={{ background: fieldBg, border: `1px solid ${border}`, color: textPrimary }} />
+            </CharField>
+            <CharField color={textSecondary} label="ТРАВМА">
+              <textarea value={wound} onChange={(e) => setWound(e.target.value)} rows={2} placeholder="Прошлое событие, сформировавшее недостаток…"
+                className="w-full rounded-lg px-3 py-2.5 text-[13px] resize-none outline-none leading-relaxed"
+                style={{ background: fieldBg, border: `1px solid ${border}`, color: textPrimary }} />
+            </CharField>
+            <CharField color={textSecondary} label="СТАВКИ">
+              <textarea value={stakes} onChange={(e) => setStakes(e.target.value)} rows={2} placeholder="Что теряет при провале (на его языке)…"
+                className="w-full rounded-lg px-3 py-2.5 text-[13px] resize-none outline-none leading-relaxed"
+                style={{ background: fieldBg, border: `1px solid ${border}`, color: textPrimary }} />
+            </CharField>
+            <CharField color={textSecondary} label="ПРОТИВОРЕЧИЕ">
+              <textarea value={contradiction} onChange={(e) => setContradiction(e.target.value)} rows={2} placeholder="Черта, которая спорит с остальным…"
+                className="w-full rounded-lg px-3 py-2.5 text-[13px] resize-none outline-none leading-relaxed"
+                style={{ background: fieldBg, border: `1px solid ${border}`, color: textPrimary }} />
+            </CharField>
+          </div>
+
+          {/* Голос */}
+          <CharDivider l="ГОЛОС" />
+          <div className="grid grid-cols-2 gap-4">
+            <CharField color={textSecondary} label="ГОЛОС ПЕРСОНАЖА">
+              <textarea value={voice} onChange={(e) => setVoice(e.target.value)} rows={2} placeholder="Словарный запас, ритм, что никогда не скажет вслух…"
+                className="w-full rounded-lg px-3 py-2.5 text-[13px] resize-none outline-none leading-relaxed"
+                style={{ background: fieldBg, border: `1px solid ${border}`, color: textPrimary }} />
+            </CharField>
+            <CharField color={textSecondary} label="ПРИВЫЧКА ПОД ДАВЛЕНИЕМ">
+              <input value={habitUnderPressure} onChange={(e) => setHabitUnderPressure(e.target.value)} placeholder="Жест, объект, к которому прикасается в стрессе…"
+                className="w-full rounded-lg px-3 py-2.5 text-[13px] outline-none" style={{ background: fieldBg, border: `1px solid ${border}`, color: textPrimary }} />
+            </CharField>
+            <CharField color={textSecondary} label="ОБРАЗЕЦ ДИАЛОГА">
+              <textarea value={voiceSample} onChange={(e) => setVoiceSample(e.target.value)} rows={2} placeholder="Одна реплика, показывающая манеру речи…"
                 className="w-full rounded-lg px-3 py-2.5 text-[13px] resize-none outline-none leading-relaxed"
                 style={{ background: fieldBg, border: `1px solid ${border}`, color: textPrimary }} />
             </CharField>
@@ -1651,25 +1705,39 @@ function CharModal({ char, isNew, isSerial, episodesCount, isDark, scenes, charS
             )}
             <div className="space-y-2">
               {rels.map((r) => (
-                <div key={r.id} className="flex items-center gap-2">
-                  <DevSelect
-                    value={r.type}
-                    onChange={(v) => setRels(rels.map((x) => x.id === r.id ? { ...x, type: v as DevRelationType } : x))}
-                    isDark={isDark}
-                    width={170}
-                    options={Object.entries(REL_TYPES).map(([v, l]) => ({ v, l }))}
-                  />
-                  <DevSelect
-                    value={r.targetId}
-                    onChange={(v) => setRels(rels.map((x) => x.id === r.id ? { ...x, targetId: v } : x))}
-                    isDark={isDark}
-                    placeholder="Персонаж…"
-                    options={allCharacters.filter((c) => c.id !== char.id).map((c) => ({ v: c.id, l: c.name }))}
-                  />
-                  <button onClick={() => setRels(rels.filter((x) => x.id !== r.id))} title="Удалить связь"
-                    className="p-1.5 rounded-lg transition-all hover:bg-white/10" style={{ color: textSecondary }}>
-                    <X size={12} />
-                  </button>
+                <div key={r.id} className="rounded-lg p-2" style={{ background: fieldBg, border: `1px solid ${border}` }}>
+                  <div className="flex items-center gap-2">
+                    <DevSelect
+                      value={r.type}
+                      onChange={(v) => setRels(rels.map((x) => x.id === r.id ? { ...x, type: v as DevRelationType } : x))}
+                      isDark={isDark}
+                      width={170}
+                      options={Object.entries(REL_TYPES).map(([v, l]) => ({ v, l }))}
+                    />
+                    <DevSelect
+                      value={r.targetId}
+                      onChange={(v) => setRels(rels.map((x) => x.id === r.id ? { ...x, targetId: v } : x))}
+                      isDark={isDark}
+                      placeholder="Персонаж…"
+                      options={allCharacters.filter((c) => c.id !== char.id).map((c) => ({ v: c.id, l: c.name }))}
+                    />
+                    <button onClick={() => setRels(rels.filter((x) => x.id !== r.id))} title="Удалить связь"
+                      className="p-1.5 rounded-lg transition-all hover:bg-white/10" style={{ color: textSecondary }}>
+                      <X size={12} />
+                    </button>
+                  </div>
+                  <input
+                    value={r.note ?? ''}
+                    onChange={(e) => setRels(rels.map((x) => x.id === r.id ? { ...x, note: e.target.value } : x))}
+                    placeholder="Комментарий (например, старший брат)"
+                    className="w-full rounded-lg px-3 py-1.5 mt-1.5 text-[12px] outline-none"
+                    style={{ background: isDark ? 'rgba(0,0,0,0.2)' : '#fff', border: `1px solid ${border}`, color: textPrimary }} />
+                  <input
+                    value={r.pressurePoint ?? ''}
+                    onChange={(e) => setRels(rels.map((x) => x.id === r.id ? { ...x, pressurePoint: e.target.value } : x))}
+                    placeholder="Что связь вытаскивает из персонажа (необязательно)"
+                    className="w-full rounded-lg px-3 py-1.5 mt-1 text-[12px] outline-none"
+                    style={{ background: 'transparent', border: `1px dashed ${border}`, color: textSecondary }} />
                 </div>
               ))}
               <button
@@ -1682,11 +1750,29 @@ function CharModal({ char, isNew, isSerial, episodesCount, isDark, scenes, charS
             </div>
           </div>
 
-          <CharField color={textSecondary} label="АРКА (откуда → куда)">
-            <textarea value={arc} onChange={(e) => setArc(e.target.value)} rows={3} placeholder="Из труса — в героя…"
+          <CharField color={textSecondary} label="АРКА (ОБЩАЯ)">
+            <textarea value={arc} onChange={(e) => setArc(e.target.value)} rows={2} placeholder="Откуда и куда меняется за всю историю…"
               className="w-full rounded-lg px-3 py-2.5 text-[13px] resize-none outline-none leading-relaxed"
               style={{ background: fieldBg, border: `1px solid ${border}`, color: textPrimary }} />
           </CharField>
+
+          <div className="grid grid-cols-3 gap-4">
+            <CharField color={textSecondary} label="АРКА — АКТ 1">
+              <textarea value={arcAct1} onChange={(e) => setArcAct1(e.target.value)} rows={2} placeholder="Кто персонаж в начале…"
+                className="w-full rounded-lg px-3 py-2.5 text-[13px] resize-none outline-none leading-relaxed"
+                style={{ background: fieldBg, border: `1px solid ${border}`, color: textPrimary }} />
+            </CharField>
+            <CharField color={textSecondary} label="АРКА — АКТ 2">
+              <textarea value={arcAct2} onChange={(e) => setArcAct2(e.target.value)} rows={2} placeholder="Как меняется в середине…"
+                className="w-full rounded-lg px-3 py-2.5 text-[13px] resize-none outline-none leading-relaxed"
+                style={{ background: fieldBg, border: `1px solid ${border}`, color: textPrimary }} />
+            </CharField>
+            <CharField color={textSecondary} label="АРКА — АКТ 3">
+              <textarea value={arcAct3} onChange={(e) => setArcAct3(e.target.value)} rows={2} placeholder="Кто к концу…"
+                className="w-full rounded-lg px-3 py-2.5 text-[13px] resize-none outline-none leading-relaxed"
+                style={{ background: fieldBg, border: `1px solid ${border}`, color: textPrimary }} />
+            </CharField>
+          </div>
 
           {/* Сцены, где появляется → выборка с редактированием */}
           {!isNew && charScenes.length > 0 && onShowScenes && (
@@ -1710,7 +1796,7 @@ function CharModal({ char, isNew, isSerial, episodesCount, isDark, scenes, charS
             )}
           </div>
           <button
-            onClick={() => { if (!name.trim()) return; onSave({ ...char, name: name.trim(), type, description: desc, arc, episodeTag: ep === '' ? undefined : ep, age, profession, appearance, temperament, prototype, desire, fear, secret, conflict, relationships: rels }) }}
+            onClick={() => { if (!name.trim()) return; onSave({ ...char, name: name.trim(), type, description: desc, arc, arcAct1, arcAct2, arcAct3, episodeTag: ep === '' ? undefined : ep, age, profession, appearance, temperament, prototype, distinctiveDetail, desire, need, wound, stakes, contradiction, fear, secret, conflict, voice, habitUnderPressure, voiceSample, relationships: rels }) }}
             className="px-5 py-2 rounded-lg text-xs font-bold"
             style={{ background: '#fb923c', color: '#fff', opacity: name.trim() ? 1 : 0.5 }}
             disabled={!name.trim()}
