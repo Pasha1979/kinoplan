@@ -1,10 +1,10 @@
-# HANDOFF (автоген) · 2026-12-14 · `main` · e24eeee feat(dev): expanded character bible with i
+# HANDOFF (автоген) · 2026-12-23 · `main` · f9def70 feat(dev): поля библии персонажа редактиру
 
 Сделано:
+- f9def70 feat(dev): поля библии персонажа редактируются в мод
 - e24eeee feat(dev): expanded character bible with industry-st
 - 5e6d77a fix(episodes): убрал stray setEditEpisode — остаток 
 - 506dfc8 fix(episodes): убрал max-w-5xl для episodes-layout, 
-- 940b4b4 fix(episodes): EpisodeEditor — переданы цвета как пр
 
 Дальше:
 1. Data-integrity: мой мёртвый cleanup + scriptId live-путь

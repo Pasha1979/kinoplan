@@ -1520,7 +1520,7 @@ function CharModal({ char, isNew, isSerial, episodesCount, isDark, scenes, charS
     <div className="fixed inset-0 z-[70] flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.65)', backdropFilter: 'blur(2px)' }} onClick={onClose}>
       <div
         className="dev-modal rounded-2xl flex flex-col overflow-hidden"
-        style={{ background: isDark ? '#1a1a33' : '#fff', border: `1px solid rgba(249,115,22,0.35)`, borderTop: '3px solid #fb923c', width: 'min(680px, 94vw)', maxHeight: '88vh' }}
+        style={{ background: isDark ? '#1a1a33' : '#fff', border: `1px solid rgba(249,115,22,0.35)`, borderTop: '3px solid #fb923c', width: 'min(1400px, 96vw)', height: '92vh', maxHeight: '92vh' }}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Шапка */}
