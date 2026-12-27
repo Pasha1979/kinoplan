@@ -1829,7 +1829,9 @@ export default function ScriptPage() {
                   className="absolute right-0 top-1/2 -translate-y-1/2 z-30 flex items-center gap-1 px-1.5 py-3 rounded-l-lg"
                   style={{
                     background: isDark ? 'rgba(30,30,55,0.92)' : 'rgba(255,255,255,0.92)',
-                    border: `1px solid ${isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.1)'}`,
+                    borderTop: `1px solid ${isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.1)'}`,
+                    borderBottom: `1px solid ${isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.1)'}`,
+                    borderLeft: `1px solid ${isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.1)'}`,
                     borderRight: 'none',
                     color: planDockOpen ? '#fb923c' : textSecondary,
                     writingMode: 'vertical-rl',

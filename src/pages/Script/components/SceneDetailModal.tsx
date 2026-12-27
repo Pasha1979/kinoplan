@@ -248,7 +248,7 @@ function SceneDetailModal({ scene, synopsis, isDark, onClose, onEditScene, onUpd
     >
       <div
         className="rounded-2xl overflow-hidden"
-        style={{ background: cardBg, border: `1px solid rgba(249,115,22,0.35)`, borderTop: `3px solid #fb923c`, width: 720, maxHeight: '88vh', overflowY: 'auto', boxShadow: '0 24px 60px rgba(0,0,0,0.5)' }}
+        style={{ background: cardBg, borderRight: '1px solid rgba(249,115,22,0.35)', borderBottom: '1px solid rgba(249,115,22,0.35)', borderLeft: '1px solid rgba(249,115,22,0.35)', borderTop: `3px solid #fb923c`, width: 720, maxHeight: '88vh', overflowY: 'auto', boxShadow: '0 24px 60px rgba(0,0,0,0.5)' }}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Шапка */}

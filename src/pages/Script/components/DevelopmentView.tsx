@@ -89,7 +89,9 @@ function DevSubTab({ active, onClick, icon, label, color, panelBg, border }: {
         background: active ? panelBg : 'transparent',
         borderTopLeftRadius: 10,
         borderTopRightRadius: 10,
-        border: `1px solid ${active ? border : 'transparent'}`,
+        borderTop: `1px solid ${active ? border : 'transparent'}`,
+        borderLeft: `1px solid ${active ? border : 'transparent'}`,
+        borderRight: `1px solid ${active ? border : 'transparent'}`,
         borderBottom: 'none',
         marginBottom: -1,
         zIndex: active ? 1 : 0,
@@ -521,7 +523,7 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
                         onContextMenu={(e) => { e.preventDefault(); setFolderCtx({ x: e.clientX, y: e.clientY, kind: 'chars', itemId: c.id }) }}
                         className="rounded-xl p-4 cursor-pointer transition-all hover:-translate-y-0.5"
                         style={{
-                          background: cardBg, border: `1px solid ${border}`, borderTop: `2px solid ${t.c}`,
+                          background: cardBg, borderRight: `1px solid ${border}`, borderBottom: `1px solid ${border}`, borderLeft: `1px solid ${border}`, borderTop: `2px solid ${t.c}`,
                           opacity: dragItemId === c.id ? 0.4 : 1,
                           cursor: sortBy === 'manual' ? 'grab' : 'pointer',
                           outline: mergeSource?.kind === 'chars' ? `2px ${c.id === mergeSource.id ? 'solid' : 'dashed'} rgba(129,140,248,0.6)` : undefined,
@@ -696,7 +698,7 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
                       onContextMenu={(e) => { e.preventDefault(); setFolderCtx({ x: e.clientX, y: e.clientY, kind: 'locs', itemId: l.id }) }}
                       className="rounded-xl p-4 cursor-pointer transition-all hover:-translate-y-0.5"
                       style={{
-                        background: cardBg, border: `1px solid ${border}`, borderTop: '2px solid #34d399',
+                        background: cardBg, borderRight: `1px solid ${border}`, borderBottom: `1px solid ${border}`, borderLeft: `1px solid ${border}`, borderTop: '2px solid #34d399',
                         opacity: dragItemId === l.id ? 0.4 : 1,
                         cursor: sortBy === 'manual' ? 'grab' : 'pointer',
                         outline: mergeSource?.kind === 'locs' ? `2px ${l.id === mergeSource.id ? 'solid' : 'dashed'} rgba(52,211,153,0.6)` : undefined,
@@ -1564,7 +1566,7 @@ function CharModal({ char, isNew, isSerial, episodesCount, isDark, scenes, charS
     <div className="fixed inset-0 z-[70] flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.65)', backdropFilter: 'blur(2px)' }} onClick={onClose}>
       <div
         className="dev-modal rounded-2xl flex flex-col overflow-hidden"
-        style={{ background: isDark ? '#1a1a33' : '#fff', border: `1px solid rgba(249,115,22,0.35)`, borderTop: '3px solid #fb923c', width: 'min(1400px, 96vw)', height: '92vh', maxHeight: '92vh' }}
+        style={{ background: isDark ? '#1a1a33' : '#fff', borderRight: '1px solid rgba(249,115,22,0.35)', borderBottom: '1px solid rgba(249,115,22,0.35)', borderLeft: '1px solid rgba(249,115,22,0.35)', borderTop: '3px solid #fb923c', width: 'min(1400px, 96vw)', height: '92vh', maxHeight: '92vh' }}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Шапка */}
@@ -1880,7 +1882,7 @@ function LocModal({ loc, isNew, isDark, scenes, locSceneIds, onClose, onSave, on
     <div className="fixed inset-0 z-[70] flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.65)', backdropFilter: 'blur(2px)' }} onClick={onClose}>
       <div
         className="dev-modal rounded-2xl flex flex-col overflow-hidden"
-        style={{ background: isDark ? '#1a1a33' : '#fff', border: `1px solid rgba(52,211,153,0.35)`, borderTop: '3px solid #34d399', width: 'min(600px, 94vw)', maxHeight: '85vh' }}
+        style={{ background: isDark ? '#1a1a33' : '#fff', borderRight: '1px solid rgba(52,211,153,0.35)', borderBottom: '1px solid rgba(52,211,153,0.35)', borderLeft: '1px solid rgba(52,211,153,0.35)', borderTop: '3px solid #34d399', width: 'min(600px, 94vw)', maxHeight: '85vh' }}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between px-5 py-3" style={{ borderBottom: `1px solid ${border}` }}>
@@ -1986,7 +1988,7 @@ function ScenesListModal({ title, color, sceneList, isDark, onClose, onSceneClic
     <div className="fixed inset-0 z-[75] flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.65)', backdropFilter: 'blur(2px)' }} onClick={onClose}>
       <div
         className="rounded-2xl flex flex-col overflow-hidden"
-        style={{ background: isDark ? '#1a1a33' : '#fff', border: `1px solid ${color}55`, borderTop: `3px solid ${color}`, width: 'min(860px, 95vw)', maxHeight: '92vh', height: 'min(860px, 92vh)' }}
+        style={{ background: isDark ? '#1a1a33' : '#fff', borderRight: `1px solid ${color}55`, borderBottom: `1px solid ${color}55`, borderLeft: `1px solid ${color}55`, borderTop: `3px solid ${color}`, width: 'min(860px, 95vw)', maxHeight: '92vh', height: 'min(860px, 92vh)' }}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between px-5 py-3" style={{ borderBottom: `1px solid ${border}` }}>

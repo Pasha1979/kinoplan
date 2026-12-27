@@ -184,7 +184,7 @@ function SceneEditModal({ scene, script, sceneIndex, isDark, onClose, onSave }: 
       <div
         className="rounded-2xl flex flex-col overflow-hidden"
         style={{
-          background: cardBg, border: `1px solid rgba(249,115,22,0.35)`, borderTop: `3px solid #fb923c`,
+          background: cardBg, borderRight: '1px solid rgba(249,115,22,0.35)', borderBottom: '1px solid rgba(249,115,22,0.35)', borderLeft: '1px solid rgba(249,115,22,0.35)', borderTop: `3px solid #fb923c`,
           width: 'min(780px, 92vw)', height: 'min(600px, 85vh)',
           boxShadow: '0 24px 60px rgba(0,0,0,0.6)',
         }}

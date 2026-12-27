@@ -1629,7 +1629,7 @@ function CardsView({ isDark, scenes, blocks, isSerial, episodesCount = 8, onScen
                       setCtxMenu({ x: e.clientX, y: e.clientY, id: sc.id, ep: groupModal.ep })
                     }}
                     className="rounded-xl p-3 cursor-grab transition-all hover:scale-[1.02]"
-                    style={{ background: cardBg, border: `1px solid ${border}`, borderLeft: `3px solid ${g.color}` }}
+                    style={{ background: cardBg, borderTop: `1px solid ${border}`, borderRight: `1px solid ${border}`, borderBottom: `1px solid ${border}`, borderLeft: `3px solid ${g.color}` }}
                   >
                     <div className="flex items-center gap-2 mb-1">
                       <span className="text-[13px] font-bold" style={{ color: TYPE_COLOR[sc.type] || '#94a3b8' }}>{sc.number}</span>
