@@ -2143,7 +2143,9 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
   }, [onSyncOrder, episode, contentsByEpisode, plan])
 
   const sceneItems = plan.filter((p) => (p.kind ?? 'scene') === 'scene' && p.text.trim())
-  const inScript = sceneItems.filter((p) => p.sceneId).length
+  // T-355: «потерянные» (sceneId есть, сцены в сценарии нет) в прогресс не считаем
+  const sceneIdSet = new Set(scenes.map((s) => s.id))
+  const inScript = sceneItems.filter((p) => p.sceneId && sceneIdSet.has(p.sceneId)).length
 
   // T-355/P2: покрытие тегов — персонажи/локации, которых нет ни в тегах,
   // ни в тексте пунктов плана (дыры в арках до начала письма).
@@ -2256,7 +2258,7 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
           {onPushPlanScene && inScript < sceneItems.length && (
             <button
               onClick={() => {
-                const todo = plan.filter((p) => (p.kind ?? 'scene') === 'scene' && p.text.trim() && !p.sceneId)
+                const todo = plan.filter((p) => (p.kind ?? 'scene') === 'scene' && p.text.trim() && (!p.sceneId || !sceneIdSet.has(p.sceneId)))
                 if (!todo.length) return
                 if (!window.confirm(`Создать ${todo.length} сцен в сценарии?`)) return
                 todo.forEach((p) => onPushPlanScene(episode, p.id))
