@@ -77,7 +77,8 @@ export function planInsertIndex(
   return topLevelHeaders(parse(content)).length
 }
 
-/** HTML новой сцены из пункта плана. Заглушка-шапка «ИНТ./ЭКСТ. — ДЕНЬ». */
+/** HTML новой сцены из пункта плана. Заглушка-шапка «N. ИНТ. ЛОКАЦИЯ — ДЕНЬ» —
+ *  валидна для SCENE_HEADER_RE (иначе экстрактор пропустит сцену и merge её потеряет). */
 export function buildPlanSceneHtml(opts: {
   sceneId: string
   number: string
@@ -91,7 +92,7 @@ export function buildPlanSceneHtml(opts: {
   const paras = text.split(/\n+/).filter(Boolean)
     .map((t) => `<div data-type="scene-action" class="scene-action">${esc(t.trim())}</div>`)
     .join('')
-  return `<div data-type="scene-header" class="scene-header" data-scene-id="${sceneId}">${num}. ИНТ./ЭКСТ. — ДЕНЬ</div>${paras}`
+  return `<div data-type="scene-header" class="scene-header" data-scene-id="${sceneId}">${num}. ИНТ. ЛОКАЦИЯ — ДЕНЬ</div>${paras}`
 }
 
 /** Вставляет html перед шапкой №atIndex; atIndex >= кол-ва шапок → в конец.
