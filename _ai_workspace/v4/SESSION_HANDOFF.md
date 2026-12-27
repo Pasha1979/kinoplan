@@ -1,10 +1,10 @@
-# HANDOFF (автоген) · 2026-12-23 · `main` · a5b542e style(dev): поля библии персонажа — карточ
+# HANDOFF (автоген) · 2026-12-27 · `main` · 72ac11d chore(brain): синхронизация handoff после 
 
 Сделано:
+- 72ac11d chore(brain): синхронизация handoff после сессии
 - a5b542e style(dev): поля библии персонажа — карточки с читае
 - b8b5a2e fix(dev): модалка персонажа почти на весь экран
 - f9def70 feat(dev): поля библии персонажа редактируются в мод
-- e24eeee feat(dev): expanded character bible with industry-st
 
 Дальше:
 1. Data-integrity: мой мёртвый cleanup + scriptId live-путь

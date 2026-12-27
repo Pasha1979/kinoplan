@@ -1,0 +1,51 @@
+{
+    "mcpServers":  {
+                       "context7":  {
+                                        "command":  "npx",
+                                        "args":  [
+                                                     "-y",
+                                                     "@upstash/context7-mcp"
+                                                 ],
+                                        "transport":  "stdio"
+                                    },
+                       "github":  {
+                                      "url":  "https://api.githubcopilot.com/mcp/",
+                                      "transport":  "http"
+                                  },
+                       "unity":  {
+                                     "url":  "http://127.0.0.1:8080/mcp",
+                                     "transport":  "http",
+                                     "disabled":  true
+                                 },
+                       "davinci-resolve":  {
+                                               "command":  "C:\\Users\\user\\AppData\\Local\\davinci-resolve-mcp\\venv\\Scripts\\python.exe",
+                                               "args":  [
+                                                            "C:\\Users\\user\\AppData\\Local\\davinci-resolve-mcp\\src\\server.py"
+                                                        ],
+                                               "env":  {
+                                                           "RESOLVE_SCRIPT_LIB":  "C:\\Program Files\\Blackmagic Design\\DaVinci Resolve\\fusionscript.dll",
+                                                           "PYTHONHOME":  "C:\\Users\\user\\AppData\\Roaming\\uv\\python\\cpython-3.12-windows-x86_64-none",
+                                                           "PYTHONPATH":  "C:\\ProgramData\\Blackmagic Design\\DaVinci Resolve\\Support\\Developer\\Scripting\\Modules",
+                                                           "RESOLVE_SCRIPT_API":  "C:\\ProgramData\\Blackmagic Design\\DaVinci Resolve\\Support\\Developer\\Scripting"
+                                                       },
+                                               "transport":  "stdio",
+                                               "disabled":  true
+                                           },
+                       "windows-mcp":  {
+                                           "command":  "uvx",
+                                           "args":  [
+                                                        "--with",
+                                                        "opencv-python",
+                                                        "windows-mcp",
+                                                        "serve",
+                                                        "--tools",
+                                                        "Screenshot,Snapshot,Click,Type,Scroll,App"
+                                                    ],
+                                           "transport":  "stdio",
+                                           "disabledTools":  [
+                                                                 "ControlStatus"
+                                                             ],
+                                           "disabled": true
+                                       }
+                   }
+}

@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "permissions": {
+    "allow": [
+      "Exec(npm run)",
+      "Exec(git status)",
+      "Exec(git remote)",
+      "Exec(git log)",
+      "Exec(vercel)",
+      "Exec(\"$D\" mcp)",
+      "mcp__vercel__*",
+      "Exec(sleep)",
+      "Exec(npx)",
+      "Exec(mkdir)",
+      "mcp__playwright__*",
+      "Exec(git add)",
+      "Exec(cat)",
+      "Exec(ls)",
+      "Exec(netstat)",
+      "Exec(curl)",
+      "Exec(grep)",
+      "Exec(sed)",
+      "Exec(node)",
+      "Exec(git stash)",
+      "Exec(git commit)",
+      "Exec(git checkout)",
+      "Exec(git push)",
+      "Exec(rm)",
+      "Exec(head)",
+      "Exec(find)",
+      "Exec(tail)",
+      "Exec(diff)",
+      "Exec(wc)",
+      "Exec(read ref)",
+      "mcp__github__*",
+      "Exec(git fetch)",
+      "Exec(git diff)",
+      "Exec(npm ci)",
+      "Exec(npm uninstall)"
+    ]
+  }
+}

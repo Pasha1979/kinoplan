@@ -1,0 +1,10 @@
+codeium.windsurfpyright@1.29.6
+dart-code.dart-code@3.150.0
+dart-code.flutter@3.150.0
+github.vscode-github-actions@0.32.3
+gruntfuggly.todo-tree@0.0.215
+hediet.vscode-drawio@1.6.6
+ms-python.debugpy@2026.6.0
+ms-python.python@2026.14.0
+ms-python.vscode-python-envs@1.46.0
+vitest.explorer@1.54.0

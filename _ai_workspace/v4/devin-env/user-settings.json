@@ -1,0 +1,24 @@
+{
+    "devin.acp.agentPreferences": {
+        "devin-cli": {
+            "model": "swe-2-high",
+            "mode": "bypass"
+        }
+    },
+    "devin.acp.preferredAgent": "devin-cli",
+    "devin.acp.enabledAgents": {
+        "devin-cli": true
+    },
+    "files.autoSave": "afterDelay",
+    "todo-tree.ripgrep.ripgrep": "C:\\Users\\user\\bin\\rg.exe",
+    "[dart]": {
+        "editor.formatOnSave": true,
+        "editor.formatOnType": true,
+        "editor.rulers": [
+            80
+        ],
+        "editor.selectionHighlight": false,
+        "editor.tabCompletion": "onlySnippets",
+        "editor.wordBasedSuggestions": "off"
+    }
+}

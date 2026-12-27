@@ -1,0 +1,23 @@
+{
+  "mcpServers": {
+    "playwright": {
+      "command": "npx",
+      "args": ["-y", "@playwright/mcp@latest", "--headless"],
+      "transport": "stdio"
+    },
+    "vercel": {
+      "url": "https://mcp.vercel.com",
+      "transport": "http"
+    },
+    "shadcn": {
+      "command": "npx",
+      "args": ["-y", "shadcn@latest", "mcp"],
+      "transport": "stdio"
+    },
+    "21stdev": {
+      "url": "https://mcp.21st.dev",
+      "transport": "http",
+      "disabled": true
+    }
+  }
+}
