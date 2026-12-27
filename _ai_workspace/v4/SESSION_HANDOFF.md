@@ -1,10 +1,10 @@
-# HANDOFF (автоген) · 2026-12-27 · `main` · 72ac11d chore(brain): синхронизация handoff после 
+# HANDOFF (автоген) · 2026-12-27 · `main` · eb1de22 chore(env): синхронизация Devin-окружения 
 
 Сделано:
+- eb1de22 chore(env): синхронизация Devin-окружения между двум
 - 72ac11d chore(brain): синхронизация handoff после сессии
 - a5b542e style(dev): поля библии персонажа — карточки с читае
 - b8b5a2e fix(dev): модалка персонажа почти на весь экран
-- f9def70 feat(dev): поля библии персонажа редактируются в мод
 
 Дальше:
 1. Data-integrity: мой мёртвый cleanup + scriptId live-путь

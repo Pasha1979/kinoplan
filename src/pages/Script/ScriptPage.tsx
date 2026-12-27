@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useScriptPageLogic } from './useScriptPageLogic'
-import { useScriptStore, type TitlePage } from '../../store/scriptStore'
+import { useScriptStore, type TitlePage, type Script } from '../../store/scriptStore'
+import type { DevPlannedScene, ProjectDevelopment } from '../../types/development'
+import { buildPlanSceneHtml, insertHtmlBeforeHeader, nextSceneNumber, planInsertIndex, replaceSceneBody, sceneActionText } from './components/planPush'
 import { useNormalizedProjectStore } from '../../store/useProjectStore'
 import ScriptEmptyState from './components/ScriptEmptyState'
 import ScriptHeader from './components/ScriptHeader'
@@ -54,7 +56,7 @@ const episodeBlocksFor = (ep: { id: string; content?: string }): FormatBlock[] =
   return blocks
 }
 import { isBuiltinStatus, reassignSceneStatus } from '../../utils/draftStatus'
-import { Settings, Copy, ArrowUpToLine, ArrowDownToLine, Trash2, Bookmark, Check } from 'lucide-react'
+import { Settings, Copy, ArrowUpToLine, ArrowDownToLine, Trash2, Bookmark, Check, X } from 'lucide-react'
 import ContextMenu from '../Home/ContextMenu'
 import { posOfSceneId, sceneAtPos, allSceneRanges, duplicateScene, mergeScenes, deleteScene } from '../../utils/sceneOps'
 import type { Editor } from '@tiptap/react'
@@ -78,6 +80,31 @@ import { browserFS, FileSelectionCancelled } from '../../adapters/BrowserFS'
 import { docxToScreenplayHtml, DocxImportError } from '../../services/docxImportService'
 import { projectService } from '../../services/projectService'
 import { saveScriptContent, flushWrites } from '../../services/storageService'
+
+/** T-354: план серии/фильма из development — читаем СВЕЖЕЕ из стора
+ *  (после сохранения эпизода локальные правки уже в store).
+ *  episode=null → план фильма (dev.scenePlan). Module-level: чистая функция
+ *  над глобальным стором, без замыканий — иначе react-hooks/preserve-manual-memoization. */
+function getPlanContext(projectId: string | undefined, episode: number | null) {
+  if (!projectId) return null
+  const dev = useNormalizedProjectStore.getState().projects[projectId]?.development
+  if (!dev) return null
+  const setDev = (patch: Partial<ProjectDevelopment>) =>
+    useNormalizedProjectStore.getState().updateProject(projectId, { development: { ...dev, ...patch } })
+  if (episode == null) {
+    const plan = dev.scenePlan ?? []
+    return { plan, setPlan: (p: DevPlannedScene[]) => setDev({ scenePlan: p.length ? p : undefined }) }
+  }
+  const ep = dev.episodes?.find((e) => e.number === episode)
+  if (!ep) return null
+  const plan = ep.scenePlan ?? []
+  return {
+    plan,
+    setPlan: (p: DevPlannedScene[]) => setDev({
+      episodes: (dev.episodes ?? []).map((e) => e.number === episode ? { ...e, scenePlan: p.length ? p : undefined } : e),
+    }),
+  }
+}
 
 export default function ScriptPage() {
   // Мост к pushUndo: навигатор сцен сообщает о перестановке до её выполнения
@@ -172,6 +199,8 @@ export default function ScriptPage() {
   const [selectionStats, setSelectionStats] = useState<{ words: number; chars: number } | null>(null)
   // Блок B: правый клик по сцене в навигаторе
   const [navCtxMenu, setNavCtxMenu] = useState<{ sceneId: string; x: number; y: number } | null>(null)
+  // T-354: правая панель «План серии/фильма» в редакторе (свёрнута по умолчанию)
+  const [planDockOpen, setPlanDockOpen] = useState(false)
   // T-314: серийность из типа проекта для операций со сценами в навигаторе
   const sceneOpsCtxNav = { isSerial: project?.type === 'serial', episode: currentScript?.episodeNumber ?? currentSeries }
   // I-150: ввод имени закладки
@@ -605,6 +634,140 @@ export default function ScriptPage() {
     })
     showToast(`«${drop.name}» → «${keep.name}» · замен в тексте: ${r.replacedInText}`, 'success')
   }, [project, ensureProjectContents, allScenes, currentScript?.id, editorInstance, updateScript, pushUndo, showToast])
+
+  // ── T-354: план сцен Разработки → реальный сценарий ──
+  // episode=null → план фильма (dev.scenePlan), иначе серия (dev.episodes[N].scenePlan)
+
+  /** Script-владелец плана: серия → script.episodeNumber=N, фильм → первый без серии.
+   *  Нет — создаём (наследуем формат/хронометраж от текущего). */
+  const ensurePlanScript = useCallback((episode: number | null): Script | null => {
+    if (!project) return null
+    const isSerial = project.type === 'serial'
+    const store = useScriptStore.getState()
+    const scripts = store.scripts.filter((s) => s.projectId === project.id)
+    const found = episode != null && isSerial
+      ? scripts.find((s) => s.episodeNumber === episode)
+      : scripts.find((s) => s.episodeNumber == null) ?? scripts[0]
+    if (found) return found
+    const base = currentScript ?? scripts[0]
+    const script: Script = {
+      id: crypto.randomUUID(),
+      projectId: project.id,
+      title: isSerial && episode != null ? `${project.name} — Серия ${episode}` : project.name,
+      version: 'Черновик v1',
+      format: base?.format || 'russian',
+      scenes: [],
+      characters: [],
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      timingSystem: base?.timingSystem || 'page',
+      genreCoefficient: base?.genreCoefficient || 1.0,
+      fontFamily: base?.fontFamily || 'Courier New',
+      fontSize: base?.fontSize || 12,
+      autoExtractCharacters: base?.autoExtractCharacters ?? true,
+      episodeNumber: isSerial ? (episode ?? 1) : undefined,
+    }
+    store.addScript(script)
+    return script
+  }, [project, currentScript])
+
+  /** Пуш пункта плана в сценарий: создаёт/находит Script, вставляет сцену по позиции плана */
+  const handlePushPlanScene = useCallback((episode: number | null, itemId: string) => {
+    if (!project) return
+    const ctx = getPlanContext(project.id, episode)
+    const item = ctx?.plan.find((p) => p.id === itemId)
+    if (!ctx || !item || !item.text.trim()) return
+    const script = ensurePlanScript(episode)
+    if (!script) return
+    const isSerial = project?.type === 'serial'
+    const content = script.content || ''
+    const sceneId = crypto.randomUUID()
+    const num = nextSceneNumber(content, episode, !!isSerial)
+    const html = buildPlanSceneHtml({ sceneId, number: num, isSerial: !!isSerial, episode, text: item.text })
+    const at = planInsertIndex(content, ctx.plan, itemId)
+    const patched = insertHtmlBeforeHeader(content, html, at)
+    // T-354: note → scene.synopsis. Сцена ещё не распарсена — кладём stub-запись
+    // с тем же data-scene-id: mergeIncomingScenes сматчит по id и сохранит synopsis,
+    // остальные поля stub перезапишет реальным разбором при открытии редактора.
+    const stub: Scene = {
+      id: sceneId, projectId: project.id, scriptId: script.id,
+      number: num, type: '', location: '', time: '', pages: 0, cast: [],
+      synopsis: item.note?.trim() || undefined,
+    }
+    updateScript(script.id, { content: patched, scenes: [...(script.scenes ?? []), stub] })
+    if (script.id === currentScript?.id && editorInstance && patched !== content) {
+      setEditorContentNoHistory(editorInstance, patched)
+    }
+    ctx.setPlan(ctx.plan.map((p) => p.id === itemId
+      ? { ...p, sceneId, scriptId: script.id, pushedText: item.text, pushedNote: item.note ?? undefined }
+      : p))
+    showToast(`Сцена ${num} добавлена в сценарий`, 'success')
+  }, [project?.id, ensurePlanScript, project?.type, currentScript?.id, editorInstance, updateScript, showToast])
+
+  /** Обновить сцену из изменённого плана: тело сцены = новому text, шапка сохраняется.
+   *  Если автор уже переписал тело — только по подтверждению (force). */
+  const handleUpdatePlanScene = useCallback((episode: number | null, itemId: string, force = false) => {
+    const ctx = getPlanContext(project?.id, episode)
+    const item = ctx?.plan.find((p) => p.id === itemId)
+    if (!ctx || !item?.sceneId || !item.scriptId) return
+    const script = useScriptStore.getState().scripts.find((s) => s.id === item.scriptId)
+    if (!script?.content) return
+    const current = sceneActionText(script.content, item.sceneId)
+    const pushed = item.pushedText ?? ''
+    if (!force && current && current !== pushed.trim()) {
+      if (!window.confirm('Сцена в сценарии уже изменена вручную. Обновить её текстом плана? Ваши правки будут затёрты.')) return
+    }
+    const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    const actionHtml = item.text.split(/\n+/).filter(Boolean)
+      .map((t) => `<div data-type="scene-action" class="scene-action">${esc(t.trim())}</div>`).join('')
+    const patched = replaceSceneBody(script.content, item.sceneId, actionHtml)
+    if (!patched) return
+    // note → synopsis: если у сцены synopsis пуст — проставляем из плана
+    const note = item.note?.trim()
+    const scenesPatch = note
+      ? (script.scenes ?? []).map((sc) => sc.id === item.sceneId && !sc.synopsis ? { ...sc, synopsis: note } : sc)
+      : undefined
+    updateScript(script.id, {
+      content: patched,
+      ...(scenesPatch && scenesPatch.some((sc, i) => sc !== (script.scenes ?? [])[i]) ? { scenes: scenesPatch } : {}),
+    })
+    if (script.id === currentScript?.id && editorInstance) setEditorContentNoHistory(editorInstance, patched)
+    ctx.setPlan(ctx.plan.map((p) => p.id === itemId ? { ...p, pushedText: item.text, pushedNote: item.note ?? undefined } : p))
+    showToast('Сцена обновлена из плана', 'success')
+  }, [project?.id, currentScript?.id, editorInstance, updateScript, showToast])
+
+  /** Ручная привязка/отвязка пункта плана к существующей сцене */
+  const handleLinkPlanScene = useCallback((episode: number | null, itemId: string, sceneId: string | null) => {
+    const ctx = getPlanContext(project?.id, episode)
+    if (!ctx) return
+    ctx.setPlan(ctx.plan.map((p) => {
+      if (p.id !== itemId) return p
+      if (!sceneId) return { ...p, sceneId: undefined, scriptId: undefined, pushedText: undefined, pushedNote: undefined }
+      const owner = episodeScripts.find((ep) => ep.scenes?.some((sc) => sc.id === sceneId))
+      // note → synopsis при ручной привязке (если synopsis сцены пуст)
+      if (owner && p.note?.trim()) {
+        const sc = owner.scenes?.find((s) => s.id === sceneId)
+        if (sc && !sc.synopsis) {
+          updateScript(owner.id, { scenes: (owner.scenes ?? []).map((s) => s.id === sceneId ? { ...s, synopsis: p.note!.trim() } : s) })
+        }
+      }
+      return { ...p, sceneId, scriptId: owner?.id, pushedText: undefined, pushedNote: undefined }
+    }))
+  }, [project?.id, episodeScripts, updateScript])
+
+  // T-354: данные панели «План» в редакторе — серия из development.episodes,
+  // фильм — development.scenePlan. Статусы совпадают с DevelopmentView.
+  const planDock = useMemo(() => {
+    const dev = project?.development
+    if (!dev) return null
+    const isSerial = project?.type === 'serial'
+    const items = isSerial
+      ? dev.episodes?.find((e) => e.number === currentSeries)?.scenePlan ?? []
+      : dev.scenePlan ?? []
+    if (!items.length) return null
+    const epScenes = isSerial ? allScenes.filter((s) => s._episode === currentSeries) : allScenes
+    return { isSerial, epNum: isSerial ? currentSeries : null, items, epScenes }
+  }, [project?.development, project?.type, currentSeries, allScenes])
 
   // Переименование объекта библии через ПКМ: имя меняется в тексте всех серий
   // и полях сцен — как merge, но объект сохраняет id и метаданные.
@@ -1325,6 +1488,9 @@ export default function ScriptPage() {
                 useNormalizedProjectStore.getState().updateProject(project.id, { development: dev })
               }
             }}
+            onPushPlanScene={handlePushPlanScene}
+            onUpdatePlanScene={handleUpdatePlanScene}
+            onLinkPlanScene={handleLinkPlanScene}
           />
         ) : activeTab === 'breakdown' ? (
           <ScriptBreakdown
@@ -1597,6 +1763,89 @@ export default function ScriptPage() {
                 />
               )}
             </div>
+
+            {/* T-354: док «План серии/фильма» — оверлей справа, свёрнут по умолчанию */}
+            {planDock && !focusMode.isFocused && (
+              <>
+                {/* Тумблер */}
+                <button
+                  onClick={() => setPlanDockOpen((v) => !v)}
+                  title={planDockOpen ? 'Скрыть план' : 'План сцен'}
+                  className="absolute right-0 top-1/2 -translate-y-1/2 z-30 flex items-center gap-1 px-1.5 py-3 rounded-l-lg"
+                  style={{
+                    background: isDark ? 'rgba(30,30,55,0.92)' : 'rgba(255,255,255,0.92)',
+                    border: `1px solid ${isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.1)'}`,
+                    borderRight: 'none',
+                    color: planDockOpen ? '#fb923c' : textSecondary,
+                    writingMode: 'vertical-rl',
+                    fontSize: 10,
+                    fontWeight: 600,
+                    letterSpacing: 1,
+                    backdropFilter: 'blur(4px)',
+                  }}
+                >
+                  ПЛАН{planDock.epNum != null ? ` · С${planDock.epNum}` : ''}
+                </button>
+                {planDockOpen && (
+                  <div
+                    className="absolute right-0 top-0 bottom-0 z-20 flex flex-col overflow-hidden"
+                    style={{
+                      width: 300,
+                      background: isDark ? 'rgba(18,18,35,0.97)' : 'rgba(255,255,255,0.97)',
+                      borderLeft: `1px solid ${isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)'}`,
+                      boxShadow: '-8px 0 24px rgba(0,0,0,0.25)',
+                      backdropFilter: 'blur(6px)',
+                    }}
+                  >
+                    <div className="flex items-center justify-between px-3 py-2.5 shrink-0"
+                      style={{ borderBottom: `1px solid ${isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)'}` }}>
+                      <span className="text-xs font-bold" style={{ color: textPrimary }}>
+                        План{planDock.epNum != null ? ` серии ${planDock.epNum}` : ' сцен'}
+                      </span>
+                      <button onClick={() => setPlanDockOpen(false)} className="p-1 rounded hover:bg-white/10" style={{ color: textSecondary }}>
+                        <X size={13} />
+                      </button>
+                    </div>
+                    <div className="flex-1 overflow-y-auto p-2 space-y-1">
+                      {planDock.items.map((p, i) => {
+                        const scene = p.sceneId ? planDock.epScenes.find((s) => s.id === p.sceneId) : undefined
+                        const changed = !!p.sceneId && p.pushedText != null && p.text !== p.pushedText
+                        const st = !p.sceneId ? { l: '○', c: textSecondary }
+                          : changed ? { l: '⚠', c: '#f59e0b' } : { l: '✓', c: '#34d399' }
+                        return (
+                          <button
+                            key={p.id}
+                            disabled={!scene}
+                            onClick={() => scene && handleSceneClickRouted(scene.id)}
+                            className="w-full text-left rounded-lg px-2.5 py-2 transition-colors hover:bg-white/5 disabled:cursor-default"
+                            style={{ opacity: scene ? 1 : 0.75 }}
+                            title={scene ? 'Перейти к сцене' : 'Сцена ещё не создана в сценарии'}
+                          >
+                            <div className="flex items-start gap-2">
+                              <span className="text-[10px] font-bold shrink-0 pt-0.5 w-4" style={{ color: textSecondary }}>{i + 1}</span>
+                              <span className="flex-1 text-[11px] leading-snug line-clamp-2" style={{ color: textPrimary }}>
+                                {p.text || <span style={{ color: textSecondary }}>пустая сцена…</span>}
+                              </span>
+                              <span className="text-[10px] font-bold shrink-0 pt-0.5" style={{ color: st.c }}>{st.l}</span>
+                            </div>
+                            {scene && (
+                              <div className="text-[9px] mt-0.5 ml-6" style={{ color: '#818cf8' }}>→ сцена {scene.number}</div>
+                            )}
+                          </button>
+                        )
+                      })}
+                    </div>
+                    <button
+                      onClick={() => { setPlanDockOpen(false); setActiveTab('development') }}
+                      className="shrink-0 px-3 py-2 text-[11px] font-semibold text-center"
+                      style={{ color: '#fb923c', borderTop: `1px solid ${isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)'}` }}
+                    >
+                      Открыть в Разработке →
+                    </button>
+                  </div>
+                )}
+              </>
+            )}
           </div>
         )}
 

@@ -115,12 +115,21 @@ export interface DevFolder {
 /** Статус серии в плане посерийника */
 export type DevEpisodeStatus = 'idea' | 'planned' | 'drafting' | 'done'
 
-/** Запланированная сцена серии — пишется ДО сценария.
- *  text — что происходит (1–2 предложения), note — зачем/значимость. */
+/** Запланированная сцена — пишется ДО сценария.
+ *  text — что происходит (1–2 предложения), note — зачем/значимость.
+ *  T-354: связь с реальной сценей сценария (sceneId = UUID sceneHeader). */
 export interface DevPlannedScene {
   id: string
   text: string
   note?: string
+  /** UUID реальной сцены в Script.scenes — проставляется при пуше или ручной привязке */
+  sceneId?: string
+  /** id Script'а-владельца сцены (для серий — script с episodeNumber) */
+  scriptId?: string
+  /** слепок text на момент последнего пуша — детект «план изменился» */
+  pushedText?: string
+  /** слепок note на момент последнего пуша */
+  pushedNote?: string
 }
 
 /** Серия в плане посерийника — «заявка» проекта, пишется ДО сценария.
@@ -149,4 +158,7 @@ export interface ProjectDevelopment {
   folders?: DevFolder[]
   /** План серий посерийника — карточки с синопсисами, не привязаны к тексту */
   episodes?: DevEpisode[]
+  /** План сцен для НЕсериального проекта (фильм) — аналог scenePlan серии.
+   *  У сериалов план сцен живёт внутри каждой DevEpisode. */
+  scenePlan?: DevPlannedScene[]
 }

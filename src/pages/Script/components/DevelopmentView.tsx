@@ -63,6 +63,10 @@ interface DevelopmentViewProps {
   onDeleteCharacter?: (id: string, removeDialogues: boolean) => void
   /** удаление локации — название убирается из шапок сцен в тексте */
   onDeleteLocation?: (id: string) => void
+  /** T-354: план сцен → сценарий (episode=null — план фильма) */
+  onPushPlanScene?: (episode: number | null, itemId: string) => void
+  onUpdatePlanScene?: (episode: number | null, itemId: string) => void
+  onLinkPlanScene?: (episode: number | null, itemId: string, sceneId: string | null) => void
 }
 
 const uid = () => `dev-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`
@@ -96,8 +100,8 @@ function DevSubTab({ active, onClick, icon, label, color, panelBg, border }: {
   )
 }
 
-function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development, onDevelopmentChange, onSceneClick, contentsByEpisode = {}, scriptFormat = 'russian', onSaveSceneHtml, onMergeCharacters, onMergeLocations, onRenameCharacter, onRenameLocation, onDeleteCharacter, onDeleteLocation }: DevelopmentViewProps) {
-  const [tab, setTab] = useState<'chars' | 'locs' | 'synopsis' | 'episodes'>('chars')
+function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development, onDevelopmentChange, onSceneClick, contentsByEpisode = {}, scriptFormat = 'russian', onSaveSceneHtml, onMergeCharacters, onMergeLocations, onRenameCharacter, onRenameLocation, onDeleteCharacter, onDeleteLocation, onPushPlanScene, onUpdatePlanScene, onLinkPlanScene }: DevelopmentViewProps) {
+  const [tab, setTab] = useState<'chars' | 'locs' | 'synopsis' | 'episodes' | 'plan'>('chars')
   const [editChar, setEditChar] = useState<DevCharacter | 'new' | null>(null)
   const [selectedEpisode, setSelectedEpisode] = useState<number | null>(null)
   const [editLoc, setEditLoc] = useState<DevLocation | 'new' | null>(null)
@@ -387,6 +391,9 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
             <DevSubTab active={tab === 'synopsis'} onClick={() => selectTab('synopsis')} icon={<FileText size={15} />} label="Синопсис" color={textSecondary} panelBg={panelBg} border={border} />
             {isSerial && (
               <DevSubTab active={tab === 'episodes'} onClick={() => selectTab('episodes')} icon={<ListTree size={15} />} label="Посерийник" color={textSecondary} panelBg={panelBg} border={border} />
+            )}
+            {!isSerial && (
+              <DevSubTab active={tab === 'plan'} onClick={() => selectTab('plan')} icon={<ListTree size={15} />} label="План сцен" color={textSecondary} panelBg={panelBg} border={border} />
             )}
           </div>
           <div className="rounded-b-xl rounded-tr-xl p-4 space-y-5"
@@ -822,12 +829,42 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
                   textSecondary={textSecondary}
                   fieldBg={fieldBg}
                   onSave={saveEpisode}
+                  planScenes={scenes.filter((s) => s._episode === selectedEpisode)}
+                  onPlanScenePush={onPushPlanScene}
+                  onPlanSceneUpdate={onUpdatePlanScene}
+                  onPlanSceneLink={onLinkPlanScene}
+                  onSceneClick={onSceneClick}
                 />
               ) : (
                 <div className="flex-1 flex items-center justify-center rounded-xl" style={{ background: cardBg, border }}>
                   <span style={{ fontSize: 13, color: textSecondary }}>Выберите серию слева</span>
                 </div>
               )}
+            </div>
+          )}
+
+          {/* ── T-354: План сцен фильма — project-level dev.scenePlan ── */}
+          {tab === 'plan' && !isSerial && (
+            <div className="max-w-5xl mx-auto">
+              <CharDivider l="ПЛАН СЦЕН" />
+              <p className="text-xs mb-4" style={{ color: textSecondary }}>
+                Сцены по порядку — как их задумали. «В сценарий» создаёт реальную сцену в тексте.
+              </p>
+              <PlanSceneList
+                plan={dev.scenePlan ?? []}
+                onPlanChange={(p) => setDev({ scenePlan: p.length ? p : undefined })}
+                episode={null}
+                scenes={scenes}
+                isDark={isDark}
+                border={border}
+                textPrimary={textPrimary}
+                textSecondary={textSecondary}
+                fieldBg={fieldBg}
+                onPushPlanScene={onPushPlanScene}
+                onUpdatePlanScene={onUpdatePlanScene}
+                onLinkPlanScene={onLinkPlanScene}
+                onSceneClick={onSceneClick}
+              />
             </div>
           )}
           </div>
@@ -2008,9 +2045,140 @@ function ScenesListModal({ title, color, sceneList, isDark, onClose, onSceneClic
   )
 }
 
+/* ── T-354: список сцен плана с привязкой к реальному сценарию ── */
+/* Статус вычисляемый: нет sceneId → «в плане»; sceneId + text≠pushedText → «план изменился»;
+   иначе «в сценарии». Связь — по стабильному sceneId (UUID шапки сцены). */
+function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, textPrimary, textSecondary, fieldBg,
+  onPushPlanScene, onUpdatePlanScene, onLinkPlanScene, onSceneClick }: {
+  plan: DevPlannedScene[]
+  onPlanChange: (p: DevPlannedScene[]) => void
+  /** null = план фильма */
+  episode: number | null
+  /** сцены этого эпизода/фильма — для привязки и номеров */
+  scenes: Array<Scene & { _episode?: number }>
+  isDark: boolean
+  border: string
+  textPrimary: string
+  textSecondary: string
+  fieldBg: string
+  onPushPlanScene?: (episode: number | null, itemId: string) => void
+  onUpdatePlanScene?: (episode: number | null, itemId: string) => void
+  onLinkPlanScene?: (episode: number | null, itemId: string, sceneId: string | null) => void
+  onSceneClick?: (sceneId: string) => void
+}) {
+  const linkedIds = new Set(plan.map((p) => p.sceneId).filter(Boolean))
+  const freeScenes = scenes.filter((s) => !linkedIds.has(s.id))
+  const upd = (id: string, patch: Partial<DevPlannedScene>) =>
+    onPlanChange(plan.map((x) => x.id === id ? { ...x, ...patch } : x))
+  const del = (p: DevPlannedScene) => {
+    if (p.sceneId && !window.confirm('Сцена останется в сценарии — будет удалён только пункт плана. Продолжить?')) return
+    onPlanChange(plan.filter((x) => x.id !== p.id))
+  }
+
+  return (
+    <div className="space-y-3">
+      {plan.map((p, i) => {
+        const scene = p.sceneId ? scenes.find((s) => s.id === p.sceneId) : undefined
+        const changed = !!p.sceneId && p.pushedText != null && p.text !== p.pushedText
+        const status = !p.sceneId ? 'plan' : changed ? 'changed' : 'script'
+        const st = status === 'plan'
+          ? { l: 'в плане', c: '#9ca3af' }
+          : status === 'changed'
+            ? { l: 'план изменился', c: '#f59e0b' }
+            : { l: 'в сценарии', c: '#34d399' }
+        return (
+          <div key={p.id} className="flex items-start gap-3">
+            <span className="text-xs font-bold pt-2.5 w-8 text-right shrink-0" style={{ color: textSecondary }}>{i + 1}.</span>
+            <div className="flex-1 space-y-2 min-w-0">
+              <textarea
+                value={p.text}
+                onChange={(e) => upd(p.id, { text: e.target.value })}
+                placeholder="Что происходит в сцене…"
+                rows={2}
+                className="w-full rounded-lg px-4 py-2.5 text-sm resize-none outline-none leading-relaxed"
+                style={{ background: fieldBg, border: `1px solid ${border}`, color: textPrimary }} />
+              <textarea
+                value={p.note ?? ''}
+                onChange={(e) => upd(p.id, { note: e.target.value })}
+                placeholder="Зачем сцена / её значимость (необязательно)…"
+                rows={1}
+                className="w-full rounded-lg px-4 py-2 text-sm resize-none outline-none"
+                style={{ background: 'transparent', border: `1px dashed ${border}`, color: textSecondary }} />
+              {/* T-354: статус + действия */}
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full"
+                  style={{ background: `${st.c}18`, color: st.c, border: `1px solid ${st.c}44` }}>
+                  {st.l}
+                </span>
+                {scene && (
+                  <button
+                    onClick={() => onSceneClick?.(scene.id)}
+                    className="text-[10px] font-semibold px-2 py-0.5 rounded-full hover:brightness-125"
+                    style={{ background: 'rgba(129,140,248,0.12)', color: '#818cf8', border: '1px solid rgba(129,140,248,0.3)' }}
+                    title="Перейти к сцене в сценарии">
+                    сцена {scene.number}{scene.location ? ` · ${scene.location}` : ''}
+                  </button>
+                )}
+                {p.sceneId && !scene && (
+                  <span className="text-[10px]" style={{ color: '#f59e0b' }}>сцена не найдена в сценарии</span>
+                )}
+                {status === 'changed' && onUpdatePlanScene && (
+                  <button
+                    onClick={() => onUpdatePlanScene(episode, p.id)}
+                    className="text-[10px] font-semibold px-2.5 py-1 rounded-lg"
+                    style={{ background: 'rgba(245,158,11,0.12)', color: '#f59e0b', border: '1px solid rgba(245,158,11,0.35)' }}>
+                    Обновить сцену
+                  </button>
+                )}
+                {!p.sceneId && onPushPlanScene && (
+                  <button
+                    onClick={() => onPushPlanScene(episode, p.id)}
+                    disabled={!p.text.trim()}
+                    className="text-[10px] font-semibold px-2.5 py-1 rounded-lg disabled:opacity-40"
+                    style={{ background: 'rgba(52,211,153,0.12)', color: '#34d399', border: '1px solid rgba(52,211,153,0.35)' }}
+                    title="Создать сцену в сценарии из этого пункта плана">
+                    В сценарий
+                  </button>
+                )}
+                {onLinkPlanScene && (
+                  <div className="min-w-[170px]">
+                    <DevSelect
+                      value={p.sceneId ?? ''}
+                      onChange={(v) => onLinkPlanScene(episode, p.id, v || null)}
+                      isDark={isDark}
+                      placeholder="привязать к сцене…"
+                      options={[
+                        ...(p.sceneId && scene ? [{ v: p.sceneId, l: `сцена ${scene.number} — связано` }] : []),
+                        ...freeScenes.map((s) => ({ v: s.id, l: `${s.number} — ${s.location || s.time || 'сцена'}` })),
+                      ]}
+                    />
+                  </div>
+                )}
+              </div>
+            </div>
+            <div className="flex flex-col gap-0.5 pt-0.5">
+              <button onClick={() => del(p)} title="Удалить сцену"
+                className="p-1.5 rounded hover:bg-white/10" style={{ color: textSecondary }}>
+                <X size={12} />
+              </button>
+            </div>
+          </div>
+        )
+      })}
+      <button
+        onClick={() => onPlanChange([...plan, { id: uid(), text: '' }])}
+        className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium"
+        style={{ background: 'rgba(249,115,22,0.1)', color: '#fb923c', border: '1px dashed rgba(249,115,22,0.35)' }}
+      >
+        <Plus size={12} /> Сцена в план
+      </button>
+    </div>
+  )
+}
+
 /* ── Модал серии посерийника — «заявка» проекта, пишется до сценария ── */
 /* ── Редактор серии посерийника — панель справа без модального оверлея ── */
-function EpisodeEditor({ ep, stats, isDark, cardBg, border, textPrimary, textSecondary, fieldBg, onSave }: {
+function EpisodeEditor({ ep, stats, isDark, cardBg, border, textPrimary, textSecondary, fieldBg, onSave, planScenes, onPlanScenePush, onPlanSceneUpdate, onPlanSceneLink, onSceneClick }: {
   ep: DevEpisode
   stats?: { scenes: number; seconds: number; hasText: boolean }
   isDark: boolean
@@ -2020,6 +2188,12 @@ function EpisodeEditor({ ep, stats, isDark, cardBg, border, textPrimary, textSec
   textSecondary: string
   fieldBg: string
   onSave: (e: DevEpisode) => void
+  /** T-354: сцены этой серии для привязки плана к сценарию */
+  planScenes?: Array<Scene & { _episode?: number }>
+  onPlanScenePush?: (episode: number | null, itemId: string) => void
+  onPlanSceneUpdate?: (episode: number | null, itemId: string) => void
+  onPlanSceneLink?: (episode: number | null, itemId: string, sceneId: string | null) => void
+  onSceneClick?: (sceneId: string) => void
 }) {
   const [title, setTitle] = useState(ep.title ?? '')
   const [logline, setLogline] = useState(ep.logline ?? '')
@@ -2027,6 +2201,26 @@ function EpisodeEditor({ ep, stats, isDark, cardBg, border, textPrimary, textSec
   const [outcome, setOutcome] = useState(ep.outcome ?? '')
   const [status, setStatus] = useState<DevEpisodeStatus>(ep.status ?? 'idea')
   const [plan, setPlan] = useState<DevPlannedScene[]>(ep.scenePlan ?? [])
+
+  /** Общий снапшот эпизода с текущим локальным состоянием (для save и push) */
+  const buildEp = (): DevEpisode => {
+    const cleaned = plan.filter((p) => p.text.trim()).map((p) => ({ ...p, text: p.text.trim(), note: p.note?.trim() || undefined }))
+    return {
+      ...ep,
+      title: title.trim() || undefined,
+      logline: logline.trim() || undefined,
+      synopsis: synopsis.trim() || undefined,
+      outcome: outcome.trim() || undefined,
+      status,
+      scenePlan: cleaned.length ? cleaned : undefined,
+    }
+  }
+  const handleSave = () => onSave(buildEp())
+  /** Пуш/обновление/привязка: сначала сохраняем эпизод (store свежий), потом операция.
+   *  Иначе локальные правки плана затрутся или уйдёт старый текст. */
+  const handlePush = (itemId: string) => { handleSave(); onPlanScenePush?.(ep.number, itemId) }
+  const handleUpdate = (itemId: string) => { handleSave(); onPlanSceneUpdate?.(ep.number, itemId) }
+  const handleLink = (itemId: string, sceneId: string | null) => { handleSave(); onPlanSceneLink?.(ep.number, itemId, sceneId) }
 
   return (
     <div className="flex-1 overflow-y-auto rounded-xl p-6 space-y-5" style={{ background: cardBg, border }}>
@@ -2068,44 +2262,23 @@ function EpisodeEditor({ ep, stats, isDark, cardBg, border, textPrimary, textSec
           style={{ background: fieldBg, border: `1px solid ${border}`, color: textPrimary }} />
       </CharField>
 
-      {/* План сцен серии — scene-by-scene outline до написания сценария */}
+      {/* План сцен серии — scene-by-scene outline до написания сценария (T-354) */}
       <CharDivider l="ПЛАН СЦЕН" />
-      <div className="space-y-3">
-        {plan.map((p, i) => (
-          <div key={p.id} className="flex items-start gap-3">
-            <span className="text-xs font-bold pt-2.5 w-8 text-right shrink-0" style={{ color: textSecondary }}>{i + 1}.</span>
-            <div className="flex-1 space-y-2">
-              <textarea
-                value={p.text}
-                onChange={(e) => setPlan(plan.map((x) => x.id === p.id ? { ...x, text: e.target.value } : x))}
-                placeholder="Что происходит в сцене…"
-                rows={2}
-                className="w-full rounded-lg px-4 py-2.5 text-sm resize-none outline-none leading-relaxed"
-                style={{ background: fieldBg, border: `1px solid ${border}`, color: textPrimary }} />
-              <textarea
-                value={p.note ?? ''}
-                onChange={(e) => setPlan(plan.map((x) => x.id === p.id ? { ...x, note: e.target.value } : x))}
-                placeholder="Зачем сцена / её значимость (необязательно)…"
-                rows={1}
-                className="w-full rounded-lg px-4 py-2 text-sm resize-none outline-none"
-                style={{ background: 'transparent', border: `1px dashed ${border}`, color: textSecondary }} />
-            </div>
-            <div className="flex flex-col gap-0.5 pt-0.5">
-              <button onClick={() => setPlan(plan.filter((_, j) => j !== i))} title="Удалить сцену"
-                className="p-1.5 rounded hover:bg-white/10" style={{ color: textSecondary }}>
-                <X size={12} />
-              </button>
-            </div>
-          </div>
-        ))}
-        <button
-          onClick={() => setPlan([...plan, { id: uid(), text: '' }])}
-          className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium"
-          style={{ background: 'rgba(249,115,22,0.1)', color: '#fb923c', border: '1px dashed rgba(249,115,22,0.35)' }}
-        >
-          <Plus size={12} /> Сцена в план
-        </button>
-      </div>
+      <PlanSceneList
+        plan={plan}
+        onPlanChange={setPlan}
+        episode={ep.number}
+        scenes={planScenes ?? []}
+        isDark={isDark}
+        border={border}
+        textPrimary={textPrimary}
+        textSecondary={textSecondary}
+        fieldBg={fieldBg}
+        onPushPlanScene={onPlanScenePush ? (_e, id) => handlePush(id) : undefined}
+        onUpdatePlanScene={onPlanSceneUpdate ? (_e, id) => handleUpdate(id) : undefined}
+        onLinkPlanScene={onPlanSceneLink ? (_e, id, sid) => handleLink(id, sid) : undefined}
+        onSceneClick={onSceneClick}
+      />
 
       <CharField color={textSecondary} label="ИСХОД СЕРИИ">
         <textarea value={outcome} onChange={(e) => setOutcome(e.target.value)} rows={3}
@@ -2115,19 +2288,7 @@ function EpisodeEditor({ ep, stats, isDark, cardBg, border, textPrimary, textSec
       </CharField>
 
       <div className="flex items-center justify-end pt-2" style={{ borderTop: `1px solid ${border}` }}>
-        <button
-          onClick={() => {
-            const cleaned = plan.filter((p) => p.text.trim()).map((p) => ({ ...p, text: p.text.trim(), note: p.note?.trim() || undefined }))
-            onSave({
-              ...ep,
-              title: title.trim() || undefined,
-              logline: logline.trim() || undefined,
-              synopsis: synopsis.trim() || undefined,
-              outcome: outcome.trim() || undefined,
-              status,
-              scenePlan: cleaned.length ? cleaned : undefined,
-            })
-          }}
+        <button onClick={handleSave}
           className="px-6 py-2.5 rounded-lg text-sm font-bold"
           style={{ background: '#fb923c', color: '#fff' }}
         >

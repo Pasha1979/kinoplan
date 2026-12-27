@@ -1,4 +1,4 @@
-# CONTEXT_CHECKPOINT (автоген) · 2026-12-27 21:10 · `main` · 72ac11d chore(brain): синхронизация handoff после 
+# CONTEXT_CHECKPOINT (автоген) · 2026-12-27 21:11 · `main` · eb1de22 chore(env): синхронизация Devin-окружения 
 > Страховка внутри сессии. Перед ответвлением/сменой модуля/потерей нити: npm run brain:checkpoint
 
 ## Текущая задача
