@@ -5,12 +5,13 @@ import StarterKit from '@tiptap/starter-kit'
 import Placeholder from '@tiptap/extension-placeholder'
 import DragHandle from '@tiptap/extension-drag-handle'
 import { useEffect, useCallback, useRef, useState } from 'react'
-import { DOMSerializer, Node as PMNode } from 'prosemirror-model'
+import { DOMSerializer, DOMParser as PMDOMParser, Node as PMNode } from 'prosemirror-model'
 import type { ScriptFormat, TimingSystem } from '../store/scriptStore'
 import type { ProjectType } from '../types/project'
 import { SceneHeader, SceneCast, SceneAction, SceneCharacter, SceneDialog, SceneTransition, SceneParenthetical } from '../components/tiptap'
 import { DialogueHighlightExtension, pluginKey as dialogueHighlightPluginKey } from '../components/tiptap/DialogueHighlightExtension'
 import { PovFilterExtension, pluginKey as povFilterPluginKey } from '../components/tiptap/PovFilterExtension'
+import { PlanPromptExtension, pluginKey as planPromptPluginKey, type PlanPromptInfo } from '../components/tiptap/PlanPromptExtension'
 import { useSmartType, type SmartTypeSuggestion } from './useSmartType'
 import { useScriptStore } from '../store/scriptStore'
 import { useUiStore } from '../store/uiStore'
@@ -70,6 +71,8 @@ export interface UseScriptEditorLogicOptions {
   onContentChange?: (html: string) => void
   dialogueCharacter?: string | null
   povCharacter?: string | null
+  /** T-355/P2: sceneId → промпт плана — серая строка под шапкой сцены */
+  planPrompts?: Record<string, PlanPromptInfo>
 }
 
 // Единая функция для определения следующего номера сцены
@@ -123,6 +126,7 @@ export function useScriptEditorLogic(options: UseScriptEditorLogicOptions) {
     onContentChange,
     dialogueCharacter,
     povCharacter,
+    planPrompts,
   } = options
 
   const showPlaceholders = useScriptStore((s) => s.showPlaceholders)
@@ -530,6 +534,7 @@ export function useScriptEditorLogic(options: UseScriptEditorLogicOptions) {
       DragHandle,
       DialogueHighlightExtension,
       PovFilterExtension,
+      PlanPromptExtension,
       Placeholder.configure({
         placeholder: ({ node, editor: ed }) => {
           const type = node.type.name
@@ -639,6 +644,13 @@ export function useScriptEditorLogic(options: UseScriptEditorLogicOptions) {
     const tr = editor.state.tr.setMeta(povFilterPluginKey, { character: povCharacter || null })
     editor.view.dispatch(tr)
   }, [editor, povCharacter])
+
+  // T-355/P2: карта «сцена → промпт плана» в плагин строк-подсказок
+  useEffect(() => {
+    if (!editor || !planPrompts) return
+    const tr = editor.state.tr.setMeta(planPromptPluginKey, { prompts: planPrompts })
+    editor.view.dispatch(tr)
+  }, [editor, planPrompts])
 
   // Хук для drag-and-drop, scroll к сцене, обновления номеров
   useSceneEditorActions({
@@ -1612,7 +1624,14 @@ export function useScriptEditorLogic(options: UseScriptEditorLogicOptions) {
   useEffect(() => {
     if (!editor || initialContentLoadedRef.current) return
     if (initialContent) {
-      editor.commands.setContent(initialContent)
+      // Загрузка БЕЗ записи в PM-историю: setContent клал документ
+      // в undo-стек, и первый Ctrl+Z стирал весь сценарий в пустой документ.
+      const { state, view } = editor
+      const dom = new window.DOMParser().parseFromString(initialContent, 'text/html')
+      const newDoc = PMDOMParser.fromSchema(state.schema).parse(dom.body)
+      const tr = state.tr.replaceWith(0, state.doc.content.size, newDoc.content)
+      tr.setMeta('addToHistory', false)
+      view.dispatch(tr)
     }
     initialContentLoadedRef.current = true
 

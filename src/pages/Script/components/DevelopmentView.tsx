@@ -8,7 +8,7 @@ import type {
   DevCharacter, DevCharacterType, DevEpisode, DevEpisodeStatus, DevFolder, DevLocation, DevPlannedScene, DevRelationship, DevRelationType, DevSynopsis, ProjectDevelopment,
 } from '../../../types/development'
 import { extractSceneHtml } from './sceneHtmlOps'
-import { sceneActionTexts } from './planPush'
+import { orderedSceneIds, sceneActionTexts } from './planPush'
 import { SceneTextEditor } from './SceneDetailModal'
 import { findCharDuplicates, norm, type DupPair } from './charMerge'
 import { mergeImportedNames } from './devImport'
@@ -68,6 +68,8 @@ interface DevelopmentViewProps {
   onPushPlanScene?: (episode: number | null, itemId: string) => void
   onUpdatePlanScene?: (episode: number | null, itemId: string) => void
   onLinkPlanScene?: (episode: number | null, itemId: string, sceneId: string | null) => void
+  /** T-355/P1: ручная синхронизация порядка сцен сценария с планом */
+  onPlanOrderSync?: (episode: number | null) => void
 }
 
 const uid = () => `dev-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`
@@ -103,7 +105,7 @@ function DevSubTab({ active, onClick, icon, label, color, panelBg, border }: {
   )
 }
 
-function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development, onDevelopmentChange, onSceneClick, contentsByEpisode = {}, scriptFormat = 'russian', onSaveSceneHtml, onMergeCharacters, onMergeLocations, onRenameCharacter, onRenameLocation, onDeleteCharacter, onDeleteLocation, onPushPlanScene, onUpdatePlanScene, onLinkPlanScene }: DevelopmentViewProps) {
+function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development, onDevelopmentChange, onSceneClick, contentsByEpisode = {}, scriptFormat = 'russian', onSaveSceneHtml, onMergeCharacters, onMergeLocations, onRenameCharacter, onRenameLocation, onDeleteCharacter, onDeleteLocation, onPushPlanScene, onUpdatePlanScene, onLinkPlanScene, onPlanOrderSync }: DevelopmentViewProps) {
   const [tab, setTab] = useState<'chars' | 'locs' | 'synopsis' | 'episodes' | 'plan'>('chars')
   const [editChar, setEditChar] = useState<DevCharacter | 'new' | null>(null)
   const [selectedEpisode, setSelectedEpisode] = useState<number | null>(null)
@@ -836,6 +838,7 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
                   onPlanScenePush={onPushPlanScene}
                   onPlanSceneUpdate={onUpdatePlanScene}
                   onPlanSceneLink={onLinkPlanScene}
+                  onPlanOrderSync={onPlanOrderSync}
                   onSceneClick={onSceneClick}
                   contentsByEpisode={contentsByEpisode}
                   characters={dev.characters}
@@ -858,7 +861,11 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
               </p>
               <PlanSceneList
                 plan={dev.scenePlan ?? []}
-                onPlanChange={(p) => setDev({ scenePlan: p.length ? p : undefined })}
+                onPlanChange={(p) => {
+                  // храним как есть — чистка пустых пунктов по blur (см. PlanSceneList),
+                  // иначе свежедобавленный пустой пункт тут же исчезал бы
+                  setDev({ scenePlan: p.length ? p : undefined })
+                }}
                 episode={null}
                 scenes={scenes}
                 isDark={isDark}
@@ -869,6 +876,7 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
                 onPushPlanScene={onPushPlanScene}
                 onUpdatePlanScene={onUpdatePlanScene}
                 onLinkPlanScene={onLinkPlanScene}
+                onSyncOrder={onPlanOrderSync}
                 onSceneClick={onSceneClick}
                 contentsByEpisode={contentsByEpisode}
                 characters={dev.characters}
@@ -2065,9 +2073,22 @@ const PLAN_KIND_META: Record<string, { l: string; c: string }> = {
   note: { l: 'заметка', c: '#9ca3af' },
 }
 
+/** T-355/P1: имя встречается в токенах текста? Имена ≥5 букв — по основе
+ *  (отсекаем окончание: «ЕЛЕНУ»→«ЕЛЕНА»), короткие — только точно
+ *  («МАРК» не должен ловить «марка» из «КВАРТИРА МАРКА»). */
+function planNameHit(tokens: string[], name: string): boolean {
+  return name.trim().toLowerCase().split(/[\s.]+/).filter((w) => w.length >= 3).some((w) => {
+    if (w.length >= 5) {
+      const stem = w.slice(0, -1)
+      return tokens.some((t) => t.startsWith(stem))
+    }
+    return tokens.includes(w)
+  })
+}
+
 function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, textPrimary, textSecondary, fieldBg,
   contentsByEpisode, characters = [], locations = [],
-  onPushPlanScene, onUpdatePlanScene, onLinkPlanScene, onSceneClick }: {
+  onPushPlanScene, onUpdatePlanScene, onLinkPlanScene, onSyncOrder, onSceneClick }: {
   plan: DevPlannedScene[]
   onPlanChange: (p: DevPlannedScene[]) => void
   /** null = план фильма */
@@ -2086,6 +2107,7 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
   onPushPlanScene?: (episode: number | null, itemId: string) => void
   onUpdatePlanScene?: (episode: number | null, itemId: string) => void
   onLinkPlanScene?: (episode: number | null, itemId: string, sceneId: string | null) => void
+  onSyncOrder?: (episode: number | null) => void
   onSceneClick?: (sceneId: string) => void
 }) {
   const linkedIds = new Set(plan.map((p) => p.sceneId).filter(Boolean))
@@ -2106,25 +2128,68 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
     return m
   }, [contentsByEpisode])
 
+  // T-355/P1: порядок связанных сцен в документе vs порядок в плане.
+  // Расходятся → сцены переставляли вручную в навигаторе — предлагаем синхронизацию.
+  const orderDiverged = useMemo(() => {
+    if (!onSyncOrder) return false
+    const html = episode != null ? contentsByEpisode?.[episode] : contentsByEpisode?.[1]
+    if (!html) return false
+    const docIds = orderedSceneIds(html)
+    if (docIds.length < 2) return false
+    const linked = new Set(plan.map((p) => p.sceneId).filter(Boolean) as string[])
+    const docLinked = docIds.filter((id) => linked.has(id))
+    const planLinked = plan.filter((p) => p.sceneId && docIds.includes(p.sceneId)).map((p) => p.sceneId!)
+    return docLinked.length > 1 && docLinked.join('|') !== planLinked.join('|')
+  }, [onSyncOrder, episode, contentsByEpisode, plan])
+
   const sceneItems = plan.filter((p) => (p.kind ?? 'scene') === 'scene' && p.text.trim())
   const inScript = sceneItems.filter((p) => p.sceneId).length
 
+  // T-355/P2: покрытие тегов — персонажи/локации, которых нет ни в тегах,
+  // ни в тексте пунктов плана (дыры в арках до начала письма).
+  const coverageMiss = useMemo(() => {
+    if (plan.length === 0) return { chars: [] as string[], locs: [] as string[] }
+    const tokens = plan.map((p) => `${p.text} ${p.note ?? ''}`).join(' ').toLowerCase()
+      .split(/[^а-яёa-z0-9]+/).filter(Boolean)
+    const taggedChars = new Set(plan.flatMap((p) => p.charTags ?? []))
+    const taggedLocs = new Set(plan.map((p) => p.locTag).filter((x): x is string => !!x))
+    const miss = (list: { id: string; name?: string }[], tagged: Set<string>) =>
+      list.filter((e) => e.name?.trim() && !tagged.has(e.id) && !planNameHit(tokens, e.name)).map((e) => e.name!.trim())
+    return { chars: miss(characters, taggedChars), locs: miss(locations, taggedLocs) }
+  }, [plan, characters, locations])
+
+  // T-355/P1: иерархия — sequence открывает группу (вложенные пункты с отступом
+  // до следующей sequence/act), act — граница верхнего уровня.
+  const indents = useMemo(() => {
+    const res: number[] = []
+    let lvl = 0
+    for (const p of plan) {
+      const k = p.kind ?? 'scene'
+      if (k === 'act') { lvl = 0; res.push(0) }
+      else if (k === 'sequence') { lvl = 1; res.push(0) }
+      else res.push(lvl)
+    }
+    return res
+  }, [plan])
+
   const charName = (id: string) => characters.find((c) => c.id === id)?.name ?? '?'
   const locName = (id?: string) => id ? (locations.find((l) => l.id === id)?.name ?? '?') : ''
-  // T-355: автоподсказка тегов — имена персонажей/локаций из текста, ещё не привязанные
+  // T-355: автоподсказка тегов — имена персонажей/локаций из текста, ещё не привязанные.
+  // T-355/P1: матч по основе слова — «ЕЛЕНУ» находит «ЕЛЕНА» (имена ≥5 букв,
+  // отсекаем последнее окончание); короткие имена — только точное совпадение,
+  // иначе «МАРК» ловил бы «марка» из «КВАРТИРА МАРКА».
   const suggestTags = (p: DevPlannedScene) => {
     const tagged = new Set([...(p.charTags ?? []), ...(p.locTag ? [p.locTag] : [])])
-    const text = `${p.text} ${p.note ?? ''}`.toLowerCase()
+    const tokens = `${p.text} ${p.note ?? ''}`.toLowerCase().split(/[^а-яёa-z0-9]+/).filter(Boolean)
+    const nameHit = (name: string) => planNameHit(tokens, name)
     const out: Array<{ id: string; label: string; isLoc: boolean }> = []
     for (const c of characters) {
-      if (tagged.has(c.id) || !c.name?.trim()) continue
-      const words = c.name.trim().split(/\s+/).filter((w) => w.length >= 3)
-      if (words.some((w) => text.includes(w.toLowerCase()))) out.push({ id: c.id, label: c.name, isLoc: false })
+      if (tagged.has(c.id) || !c.name?.trim() || !nameHit(c.name)) continue
+      out.push({ id: c.id, label: c.name, isLoc: false })
     }
     for (const l of locations) {
-      if (tagged.has(l.id) || !l.name?.trim()) continue
-      const words = l.name.trim().split(/[\s.]+/).filter((w) => w.length >= 3)
-      if (words.some((w) => text.includes(w.toLowerCase()))) out.push({ id: l.id, label: l.name, isLoc: true })
+      if (tagged.has(l.id) || !l.name?.trim() || !nameHit(l.name)) continue
+      out.push({ id: l.id, label: l.name, isLoc: true })
     }
     return out.slice(0, 4)
   }
@@ -2139,15 +2204,49 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
   const [dragIdx, setDragIdx] = useState<number | null>(null)
   const [overIdx, setOverIdx] = useState<number | null>(null)
   const moveItem = (from: number, to: number) => {
-    if (from === to || from < 0 || to < 0) return
+    if (from === to || from < 0 || to < 0 || to >= plan.length) return
     const next = [...plan]
     const [it] = next.splice(from, 1)
     next.splice(to, 0, it)
     onPlanChange(next)
   }
 
+  // T-355/P0: чистка пустых пунктов — по blur, не на каждый ввод
+  // (иначе свежедобавленный пустой пункт исчезал бы сразу, а trim на каждый
+  // keystroke съедал бы пробелы в конце строки)
+  const cleanupOnBlur = (itemId: string) => {
+    const p = plan.find((x) => x.id === itemId)
+    if (!p) return
+    const empty = !p.text.trim() && !p.note?.trim() && !p.sceneId
+      && !(p.charTags?.length) && !p.locTag
+    if (empty) {
+      onPlanChange(plan.filter((x) => x.id !== itemId))
+      return
+    }
+    const cleaned = plan.map((x) => x.id === itemId
+      ? { ...x, text: x.text.trim(), note: x.note?.trim() || undefined }
+      : x)
+    if (cleaned.some((x, i) => x !== plan[i])) onPlanChange(cleaned)
+  }
+
   return (
     <div className="space-y-3">
+      {/* T-355/P1: порядок сцен в сценарии разошёлся с планом (ручная перестановка) */}
+      {orderDiverged && onSyncOrder && (
+        <div className="flex items-center justify-between gap-3 rounded-lg px-3 py-2"
+          style={{ background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.3)' }}>
+          <span className="text-[11px]" style={{ color: '#f59e0b' }}>
+            Порядок сцен в сценарии изменён вручную — не совпадает с планом
+          </span>
+          <button
+            onClick={() => onSyncOrder(episode)}
+            className="text-[10px] font-semibold px-2.5 py-1 rounded-lg shrink-0"
+            style={{ background: 'rgba(245,158,11,0.15)', color: '#f59e0b', border: '1px solid rgba(245,158,11,0.4)' }}
+            title="Переставить сцены в сценарии в порядке плана">
+            Применить порядок плана
+          </button>
+        </div>
+      )}
       {/* T-355: ненавязчивый прогресс + batch push */}
       {sceneItems.length > 0 && (
         <div className="flex items-center justify-between">
@@ -2171,12 +2270,20 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
         </div>
       )}
 
+      {/* T-355/P2: покрытие тегов — имена, не упомянутые ни в тегах, ни в тексте плана */}
+      {(coverageMiss.chars.length > 0 || coverageMiss.locs.length > 0) && (
+        <div className="text-[10px] leading-relaxed" style={{ color: textSecondary }}>
+          Не упомянуты в плане:{' '}
+          {[...coverageMiss.chars, ...coverageMiss.locs].map((n) => n.toUpperCase()).join(', ')}
+        </div>
+      )}
+
       {plan.map((p, i) => {
         const kind = p.kind ?? 'scene'
         const isScene = kind === 'scene'
         const scene = p.sceneId ? scenes.find((s) => s.id === p.sceneId) : undefined
         const actionText = p.sceneId ? actionTexts.get(p.sceneId) : undefined
-        const changed = !!p.sceneId && p.pushedText != null && p.text !== p.pushedText
+        const changed = !!p.sceneId && p.pushedText != null && (p.text !== p.pushedText || (p.note ?? '') !== (p.pushedNote ?? ''))
         const rewritten = !!p.sceneId && !!scene && p.pushedText != null && actionText != null && actionText !== p.pushedText.trim()
         const lost = !!p.sceneId && !scene
         const km = PLAN_KIND_META[kind]
@@ -2187,13 +2294,22 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
             onDragOver={(e) => { e.preventDefault(); if (overIdx !== i) setOverIdx(i) }}
             onDrop={(e) => { e.preventDefault(); if (dragIdx != null) moveItem(dragIdx, i); setDragIdx(null); setOverIdx(null) }}
             onDragLeave={() => { if (overIdx === i) setOverIdx(null) }}
+            onKeyDown={(e) => {
+              if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+                e.preventDefault()
+                moveItem(i, e.key === 'ArrowUp' ? i - 1 : i + 1)
+              }
+            }}
             className="flex items-start gap-3 rounded-lg transition-shadow"
-            style={overIdx === i && dragIdx !== i ? { boxShadow: `inset 0 2px 0 ${km.c}` } : undefined}>
+            style={{
+              ...(overIdx === i && dragIdx !== i ? { boxShadow: `inset 0 2px 0 ${km.c}` } : {}),
+              paddingLeft: (indents[i] ?? 0) * 18,
+            }}>
             <button
               draggable
               onDragStart={(e) => { setDragIdx(i); e.dataTransfer.effectAllowed = 'move' }}
               onDragEnd={() => { setDragIdx(null); setOverIdx(null) }}
-              title="Перетащить — порядок плана задаёт порядок сцен в сценарии"
+              title="Перетащить (или Alt+↑/↓) — порядок плана задаёт порядок сцен в сценарии"
               className="pt-3 cursor-grab active:cursor-grabbing shrink-0"
               style={{ color: textSecondary, opacity: dragIdx === i ? 0.4 : 0.7 }}>
               <GripVertical size={12} />
@@ -2209,9 +2325,10 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
               <textarea
                 value={p.text}
                 onChange={(e) => upd(p.id, { text: e.target.value })}
+                onBlur={() => cleanupOnBlur(p.id)}
                 placeholder={isScene ? 'Что происходит в сцене…' : kind === 'sequence' ? 'Название секвенции…' : kind === 'act' ? 'Название акта…' : 'Заметка / референс…'}
                 rows={isScene ? 2 : 1}
-                className={`w-full rounded-lg px-4 py-2.5 text-sm resize-none outline-none leading-relaxed${isScene ? '' : ' italic'}`}
+                className={`w-full rounded-lg px-4 py-2.5 text-sm resize-none outline-none leading-relaxed${isScene ? '' : kind === 'act' ? ' font-semibold' : ' italic'}`}
                 style={{
                   background: isScene ? fieldBg : 'transparent',
                   border: `1px ${isScene ? 'solid' : 'dashed'} ${border}`,
@@ -2357,7 +2474,7 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
 }
 /* ── Модал серии посерийника — «заявка» проекта, пишется до сценария ── */
 /* ── Редактор серии посерийника — панель справа без модального оверлея ── */
-function EpisodeEditor({ ep, stats, isDark, cardBg, border, textPrimary, textSecondary, fieldBg, onSave, planScenes, onPlanScenePush, onPlanSceneUpdate, onPlanSceneLink, onSceneClick, contentsByEpisode, characters, locations }: {
+function EpisodeEditor({ ep, stats, isDark, cardBg, border, textPrimary, textSecondary, fieldBg, onSave, planScenes, onPlanScenePush, onPlanSceneUpdate, onPlanSceneLink, onPlanOrderSync, onSceneClick, contentsByEpisode, characters, locations }: {
   ep: DevEpisode
   stats?: { scenes: number; seconds: number; hasText: boolean }
   isDark: boolean
@@ -2372,6 +2489,7 @@ function EpisodeEditor({ ep, stats, isDark, cardBg, border, textPrimary, textSec
   onPlanScenePush?: (episode: number | null, itemId: string) => void
   onPlanSceneUpdate?: (episode: number | null, itemId: string) => void
   onPlanSceneLink?: (episode: number | null, itemId: string, sceneId: string | null) => void
+  onPlanOrderSync?: (episode: number | null) => void
   onSceneClick?: (sceneId: string) => void
   contentsByEpisode?: Record<number, string>
   characters?: DevCharacter[]
@@ -2462,6 +2580,7 @@ function EpisodeEditor({ ep, stats, isDark, cardBg, border, textPrimary, textSec
         onPushPlanScene={onPlanScenePush ? (_e, id) => handlePush(id) : undefined}
         onUpdatePlanScene={onPlanSceneUpdate ? (_e, id) => handleUpdate(id) : undefined}
         onLinkPlanScene={onPlanSceneLink ? (_e, id, sid) => handleLink(id, sid) : undefined}
+        onSyncOrder={onPlanOrderSync}
         onSceneClick={onSceneClick}
       />
 

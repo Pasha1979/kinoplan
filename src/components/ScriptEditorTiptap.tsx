@@ -3,6 +3,7 @@ import type { Editor } from '@tiptap/react'
 import type { ScriptFormat, TimingSystem } from '../store/scriptStore'
 import type { ProjectType } from '../types/project'
 import { useScriptEditorLogic } from '../hooks/useScriptEditorLogic'
+import type { PlanPromptInfo } from './tiptap/PlanPromptExtension'
 import { MemoizedScriptEditorView } from './ScriptEditorView'
 
 interface ScriptEditorTiptapProps {
@@ -38,6 +39,8 @@ interface ScriptEditorTiptapProps {
   onBookmarkScene?: (sceneId: string | null, sceneNumber: string | null, x: number, y: number) => void
   dialogueCharacter?: string | null
   povCharacter?: string | null
+  /** T-355/P2: sceneId → промпт плана — серая строка под шапкой сцены */
+  planPrompts?: Record<string, PlanPromptInfo>
 }
 
 export default function ScriptEditorTiptap(props: ScriptEditorTiptapProps) {

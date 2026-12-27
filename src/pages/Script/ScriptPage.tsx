@@ -698,6 +698,8 @@ export default function ScriptPage() {
       number: num, type: '', location: '', time: '', pages: 0, cast: [],
       synopsis: item.note?.trim() || undefined,
     }
+    // T-355/P0: undo — слепок dev (план без sceneId) + скрипта до вставки
+    pushUndo({ kind: 'merge', development: ctx.dev, scripts: [{ id: script.id, content, scenes: script.scenes }] })
     updateScript(script.id, { content: patched, scenes: [...(script.scenes ?? []), stub] })
     if (script.id === currentScript?.id && editorInstance && patched !== content) {
       setEditorContentNoHistory(editorInstance, patched)
@@ -706,7 +708,7 @@ export default function ScriptPage() {
       ? { ...p, sceneId, scriptId: script.id, pushedText: item.text, pushedNote: item.note ?? undefined }
       : p))
     showToast(`Сцена ${num} добавлена в сценарий`, 'success')
-  }, [project?.id, ensurePlanScript, project?.type, currentScript?.id, editorInstance, updateScript, showToast])
+  }, [project?.id, ensurePlanScript, project?.type, currentScript?.id, editorInstance, updateScript, showToast, pushUndo])
 
   /** Обновить сцену из изменённого плана: тело сцены = новому text, шапка сохраняется.
    *  Если автор уже переписал тело — только по подтверждению (force). */
@@ -726,10 +728,11 @@ export default function ScriptPage() {
       .map((t) => `<div data-type="scene-action" class="scene-action">${esc(t.trim())}</div>`).join('')
     const patched = replaceSceneBody(script.content, item.sceneId, actionHtml)
     if (!patched) return
-    // note → synopsis: если у сцены synopsis пуст — проставляем из плана
+    // note → synopsis: если synopsis пуст ИЛИ равен старому pushedNote — обновляем
     const note = item.note?.trim()
     const scenesPatch = note
-      ? (script.scenes ?? []).map((sc) => sc.id === item.sceneId && !sc.synopsis ? { ...sc, synopsis: note } : sc)
+      ? (script.scenes ?? []).map((sc) =>
+          sc.id === item.sceneId && (!sc.synopsis || sc.synopsis === item.pushedNote) ? { ...sc, synopsis: note } : sc)
       : undefined
     updateScript(script.id, {
       content: patched,
@@ -759,12 +762,36 @@ export default function ScriptPage() {
     }))
   }, [project?.id, episodeScripts, updateScript])
 
+  // T-355: ядро авто-синка — приводит порядок связанных сцен скрипта к плану.
+  // Возвращает снапшот «до» для undo или null, если менять нечего.
+  const applyPlanSceneOrder = useCallback((episode: number | null, planOrderSceneIds: string[]): { id: string; content?: string; scenes?: Scene[] } | null => {
+    if (!project) return null
+    const isSerial = project.type === 'serial'
+    const script = episode != null && isSerial
+      ? useScriptStore.getState().scripts.find((s) => s.projectId === project.id && s.episodeNumber === episode)
+      : useScriptStore.getState().scripts.find((s) => s.projectId === project.id && s.episodeNumber == null)
+        ?? useScriptStore.getState().scripts.find((s) => s.projectId === project.id)
+    if (!script?.content) return null
+    const reordered = reorderScenesByPlan(script.content, planOrderSceneIds)
+    if (!reordered || reordered === script.content) return null
+    // шапки хранят номер текстом — после перестановки перенумеровываем,
+    // scenes[] приводим к новому порядку (номер + order)
+    const patched = renumberHeaders(reordered, script.episodeNumber ?? 1, isSerial)
+    const ids = orderedSceneIds(patched)
+    const byId = new Map((script.scenes ?? []).map((s) => [s.id, s]))
+    const ordered = ids.map((id) => byId.get(id)).filter((s): s is Scene => !!s)
+    const rest = (script.scenes ?? []).filter((s) => !ids.includes(s.id))
+    const snap = { id: script.id, content: script.content, scenes: script.scenes }
+    updateScript(script.id, { content: patched, scenes: renumberScenesArr([...ordered, ...rest], script.episodeNumber ?? 1, isSerial) })
+    if (script.id === currentScript?.id && editorInstance) setEditorContentNoHistory(editorInstance, patched)
+    return snap
+  }, [project, currentScript?.id, editorInstance, updateScript])
+
   // T-355: «план = источник порядка» — если в development изменился порядок
   // связанных сцен плана, переставляем блоки сцен в HTML сценария авто-синхронно.
   const syncPlanSceneOrder = useCallback((oldDev: ProjectDevelopment | undefined, newDev: ProjectDevelopment) => {
-    if (!project) return
+    if (!project || !oldDev) return
     const isSerial = project.type === 'serial'
-    const store = useScriptStore.getState()
     const orderOf = (plan?: DevPlannedScene[]) => (plan ?? []).filter((p) => p.sceneId).map((p) => p.sceneId!)
     const plans: Array<{ episode: number | null; oldOrder: string[]; newOrder: string[] }> = isSerial
       ? (newDev.episodes ?? []).map((e) => ({
@@ -773,27 +800,30 @@ export default function ScriptPage() {
           newOrder: orderOf(e.scenePlan),
         }))
       : [{ episode: null, oldOrder: orderOf(oldDev?.scenePlan), newOrder: orderOf(newDev.scenePlan) }]
+    const snaps: Array<{ id: string; content?: string; scenes?: Scene[] }> = []
     for (const { episode, oldOrder, newOrder } of plans) {
       // дешёвый отсев: порядок связей не менялся — HTML не трогаем
       if (newOrder.length < 2 || oldOrder.join('|') === newOrder.join('|')) continue
-      const script = episode != null && isSerial
-        ? store.scripts.find((s) => s.projectId === project.id && s.episodeNumber === episode)
-        : store.scripts.find((s) => s.projectId === project.id && s.episodeNumber == null)
-          ?? store.scripts.find((s) => s.projectId === project.id)
-      if (!script?.content) continue
-      const reordered = reorderScenesByPlan(script.content, newOrder)
-      if (!reordered || reordered === script.content) continue
-      // шапки хранят номер текстом — после перестановки перенумеровываем,
-      // scenes[] приводим к новому порядку (номер + order)
-      const patched = renumberHeaders(reordered, script.episodeNumber ?? 1, isSerial)
-      const ids = orderedSceneIds(patched)
-      const byId = new Map((script.scenes ?? []).map((s) => [s.id, s]))
-      const ordered = ids.map((id) => byId.get(id)).filter((s): s is Scene => !!s)
-      const rest = (script.scenes ?? []).filter((s) => !ids.includes(s.id))
-      updateScript(script.id, { content: patched, scenes: renumberScenesArr([...ordered, ...rest], script.episodeNumber ?? 1, isSerial) })
-      if (script.id === currentScript?.id && editorInstance) setEditorContentNoHistory(editorInstance, patched)
+      const snap = applyPlanSceneOrder(episode, newOrder)
+      if (snap) snaps.push(snap)
     }
-  }, [project, currentScript?.id, editorInstance, updateScript])
+    // T-355/P0: undo — один merge-слепок (development «до» + затронутые скрипты)
+    if (snaps.length) {
+      pushUndo({ kind: 'merge', development: oldDev, scripts: snaps })
+    }
+  }, [project, applyPlanSceneOrder, pushUndo])
+
+  // T-355/P1: ручная синхронизация — сцены в сценарии переставлены мимо плана,
+  // возвращаем порядок плана по кнопке из списка.
+  const handleApplyPlanOrder = useCallback((episode: number | null) => {
+    const ctx = getPlanContext(project?.id, episode)
+    if (!ctx) return
+    const order = ctx.plan.filter((p) => p.sceneId).map((p) => p.sceneId!)
+    if (order.length < 2) return
+    const snap = applyPlanSceneOrder(episode, order)
+    if (snap) pushUndo({ kind: 'merge', development: project?.development, scripts: [snap] })
+    showToast('Порядок сцен приведён к плану', 'success')
+  }, [project?.id, project?.development, applyPlanSceneOrder, pushUndo, showToast])
 
   // T-354: данные панели «План» в редакторе — серия из development.episodes,
   // фильм — development.scenePlan. Статусы совпадают с DevelopmentView.
@@ -815,6 +845,21 @@ export default function ScriptPage() {
     const html = planDock.epNum != null ? contentByEp[planDock.epNum] : currentScript?.content
     return html ? sceneActionTexts(html) : new Map<string, string>()
   }, [planDock, contentByEp, currentScript?.content])
+
+  // T-355/P2: sceneId → промпт плана для строки-подсказки внутри сцены
+  const planPrompts = useMemo(() => {
+    if (!planDock) return undefined
+    const m: Record<string, { text: string; note?: string; changed?: boolean }> = {}
+    for (const p of planDock.items) {
+      if ((p.kind ?? 'scene') !== 'scene' || !p.sceneId || !p.text.trim()) continue
+      m[p.sceneId] = {
+        text: p.text,
+        note: p.note,
+        changed: p.pushedText != null && (p.text !== p.pushedText || (p.note ?? '') !== (p.pushedNote ?? '')),
+      }
+    }
+    return Object.keys(m).length ? m : undefined
+  }, [planDock])
 
   // T-355: точечная правка пункта плана из док-панели (без полного onDevelopmentChange)
   const patchPlanItem = useCallback((episode: number | null, itemId: string, patch: Partial<DevPlannedScene>) => {
@@ -1546,6 +1591,7 @@ export default function ScriptPage() {
             onPushPlanScene={handlePushPlanScene}
             onUpdatePlanScene={handleUpdatePlanScene}
             onLinkPlanScene={handleLinkPlanScene}
+            onPlanOrderSync={handleApplyPlanOrder}
           />
         ) : activeTab === 'breakdown' ? (
           <ScriptBreakdown
@@ -1677,6 +1723,7 @@ export default function ScriptPage() {
                   onEditorReady={setEditorInstance}
                   dialogueCharacter={dialogueMode.activeCharacter}
                   povCharacter={dialogueMode.povMode ? dialogueMode.activeCharacter : null}
+                  planPrompts={planPrompts}
                 />
                 )}
               </div>
@@ -1870,9 +1917,10 @@ export default function ScriptPage() {
                         const scene = p.sceneId ? planDock.epScenes.find((s) => s.id === p.sceneId) : undefined
                         const actionText = p.sceneId ? planDockActionTexts.get(p.sceneId) : undefined
                         const lost = !!p.sceneId && !scene
-                        const changed = !!p.sceneId && p.pushedText != null && p.text !== p.pushedText
+                        const changed = !!p.sceneId && p.pushedText != null && (p.text !== p.pushedText || (p.note ?? '') !== (p.pushedNote ?? ''))
                         const rewritten = !!p.sceneId && !!scene && p.pushedText != null && actionText != null && actionText !== p.pushedText.trim()
-                        const st = lost ? { l: '✕', c: '#ef4444', label: 'потеряна' }
+                        const st = !isScene ? null
+                          : lost ? { l: '✕', c: '#ef4444', label: 'потеряна' }
                           : !p.sceneId ? { l: '○', c: textSecondary, label: 'в плане' }
                           : changed ? { l: '⚠', c: '#f59e0b', label: 'план изменился' }
                           : { l: '✓', c: '#34d399', label: 'в сценарии' }
@@ -1897,7 +1945,9 @@ export default function ScriptPage() {
                                 <span className="flex-1 text-[11px] leading-snug" style={{ color: textPrimary }}>
                                   {p.text || <span style={{ color: textSecondary }}>пустой пункт…</span>}
                                 </span>
-                                <span className="text-[10px] font-bold shrink-0 pt-0.5" style={{ color: st.c }} title={st.label}>{st.l}</span>
+                                {st && (
+                                  <span className="text-[10px] font-bold shrink-0 pt-0.5" style={{ color: st.c }} title={st.label}>{st.l}</span>
+                                )}
                               </div>
                             </button>
                             {expanded && (
