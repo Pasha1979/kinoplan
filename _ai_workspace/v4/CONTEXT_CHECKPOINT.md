@@ -1,4 +1,4 @@
-# CONTEXT_CHECKPOINT (автоген) · 2026-12-27 00:02 · `main` · 27506a2 feat(dev): T-355 — план сцен 2.0: типы пун
+# CONTEXT_CHECKPOINT (автоген) · 2026-12-27 00:06 · `main` · ba2fa71 fix(ui): убран React-варнинг «border + bor
 > Страховка внутри сессии. Перед ответвлением/сменой модуля/потерей нити: npm run brain:checkpoint
 
 ## Текущая задача

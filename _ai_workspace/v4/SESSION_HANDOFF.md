@@ -1,10 +1,10 @@
-# HANDOFF (автоген) · 2026-12-27 · `main` · 247ea94 chore(brain): синхронизация handoff после 
+# HANDOFF (автоген) · 2026-12-27 · `main` · ba2fa71 fix(ui): убран React-варнинг «border + bor
 
 Сделано:
+- ba2fa71 fix(ui): убран React-варнинг «border + borderBottom»
 - 247ea94 chore(brain): синхронизация handoff после T-355
 - 27506a2 feat(dev): T-355 — план сцен 2.0: типы пунктов, теги
 - ef12839 fix(dev): T-354 — валидная шапка-заглушка для сцен и
-- 535d442 feat(dev): T-354 — план сцен Разработки связан с реа
 
 Дальше:
 1. Data-integrity: мой мёртвый cleanup + scriptId live-путь
