@@ -1,4 +1,4 @@
-# CONTEXT_CHECKPOINT (автоген) · 2026-12-27 00:06 · `main` · ba2fa71 fix(ui): убран React-варнинг «border + bor
+# CONTEXT_CHECKPOINT (автоген) · 2026-12-27 01:15 · `main` · 1156eff feat(dev): T-355 P0–P2 — полировка «Плана 
 > Страховка внутри сессии. Перед ответвлением/сменой модуля/потерей нити: npm run brain:checkpoint
 
 ## Текущая задача
