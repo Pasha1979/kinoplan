@@ -120,8 +120,13 @@ export type DevEpisodeStatus = 'idea' | 'planned' | 'drafting' | 'done'
  *  T-354: связь с реальной сценей сценария (sceneId = UUID sceneHeader). */
 export interface DevPlannedScene {
   id: string
+  /** T-355: тип пункта — scene (пушится) / sequence (разделитель) / act (граница акта) / note (референс). undefined = 'scene' */
+  kind?: 'scene' | 'sequence' | 'act' | 'note'
   text: string
   note?: string
+  /** T-355: теги — id персонажей (dev.characters) и локаций (dev.locations) */
+  charTags?: string[]
+  locTag?: string
   /** UUID реальной сцены в Script.scenes — проставляется при пуше или ручной привязке */
   sceneId?: string
   /** id Script'а-владельца сцены (для серий — script с episodeNumber) */

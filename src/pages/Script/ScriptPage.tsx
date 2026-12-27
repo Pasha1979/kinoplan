@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useScriptPageLogic } from './useScriptPageLogic'
 import { useScriptStore, type TitlePage, type Script } from '../../store/scriptStore'
 import type { DevPlannedScene, ProjectDevelopment } from '../../types/development'
-import { buildPlanSceneHtml, insertHtmlBeforeHeader, nextSceneNumber, planInsertIndex, replaceSceneBody, sceneActionText } from './components/planPush'
+import { buildPlanSceneHtml, insertHtmlBeforeHeader, nextSceneNumber, orderedSceneIds, planInsertIndex, replaceSceneBody, reorderScenesByPlan, sceneActionText, sceneActionTexts } from './components/planPush'
 import { useNormalizedProjectStore } from '../../store/useProjectStore'
 import ScriptEmptyState from './components/ScriptEmptyState'
 import ScriptHeader from './components/ScriptHeader'
@@ -93,12 +93,13 @@ function getPlanContext(projectId: string | undefined, episode: number | null) {
     useNormalizedProjectStore.getState().updateProject(projectId, { development: { ...dev, ...patch } })
   if (episode == null) {
     const plan = dev.scenePlan ?? []
-    return { plan, setPlan: (p: DevPlannedScene[]) => setDev({ scenePlan: p.length ? p : undefined }) }
+    return { dev, plan, setPlan: (p: DevPlannedScene[]) => setDev({ scenePlan: p.length ? p : undefined }) }
   }
   const ep = dev.episodes?.find((e) => e.number === episode)
   if (!ep) return null
   const plan = ep.scenePlan ?? []
   return {
+    dev,
     plan,
     setPlan: (p: DevPlannedScene[]) => setDev({
       episodes: (dev.episodes ?? []).map((e) => e.number === episode ? { ...e, scenePlan: p.length ? p : undefined } : e),
@@ -201,6 +202,7 @@ export default function ScriptPage() {
   const [navCtxMenu, setNavCtxMenu] = useState<{ sceneId: string; x: number; y: number } | null>(null)
   // T-354: правая панель «План серии/фильма» в редакторе (свёрнута по умолчанию)
   const [planDockOpen, setPlanDockOpen] = useState(false)
+  const [planDockExpanded, setPlanDockExpanded] = useState<string | null>(null)
   // T-314: серийность из типа проекта для операций со сценами в навигаторе
   const sceneOpsCtxNav = { isSerial: project?.type === 'serial', episode: currentScript?.episodeNumber ?? currentSeries }
   // I-150: ввод имени закладки
@@ -683,7 +685,9 @@ export default function ScriptPage() {
     const content = script.content || ''
     const sceneId = crypto.randomUUID()
     const num = nextSceneNumber(content, episode, !!isSerial)
-    const html = buildPlanSceneHtml({ sceneId, number: num, isSerial: !!isSerial, episode, text: item.text })
+    // T-355: локация из тега плана → в шапку вместо заглушки «ЛОКАЦИЯ»
+    const locName = item.locTag ? (ctx.dev.locations ?? []).find((l) => l.id === item.locTag)?.name : undefined
+    const html = buildPlanSceneHtml({ sceneId, number: num, isSerial: !!isSerial, episode, text: item.text, location: locName })
     const at = planInsertIndex(content, ctx.plan, itemId)
     const patched = insertHtmlBeforeHeader(content, html, at)
     // T-354: note → scene.synopsis. Сцена ещё не распарсена — кладём stub-запись
@@ -755,6 +759,42 @@ export default function ScriptPage() {
     }))
   }, [project?.id, episodeScripts, updateScript])
 
+  // T-355: «план = источник порядка» — если в development изменился порядок
+  // связанных сцен плана, переставляем блоки сцен в HTML сценария авто-синхронно.
+  const syncPlanSceneOrder = useCallback((oldDev: ProjectDevelopment | undefined, newDev: ProjectDevelopment) => {
+    if (!project) return
+    const isSerial = project.type === 'serial'
+    const store = useScriptStore.getState()
+    const orderOf = (plan?: DevPlannedScene[]) => (plan ?? []).filter((p) => p.sceneId).map((p) => p.sceneId!)
+    const plans: Array<{ episode: number | null; oldOrder: string[]; newOrder: string[] }> = isSerial
+      ? (newDev.episodes ?? []).map((e) => ({
+          episode: e.number,
+          oldOrder: orderOf(oldDev?.episodes?.find((x) => x.number === e.number)?.scenePlan),
+          newOrder: orderOf(e.scenePlan),
+        }))
+      : [{ episode: null, oldOrder: orderOf(oldDev?.scenePlan), newOrder: orderOf(newDev.scenePlan) }]
+    for (const { episode, oldOrder, newOrder } of plans) {
+      // дешёвый отсев: порядок связей не менялся — HTML не трогаем
+      if (newOrder.length < 2 || oldOrder.join('|') === newOrder.join('|')) continue
+      const script = episode != null && isSerial
+        ? store.scripts.find((s) => s.projectId === project.id && s.episodeNumber === episode)
+        : store.scripts.find((s) => s.projectId === project.id && s.episodeNumber == null)
+          ?? store.scripts.find((s) => s.projectId === project.id)
+      if (!script?.content) continue
+      const reordered = reorderScenesByPlan(script.content, newOrder)
+      if (!reordered || reordered === script.content) continue
+      // шапки хранят номер текстом — после перестановки перенумеровываем,
+      // scenes[] приводим к новому порядку (номер + order)
+      const patched = renumberHeaders(reordered, script.episodeNumber ?? 1, isSerial)
+      const ids = orderedSceneIds(patched)
+      const byId = new Map((script.scenes ?? []).map((s) => [s.id, s]))
+      const ordered = ids.map((id) => byId.get(id)).filter((s): s is Scene => !!s)
+      const rest = (script.scenes ?? []).filter((s) => !ids.includes(s.id))
+      updateScript(script.id, { content: patched, scenes: renumberScenesArr([...ordered, ...rest], script.episodeNumber ?? 1, isSerial) })
+      if (script.id === currentScript?.id && editorInstance) setEditorContentNoHistory(editorInstance, patched)
+    }
+  }, [project, currentScript?.id, editorInstance, updateScript])
+
   // T-354: данные панели «План» в редакторе — серия из development.episodes,
   // фильм — development.scenePlan. Статусы совпадают с DevelopmentView.
   const planDock = useMemo(() => {
@@ -768,6 +808,20 @@ export default function ScriptPage() {
     const epScenes = isSerial ? allScenes.filter((s) => s._episode === currentSeries) : allScenes
     return { isSerial, epNum: isSerial ? currentSeries : null, items, epScenes }
   }, [project?.development, project?.type, currentSeries, allScenes])
+
+  // T-355: action-тексты сцен эпизода дока — детект «сцена переписана после пуша»
+  const planDockActionTexts = useMemo(() => {
+    if (!planDock) return new Map<string, string>()
+    const html = planDock.epNum != null ? contentByEp[planDock.epNum] : currentScript?.content
+    return html ? sceneActionTexts(html) : new Map<string, string>()
+  }, [planDock, contentByEp, currentScript?.content])
+
+  // T-355: точечная правка пункта плана из док-панели (без полного onDevelopmentChange)
+  const patchPlanItem = useCallback((episode: number | null, itemId: string, patch: Partial<DevPlannedScene>) => {
+    const ctx = getPlanContext(project?.id, episode)
+    if (!ctx) return
+    ctx.setPlan(ctx.plan.map((p) => (p.id === itemId ? { ...p, ...patch } : p)))
+  }, [project?.id])
 
   // Переименование объекта библии через ПКМ: имя меняется в тексте всех серий
   // и полях сцен — как merge, но объект сохраняет id и метаданные.
@@ -1485,6 +1539,7 @@ export default function ScriptPage() {
             onDeleteLocation={handleDeleteLocation}
             onDevelopmentChange={(dev) => {
               if (project?.id) {
+                syncPlanSceneOrder(project.development, dev)
                 useNormalizedProjectStore.getState().updateProject(project.id, { development: dev })
               }
             }}
@@ -1808,30 +1863,126 @@ export default function ScriptPage() {
                     </div>
                     <div className="flex-1 overflow-y-auto p-2 space-y-1">
                       {planDock.items.map((p, i) => {
+                        const kind = p.kind ?? 'scene'
+                        const isScene = kind === 'scene'
                         const scene = p.sceneId ? planDock.epScenes.find((s) => s.id === p.sceneId) : undefined
+                        const actionText = p.sceneId ? planDockActionTexts.get(p.sceneId) : undefined
+                        const lost = !!p.sceneId && !scene
                         const changed = !!p.sceneId && p.pushedText != null && p.text !== p.pushedText
-                        const st = !p.sceneId ? { l: '○', c: textSecondary }
-                          : changed ? { l: '⚠', c: '#f59e0b' } : { l: '✓', c: '#34d399' }
+                        const rewritten = !!p.sceneId && !!scene && p.pushedText != null && actionText != null && actionText !== p.pushedText.trim()
+                        const st = lost ? { l: '✕', c: '#ef4444', label: 'потеряна' }
+                          : !p.sceneId ? { l: '○', c: textSecondary, label: 'в плане' }
+                          : changed ? { l: '⚠', c: '#f59e0b', label: 'план изменился' }
+                          : { l: '✓', c: '#34d399', label: 'в сценарии' }
+                        const expanded = planDockExpanded === p.id
+                        const charName = (id: string) => project?.development?.characters.find((c) => c.id === id)?.name ?? '?'
+                        const locName = (id?: string) => id ? project?.development?.locations.find((l) => l.id === id)?.name ?? '?' : ''
+                        const kindLabel = kind === 'sequence' ? 'секвенция' : kind === 'act' ? 'акт' : kind === 'note' ? 'заметка' : ''
                         return (
-                          <button
-                            key={p.id}
-                            disabled={!scene}
-                            onClick={() => scene && handleSceneClickRouted(scene.id)}
-                            className="w-full text-left rounded-lg px-2.5 py-2 transition-colors hover:bg-white/5 disabled:cursor-default"
-                            style={{ opacity: scene ? 1 : 0.75 }}
-                            title={scene ? 'Перейти к сцене' : 'Сцена ещё не создана в сценарии'}
-                          >
-                            <div className="flex items-start gap-2">
-                              <span className="text-[10px] font-bold shrink-0 pt-0.5 w-4" style={{ color: textSecondary }}>{i + 1}</span>
-                              <span className="flex-1 text-[11px] leading-snug line-clamp-2" style={{ color: textPrimary }}>
-                                {p.text || <span style={{ color: textSecondary }}>пустая сцена…</span>}
-                              </span>
-                              <span className="text-[10px] font-bold shrink-0 pt-0.5" style={{ color: st.c }}>{st.l}</span>
-                            </div>
-                            {scene && (
-                              <div className="text-[9px] mt-0.5 ml-6" style={{ color: '#818cf8' }}>→ сцена {scene.number}</div>
+                          <div key={p.id} className="rounded-lg transition-colors"
+                            style={{ background: expanded ? (isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.04)') : 'transparent' }}>
+                            <button
+                              onClick={() => setPlanDockExpanded(expanded ? null : p.id)}
+                              className="w-full text-left rounded-lg px-2.5 py-2 hover:bg-white/5"
+                              title={expanded ? 'Свернуть' : 'Развернуть детали'}
+                            >
+                              <div className="flex items-start gap-2">
+                                <span className="text-[10px] font-bold shrink-0 pt-0.5 w-4" style={{ color: textSecondary }}>{i + 1}</span>
+                                {kindLabel && (
+                                  <span className="text-[8px] font-bold uppercase tracking-wider px-1 py-0.5 rounded shrink-0 mt-0.5"
+                                    style={{ background: 'rgba(129,140,248,0.12)', color: '#818cf8' }}>{kindLabel}</span>
+                                )}
+                                <span className="flex-1 text-[11px] leading-snug" style={{ color: textPrimary }}>
+                                  {p.text || <span style={{ color: textSecondary }}>пустой пункт…</span>}
+                                </span>
+                                <span className="text-[10px] font-bold shrink-0 pt-0.5" style={{ color: st.c }} title={st.label}>{st.l}</span>
+                              </div>
+                            </button>
+                            {expanded && (
+                              <div className="px-2.5 pb-2.5 pt-1 space-y-2">
+                                <textarea
+                                  value={p.text}
+                                  onChange={(e) => patchPlanItem(planDock.epNum, p.id, { text: e.target.value })}
+                                  placeholder={isScene ? 'Что происходит в сцене…' : 'Описание пункта…'}
+                                  rows={Math.min(4, Math.max(2, p.text.split('\n').length + 1))}
+                                  className="w-full rounded-md px-2 py-1.5 text-[11px] resize-y outline-none"
+                                  style={{ background: isDark ? 'rgba(255,255,255,0.04)' : '#fff', border: `1px solid ${isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)'}`, color: textPrimary }} />
+                                {isScene && (
+                                  <textarea
+                                    value={p.note ?? ''}
+                                    onChange={(e) => patchPlanItem(planDock.epNum, p.id, { note: e.target.value || undefined })}
+                                    placeholder="Зачем сцена / её значимость…"
+                                    rows={2}
+                                    className="w-full rounded-md px-2 py-1.5 text-[11px] resize-y outline-none italic"
+                                    style={{ background: 'transparent', border: `1px dashed ${isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.12)'}`, color: textSecondary }} />
+                                )}
+                                {(p.charTags?.length || p.locTag) ? (
+                                  <div className="flex items-center gap-1 flex-wrap">
+                                    {(p.charTags ?? []).map((id) => (
+                                      <span key={id} className="text-[9px] font-semibold px-1.5 py-0.5 rounded-full"
+                                        style={{ background: 'rgba(129,140,248,0.12)', color: '#818cf8' }}>{charName(id)}</span>
+                                    ))}
+                                    {p.locTag && (
+                                      <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded-full"
+                                        style={{ background: 'rgba(52,211,153,0.1)', color: '#34d399' }}>📍 {locName(p.locTag)}</span>
+                                    )}
+                                  </div>
+                                ) : null}
+                                {isScene && (
+                                  <div className="flex items-center gap-1.5 flex-wrap">
+                                    {rewritten && (
+                                      <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded-full"
+                                        style={{ background: 'rgba(129,140,248,0.1)', color: '#818cf8', border: '1px solid rgba(129,140,248,0.3)' }}>
+                                        текст изменён
+                                      </span>
+                                    )}
+                                    {scene && (
+                                      <button
+                                        onClick={() => handleSceneClickRouted(scene.id)}
+                                        className="text-[9px] font-semibold px-1.5 py-0.5 rounded-full hover:brightness-125"
+                                        style={{ background: 'rgba(129,140,248,0.12)', color: '#818cf8', border: '1px solid rgba(129,140,248,0.3)' }}>
+                                        → сцена {scene.number}
+                                      </button>
+                                    )}
+                                    {!p.sceneId && (
+                                      <button
+                                        onClick={() => handlePushPlanScene(planDock.epNum, p.id)}
+                                        disabled={!p.text.trim()}
+                                        className="text-[9px] font-semibold px-2 py-1 rounded-md disabled:opacity-40"
+                                        style={{ background: 'rgba(52,211,153,0.12)', color: '#34d399', border: '1px solid rgba(52,211,153,0.35)' }}>
+                                        В сценарий
+                                      </button>
+                                    )}
+                                    {changed && (
+                                      <button
+                                        onClick={() => handleUpdatePlanScene(planDock.epNum, p.id)}
+                                        className="text-[9px] font-semibold px-2 py-1 rounded-md"
+                                        style={{ background: 'rgba(245,158,11,0.12)', color: '#f59e0b', border: '1px solid rgba(245,158,11,0.35)' }}>
+                                        Обновить сцену
+                                      </button>
+                                    )}
+                                    {lost && (
+                                      <>
+                                        <button
+                                          onClick={() => handlePushPlanScene(planDock.epNum, p.id)}
+                                          disabled={!p.text.trim()}
+                                          className="text-[9px] font-semibold px-2 py-1 rounded-md disabled:opacity-40"
+                                          style={{ background: 'rgba(239,68,68,0.1)', color: '#ef4444', border: '1px solid rgba(239,68,68,0.35)' }}>
+                                          Пересоздать
+                                        </button>
+                                        <button
+                                          onClick={() => handleLinkPlanScene(planDock.epNum, p.id, null)}
+                                          className="text-[9px] font-semibold px-2 py-1 rounded-md"
+                                          style={{ background: 'rgba(156,163,175,0.1)', color: textSecondary, border: `1px solid ${isDark ? 'rgba(255,255,255,0.15)' : 'rgba(0,0,0,0.15)'}` }}>
+                                          Отвязать
+                                        </button>
+                                      </>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
                             )}
-                          </button>
+                          </div>
                         )
                       })}
                     </div>

@@ -85,14 +85,59 @@ export function buildPlanSceneHtml(opts: {
   isSerial: boolean
   episode: number | null
   text: string
+  /** T-355: локация из тега плана — вместо заглушки «ЛОКАЦИЯ» */
+  location?: string
 }): string {
-  const { sceneId, number, isSerial, episode, text } = opts
+  const { sceneId, number, isSerial, episode, text, location } = opts
   const num = isSerial && episode && !number.includes('-') ? `${episode}-${number}` : number
   const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  const loc = (location || 'ЛОКАЦИЯ').toUpperCase()
   const paras = text.split(/\n+/).filter(Boolean)
     .map((t) => `<div data-type="scene-action" class="scene-action">${esc(t.trim())}</div>`)
     .join('')
-  return `<div data-type="scene-header" class="scene-header" data-scene-id="${sceneId}">${num}. ИНТ. ЛОКАЦИЯ — ДЕНЬ</div>${paras}`
+  return `<div data-type="scene-header" class="scene-header" data-scene-id="${sceneId}">${num}. ИНТ. ${loc} — ДЕНЬ</div>${paras}`
+}
+
+/** T-355: авто-синхронизация порядка — «план = источник порядка».
+ *  Связанные сцены переставляются в порядке плана на их же «связанных» позициях;
+ *  несвязанные сцены остаются на своих местах. Возвращает новый content или null. */
+export function reorderScenesByPlan(content: string, planOrderSceneIds: string[]): string | null {
+  const doc = parse(content)
+  const body = doc.body
+  const headers = topLevelHeaders(doc)
+  if (headers.length < 2) return null
+  const headerSet = new Set(headers)
+  interface Block { id: string | null; nodes: Node[] }
+  const blocks: Block[] = []
+  let cur: Block | null = null
+  const preNodes: Node[] = []
+  for (const child of [...body.childNodes]) {
+    if (headerSet.has(child as Element)) {
+      if (cur) blocks.push(cur)
+      cur = { id: (child as Element).getAttribute('data-scene-id'), nodes: [child] }
+    } else if (cur) {
+      cur.nodes.push(child)
+    } else {
+      preNodes.push(child)
+    }
+  }
+  if (cur) blocks.push(cur)
+  const linkedSet = new Set(planOrderSceneIds)
+  const queue = planOrderSceneIds.filter((id) => blocks.some((b) => b.id === id))
+  if (!queue.length) return null
+  // no-op: порядок связанных сцен в документе уже совпадает с планом
+  const docLinkedOrder = blocks.map((b) => b.id).filter((id): id is string => !!id && linkedSet.has(id))
+  if (docLinkedOrder.join('|') === queue.join('|')) return null
+  let qi = 0
+  const frag = parse('<div id="__planroot__"></div>')
+  const root = frag.getElementById('__planroot__')!
+  preNodes.forEach((n) => root.appendChild(doc.importNode(n, true)))
+  for (const b of blocks) {
+    const useId = b.id && linkedSet.has(b.id) ? queue[qi++] : b.id
+    const src = useId ? blocks.find((x) => x.id === useId) : b
+    if (src) src.nodes.forEach((n) => root.appendChild(doc.importNode(n, true)))
+  }
+  return root.innerHTML
 }
 
 /** Вставляет html перед шапкой №atIndex; atIndex >= кол-ва шапок → в конец.
@@ -151,8 +196,35 @@ export function replaceSceneBody(content: string, sceneId: string, actionHtml: s
   return doc.body.innerHTML
 }
 
+/** Все сцены документа → Map<sceneId, текст действия> — один проход DOMParser.
+ *  Для детекта «автор переписал сцену после пуша» (T-355). */
+export function sceneActionTexts(content: string): Map<string, string> {
+  const doc = parse(content)
+  const headers = topLevelHeaders(doc)
+  const map = new Map<string, string>()
+  headers.forEach((start, i) => {
+    const id = start.getAttribute('data-scene-id')
+    if (!id) return
+    const end = headers[i + 1] ?? null
+    const parts: string[] = []
+    let el: Element | null = start.nextElementSibling
+    while (el && el !== end) {
+      if (el.getAttribute('data-type') === 'scene-action') parts.push((el.textContent || '').trim())
+      el = el.nextElementSibling
+    }
+    map.set(id, parts.join('\n').trim())
+  })
+  return map
+}
+
 /** sceneId новых сцен в content — для сверки после вставки */
 export function sceneIdsInContent(content: string): Set<string> {
   const doc = parse(content)
   return new Set(topLevelHeaders(doc).map((h) => h.getAttribute('data-scene-id')).filter(Boolean) as string[])
+}
+
+/** sceneId всех шапок В ПОРЯДКЕ документа — для синхронизации scenes[] после reorder */
+export function orderedSceneIds(content: string): string[] {
+  const doc = parse(content)
+  return topLevelHeaders(doc).map((h) => h.getAttribute('data-scene-id')).filter(Boolean) as string[]
 }

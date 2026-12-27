@@ -1,13 +1,14 @@
 import { memo, useMemo, useState } from 'react'
 import {
   Users, MapPin, FileText, ListTree, Plus, Trash2, Sparkles, X,
-  Search, FolderPlus, Folder, ArrowUpDown, ChevronDown, Type,
+  Search, FolderPlus, Folder, ArrowUpDown, ChevronDown, Type, GripVertical,
 } from 'lucide-react'
 import type { Scene } from '../../../types/scene'
 import type {
   DevCharacter, DevCharacterType, DevEpisode, DevEpisodeStatus, DevFolder, DevLocation, DevPlannedScene, DevRelationship, DevRelationType, DevSynopsis, ProjectDevelopment,
 } from '../../../types/development'
 import { extractSceneHtml } from './sceneHtmlOps'
+import { sceneActionTexts } from './planPush'
 import { SceneTextEditor } from './SceneDetailModal'
 import { findCharDuplicates, norm, type DupPair } from './charMerge'
 import { mergeImportedNames } from './devImport'
@@ -834,6 +835,9 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
                   onPlanSceneUpdate={onUpdatePlanScene}
                   onPlanSceneLink={onLinkPlanScene}
                   onSceneClick={onSceneClick}
+                  contentsByEpisode={contentsByEpisode}
+                  characters={dev.characters}
+                  locations={dev.locations}
                 />
               ) : (
                 <div className="flex-1 flex items-center justify-center rounded-xl" style={{ background: cardBg, border }}>
@@ -864,6 +868,9 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
                 onUpdatePlanScene={onUpdatePlanScene}
                 onLinkPlanScene={onLinkPlanScene}
                 onSceneClick={onSceneClick}
+                contentsByEpisode={contentsByEpisode}
+                characters={dev.characters}
+                locations={dev.locations}
               />
             </div>
           )}
@@ -2045,10 +2052,19 @@ function ScenesListModal({ title, color, sceneList, isDark, onClose, onSceneClic
   )
 }
 
-/* ── T-354: список сцен плана с привязкой к реальному сценарию ── */
+/* ── T-354/355: список плана сцен с привязкой к реальному сценарию ── */
 /* Статус вычисляемый: нет sceneId → «в плане»; sceneId + text≠pushedText → «план изменился»;
-   иначе «в сценарии». Связь — по стабильному sceneId (UUID шапки сцены). */
+   sceneId + action≠pushedText → «текст изменён»; sceneId без сцены → «потеряна».
+   Связь — по стабильному sceneId (UUID шапки сцены). kind: scene/sequence/act/note. */
+const PLAN_KIND_META: Record<string, { l: string; c: string }> = {
+  scene: { l: 'сцена', c: '#34d399' },
+  sequence: { l: 'секвенция', c: '#818cf8' },
+  act: { l: 'акт', c: '#f59e0b' },
+  note: { l: 'заметка', c: '#9ca3af' },
+}
+
 function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, textPrimary, textSecondary, fieldBg,
+  contentsByEpisode, characters = [], locations = [],
   onPushPlanScene, onUpdatePlanScene, onLinkPlanScene, onSceneClick }: {
   plan: DevPlannedScene[]
   onPlanChange: (p: DevPlannedScene[]) => void
@@ -2061,6 +2077,10 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
   textPrimary: string
   textSecondary: string
   fieldBg: string
+  /** HTML контента по сериям — для детекта «текст сцены изменён» */
+  contentsByEpisode?: Record<number, string>
+  characters?: DevCharacter[]
+  locations?: DevLocation[]
   onPushPlanScene?: (episode: number | null, itemId: string) => void
   onUpdatePlanScene?: (episode: number | null, itemId: string) => void
   onLinkPlanScene?: (episode: number | null, itemId: string, sceneId: string | null) => void
@@ -2075,41 +2095,176 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
     onPlanChange(plan.filter((x) => x.id !== p.id))
   }
 
+  // T-355: action-текст всех сцен из контента — один проход на каждый content
+  const actionTexts = useMemo(() => {
+    const m = new Map<string, string>()
+    for (const html of Object.values(contentsByEpisode ?? {})) {
+      for (const [id, t] of sceneActionTexts(html)) m.set(id, t)
+    }
+    return m
+  }, [contentsByEpisode])
+
+  const sceneItems = plan.filter((p) => (p.kind ?? 'scene') === 'scene' && p.text.trim())
+  const inScript = sceneItems.filter((p) => p.sceneId).length
+
+  const charName = (id: string) => characters.find((c) => c.id === id)?.name ?? '?'
+  const locName = (id?: string) => id ? (locations.find((l) => l.id === id)?.name ?? '?') : ''
+  // T-355: автоподсказка тегов — имена персонажей/локаций из текста, ещё не привязанные
+  const suggestTags = (p: DevPlannedScene) => {
+    const tagged = new Set([...(p.charTags ?? []), ...(p.locTag ? [p.locTag] : [])])
+    const text = `${p.text} ${p.note ?? ''}`.toLowerCase()
+    const out: Array<{ id: string; label: string; isLoc: boolean }> = []
+    for (const c of characters) {
+      if (tagged.has(c.id) || !c.name?.trim()) continue
+      const words = c.name.trim().split(/\s+/).filter((w) => w.length >= 3)
+      if (words.some((w) => text.includes(w.toLowerCase()))) out.push({ id: c.id, label: c.name, isLoc: false })
+    }
+    for (const l of locations) {
+      if (tagged.has(l.id) || !l.name?.trim()) continue
+      const words = l.name.trim().split(/[\s.]+/).filter((w) => w.length >= 3)
+      if (words.some((w) => text.includes(w.toLowerCase()))) out.push({ id: l.id, label: l.name, isLoc: true })
+    }
+    return out.slice(0, 4)
+  }
+  const addTag = (p: DevPlannedScene, id: string, isLoc: boolean) => {
+    if (isLoc) upd(p.id, { locTag: id })
+    else upd(p.id, { charTags: [...new Set([...(p.charTags ?? []), id])] })
+  }
+
+  const addItem = (kind: string) => onPlanChange([...plan, { id: uid(), kind: kind as DevPlannedScene['kind'], text: '' }])
+
+  // T-355: драг-реордер — порядок плана = порядок сцен в сценарии (авто-синк на ScriptPage)
+  const [dragIdx, setDragIdx] = useState<number | null>(null)
+  const [overIdx, setOverIdx] = useState<number | null>(null)
+  const moveItem = (from: number, to: number) => {
+    if (from === to || from < 0 || to < 0) return
+    const next = [...plan]
+    const [it] = next.splice(from, 1)
+    next.splice(to, 0, it)
+    onPlanChange(next)
+  }
+
   return (
     <div className="space-y-3">
+      {/* T-355: ненавязчивый прогресс + batch push */}
+      {sceneItems.length > 0 && (
+        <div className="flex items-center justify-between">
+          <span className="text-[10px]" style={{ color: textSecondary }}>
+            В сценарии: {inScript} из {sceneItems.length}
+          </span>
+          {onPushPlanScene && inScript < sceneItems.length && (
+            <button
+              onClick={() => {
+                const todo = plan.filter((p) => (p.kind ?? 'scene') === 'scene' && p.text.trim() && !p.sceneId)
+                if (!todo.length) return
+                if (!window.confirm(`Создать ${todo.length} сцен в сценарии?`)) return
+                todo.forEach((p) => onPushPlanScene(episode, p.id))
+              }}
+              className="text-[10px] font-semibold px-2.5 py-1 rounded-lg"
+              style={{ background: 'rgba(52,211,153,0.1)', color: '#34d399', border: '1px solid rgba(52,211,153,0.3)' }}
+              title="Отправить все ненаписанные сцены плана в сценарий">
+              В сценарий все
+            </button>
+          )}
+        </div>
+      )}
+
       {plan.map((p, i) => {
+        const kind = p.kind ?? 'scene'
+        const isScene = kind === 'scene'
         const scene = p.sceneId ? scenes.find((s) => s.id === p.sceneId) : undefined
+        const actionText = p.sceneId ? actionTexts.get(p.sceneId) : undefined
         const changed = !!p.sceneId && p.pushedText != null && p.text !== p.pushedText
-        const status = !p.sceneId ? 'plan' : changed ? 'changed' : 'script'
-        const st = status === 'plan'
-          ? { l: 'в плане', c: '#9ca3af' }
-          : status === 'changed'
-            ? { l: 'план изменился', c: '#f59e0b' }
-            : { l: 'в сценарии', c: '#34d399' }
+        const rewritten = !!p.sceneId && !!scene && p.pushedText != null && actionText != null && actionText !== p.pushedText.trim()
+        const lost = !!p.sceneId && !scene
+        const km = PLAN_KIND_META[kind]
+        const statusColor = lost ? '#ef4444' : !p.sceneId ? '#9ca3af' : changed ? '#f59e0b' : '#34d399'
+        const statusLabel = lost ? 'потеряна' : !p.sceneId ? 'в плане' : changed ? 'план изменился' : 'в сценарии'
         return (
-          <div key={p.id} className="flex items-start gap-3">
+          <div key={p.id}
+            onDragOver={(e) => { e.preventDefault(); if (overIdx !== i) setOverIdx(i) }}
+            onDrop={(e) => { e.preventDefault(); if (dragIdx != null) moveItem(dragIdx, i); setDragIdx(null); setOverIdx(null) }}
+            onDragLeave={() => { if (overIdx === i) setOverIdx(null) }}
+            className="flex items-start gap-3 rounded-lg transition-shadow"
+            style={overIdx === i && dragIdx !== i ? { boxShadow: `inset 0 2px 0 ${km.c}` } : undefined}>
+            <button
+              draggable
+              onDragStart={(e) => { setDragIdx(i); e.dataTransfer.effectAllowed = 'move' }}
+              onDragEnd={() => { setDragIdx(null); setOverIdx(null) }}
+              title="Перетащить — порядок плана задаёт порядок сцен в сценарии"
+              className="pt-3 cursor-grab active:cursor-grabbing shrink-0"
+              style={{ color: textSecondary, opacity: dragIdx === i ? 0.4 : 0.7 }}>
+              <GripVertical size={12} />
+            </button>
             <span className="text-xs font-bold pt-2.5 w-8 text-right shrink-0" style={{ color: textSecondary }}>{i + 1}.</span>
             <div className="flex-1 space-y-2 min-w-0">
+              {!isScene && (
+                <span className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded"
+                  style={{ background: `${km.c}15`, color: km.c }}>
+                  {km.l}
+                </span>
+              )}
               <textarea
                 value={p.text}
                 onChange={(e) => upd(p.id, { text: e.target.value })}
-                placeholder="Что происходит в сцене…"
-                rows={2}
-                className="w-full rounded-lg px-4 py-2.5 text-sm resize-none outline-none leading-relaxed"
-                style={{ background: fieldBg, border: `1px solid ${border}`, color: textPrimary }} />
-              <textarea
-                value={p.note ?? ''}
-                onChange={(e) => upd(p.id, { note: e.target.value })}
-                placeholder="Зачем сцена / её значимость (необязательно)…"
-                rows={1}
-                className="w-full rounded-lg px-4 py-2 text-sm resize-none outline-none"
-                style={{ background: 'transparent', border: `1px dashed ${border}`, color: textSecondary }} />
-              {/* T-354: статус + действия */}
+                placeholder={isScene ? 'Что происходит в сцене…' : kind === 'sequence' ? 'Название секвенции…' : kind === 'act' ? 'Название акта…' : 'Заметка / референс…'}
+                rows={isScene ? 2 : 1}
+                className={`w-full rounded-lg px-4 py-2.5 text-sm resize-none outline-none leading-relaxed${isScene ? '' : ' italic'}`}
+                style={{
+                  background: isScene ? fieldBg : 'transparent',
+                  border: `1px ${isScene ? 'solid' : 'dashed'} ${border}`,
+                  color: isScene ? textPrimary : textSecondary,
+                }} />
+              {isScene && (
+                <textarea
+                  value={p.note ?? ''}
+                  onChange={(e) => upd(p.id, { note: e.target.value })}
+                  placeholder="Зачем сцена / её значимость (необязательно)…"
+                  rows={1}
+                  className="w-full rounded-lg px-4 py-2 text-sm resize-none outline-none"
+                  style={{ background: 'transparent', border: `1px dashed ${border}`, color: textSecondary }} />
+              )}
+              {/* T-355: теги — чипы + автоподсказка */}
+              {isScene && ((p.charTags?.length ?? 0) > 0 || p.locTag || suggestTags(p).length > 0) && (
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  {(p.charTags ?? []).map((id) => (
+                    <span key={id} className="text-[10px] font-semibold px-2 py-0.5 rounded-full flex items-center gap-1"
+                      style={{ background: 'rgba(129,140,248,0.12)', color: '#818cf8', border: '1px solid rgba(129,140,248,0.3)' }}>
+                      {charName(id)}
+                      <button onClick={() => upd(p.id, { charTags: (p.charTags ?? []).filter((x) => x !== id) })} style={{ color: '#818cf8' }}>×</button>
+                    </span>
+                  ))}
+                  {p.locTag && (
+                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full flex items-center gap-1"
+                      style={{ background: 'rgba(52,211,153,0.1)', color: '#34d399', border: '1px solid rgba(52,211,153,0.3)' }}>
+                      📍 {locName(p.locTag)}
+                      <button onClick={() => upd(p.id, { locTag: undefined })} style={{ color: '#34d399' }}>×</button>
+                    </span>
+                  )}
+                  {suggestTags(p).map((s) => (
+                    <button key={s.id} onClick={() => addTag(p, s.id, s.isLoc)}
+                      className="text-[10px] px-2 py-0.5 rounded-full hover:brightness-125"
+                      style={{ color: textSecondary, border: `1px dashed ${border}` }}
+                      title="Добавить тег из текста">
+                      + {s.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {/* T-354/355: статус + действия */}
+              {isScene && (
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full"
-                  style={{ background: `${st.c}18`, color: st.c, border: `1px solid ${st.c}44` }}>
-                  {st.l}
+                  style={{ background: `${statusColor}18`, color: statusColor, border: `1px solid ${statusColor}44` }}>
+                  {statusLabel}
                 </span>
+                {rewritten && (
+                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full"
+                    style={{ background: 'rgba(129,140,248,0.1)', color: '#818cf8', border: '1px solid rgba(129,140,248,0.3)' }}
+                    title="Текст сцены в сценарии отличается от отправленного из плана">
+                    текст изменён
+                  </span>
+                )}
                 {scene && (
                   <button
                     onClick={() => onSceneClick?.(scene.id)}
@@ -2119,10 +2274,26 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
                     сцена {scene.number}{scene.location ? ` · ${scene.location}` : ''}
                   </button>
                 )}
-                {p.sceneId && !scene && (
-                  <span className="text-[10px]" style={{ color: '#f59e0b' }}>сцена не найдена в сценарии</span>
+                {lost && onPushPlanScene && (
+                  <button
+                    onClick={() => onPushPlanScene(episode, p.id)}
+                    disabled={!p.text.trim()}
+                    className="text-[10px] font-semibold px-2.5 py-1 rounded-lg disabled:opacity-40"
+                    style={{ background: 'rgba(239,68,68,0.1)', color: '#ef4444', border: '1px solid rgba(239,68,68,0.35)' }}
+                    title="Создать сцену заново — связь обновится">
+                    Пересоздать
+                  </button>
                 )}
-                {status === 'changed' && onUpdatePlanScene && (
+                {lost && onLinkPlanScene && (
+                  <button
+                    onClick={() => onLinkPlanScene(episode, p.id, null)}
+                    className="text-[10px] font-semibold px-2.5 py-1 rounded-lg"
+                    style={{ background: 'rgba(156,163,175,0.1)', color: textSecondary, border: `1px solid ${border}` }}
+                    title="Убрать связь с несуществующей сценой">
+                    Отвязать
+                  </button>
+                )}
+                {changed && onUpdatePlanScene && (
                   <button
                     onClick={() => onUpdatePlanScene(episode, p.id)}
                     className="text-[10px] font-semibold px-2.5 py-1 rounded-lg"
@@ -2140,7 +2311,7 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
                     В сценарий
                   </button>
                 )}
-                {onLinkPlanScene && (
+                {onLinkPlanScene && !lost && (
                   <div className="min-w-[170px]">
                     <DevSelect
                       value={p.sceneId ?? ''}
@@ -2155,9 +2326,10 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
                   </div>
                 )}
               </div>
+              )}
             </div>
             <div className="flex flex-col gap-0.5 pt-0.5">
-              <button onClick={() => del(p)} title="Удалить сцену"
+              <button onClick={() => del(p)} title="Удалить пункт"
                 className="p-1.5 rounded hover:bg-white/10" style={{ color: textSecondary }}>
                 <X size={12} />
               </button>
@@ -2165,20 +2337,25 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
           </div>
         )
       })}
-      <button
-        onClick={() => onPlanChange([...plan, { id: uid(), text: '' }])}
-        className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium"
-        style={{ background: 'rgba(249,115,22,0.1)', color: '#fb923c', border: '1px dashed rgba(249,115,22,0.35)' }}
-      >
-        <Plus size={12} /> Сцена в план
-      </button>
+      {/* T-355: добавление пунктов разных типов */}
+      <DevSelect
+        value=""
+        onChange={(v) => v && addItem(v)}
+        isDark={isDark}
+        placeholder="+ пункт плана…"
+        options={[
+          { v: 'scene', l: '+ Сцена (пишется в сценарий)' },
+          { v: 'sequence', l: '+ Секвенция (разделитель)' },
+          { v: 'act', l: '+ Акт (граница)' },
+          { v: 'note', l: '+ Заметка / референс' },
+        ]}
+      />
     </div>
   )
 }
-
 /* ── Модал серии посерийника — «заявка» проекта, пишется до сценария ── */
 /* ── Редактор серии посерийника — панель справа без модального оверлея ── */
-function EpisodeEditor({ ep, stats, isDark, cardBg, border, textPrimary, textSecondary, fieldBg, onSave, planScenes, onPlanScenePush, onPlanSceneUpdate, onPlanSceneLink, onSceneClick }: {
+function EpisodeEditor({ ep, stats, isDark, cardBg, border, textPrimary, textSecondary, fieldBg, onSave, planScenes, onPlanScenePush, onPlanSceneUpdate, onPlanSceneLink, onSceneClick, contentsByEpisode, characters, locations }: {
   ep: DevEpisode
   stats?: { scenes: number; seconds: number; hasText: boolean }
   isDark: boolean
@@ -2194,6 +2371,9 @@ function EpisodeEditor({ ep, stats, isDark, cardBg, border, textPrimary, textSec
   onPlanSceneUpdate?: (episode: number | null, itemId: string) => void
   onPlanSceneLink?: (episode: number | null, itemId: string, sceneId: string | null) => void
   onSceneClick?: (sceneId: string) => void
+  contentsByEpisode?: Record<number, string>
+  characters?: DevCharacter[]
+  locations?: DevLocation[]
 }) {
   const [title, setTitle] = useState(ep.title ?? '')
   const [logline, setLogline] = useState(ep.logline ?? '')
@@ -2274,6 +2454,9 @@ function EpisodeEditor({ ep, stats, isDark, cardBg, border, textPrimary, textSec
         textPrimary={textPrimary}
         textSecondary={textSecondary}
         fieldBg={fieldBg}
+        contentsByEpisode={contentsByEpisode}
+        characters={characters}
+        locations={locations}
         onPushPlanScene={onPlanScenePush ? (_e, id) => handlePush(id) : undefined}
         onUpdatePlanScene={onPlanSceneUpdate ? (_e, id) => handleUpdate(id) : undefined}
         onLinkPlanScene={onPlanSceneLink ? (_e, id, sid) => handleLink(id, sid) : undefined}
