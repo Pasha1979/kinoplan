@@ -14,6 +14,7 @@ import { findCharDuplicates, norm, type DupPair } from './charMerge'
 import { mergeImportedNames } from './devImport'
 import { findLocDuplicates, type LocDupPair } from './locMerge'
 import { countDialogues } from './devDelete'
+import { remapPlanTags } from './planTags'
 import ContextMenu from '../../Home/ContextMenu'
 import { useUiStore } from '../../../store/uiStore'
 
@@ -205,7 +206,7 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
       const scenesN = charSceneIds(c).length
       const replicas = countDialogues(Object.values(contentsByEpisode), c.name)
       if (scenesN === 0 && replicas === 0) {
-        setDev({ characters: dev.characters.filter((x) => x.id !== c.id), folders: folders.map(withoutItem) })
+        setDev({ characters: dev.characters.filter((x) => x.id !== c.id), folders: folders.map(withoutItem), ...(remapPlanTags(dev, { [c.id]: null }) ?? {}) })
       } else {
         setDeleteTarget({ kind, id: c.id, name: c.name, scenes: scenesN, replicas })
       }
@@ -213,7 +214,7 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
       const l = item as DevLocation
       const scenesN = locSceneIds(l).length
       if (scenesN === 0) {
-        setDev({ locations: dev.locations.filter((x) => x.id !== l.id), folders: folders.map(withoutItem) })
+        setDev({ locations: dev.locations.filter((x) => x.id !== l.id), folders: folders.map(withoutItem), ...(remapPlanTags(dev, {}, { [l.id]: null }) ?? {}) })
       } else {
         setDeleteTarget({ kind, id: l.id, name: l.name, scenes: scenesN, replicas: 0 })
       }

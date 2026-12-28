@@ -20,6 +20,7 @@ import SceneEditModal from './components/SceneEditModal'
 import { spliceSceneHtml } from './components/SceneEditModal'
 import { extractSceneHtml, insertSceneHtml, renumberHeaders, replaceSceneInEditor, setEditorContentNoHistory } from './components/sceneHtmlOps'
 import { mergeCharacters, nameBoundaryRegex, norm } from './components/charMerge'
+import { remapPlanTags } from './components/planTags'
 import { computeMoveInsertIndex } from './boardMove'
 import { mergeLocations } from './components/locMerge'
 import { deleteCharacterEverywhere, deleteLocationEverywhere } from './components/devDelete'
@@ -584,7 +585,7 @@ export default function ScriptPage() {
     })
 
     useNormalizedProjectStore.getState().updateProject(project.id, {
-      development: { ...dev, characters: r.characters, folders: r.folders },
+      development: { ...dev, characters: r.characters, folders: r.folders, ...(remapPlanTags(dev, { [dropId]: keepId }) ?? {}) },
     })
     showToast(`«${drop.name}» → «${keep.name}» · замен в тексте: ${r.replacedInText}`, 'success')
   }, [project, ensureProjectContents, allScenes, currentScript?.id, editorInstance, updateScript, pushUndo, showToast])
@@ -637,7 +638,7 @@ export default function ScriptPage() {
     })
 
     useNormalizedProjectStore.getState().updateProject(project.id, {
-      development: { ...dev, locations: r.locations, folders: r.folders },
+      development: { ...dev, locations: r.locations, folders: r.folders, ...(remapPlanTags(dev, {}, { [dropId]: keepId }) ?? {}) },
     })
     showToast(`«${drop.name}» → «${keep.name}» · замен в тексте: ${r.replacedInText}`, 'success')
   }, [project, ensureProjectContents, allScenes, currentScript?.id, editorInstance, updateScript, pushUndo, showToast])
@@ -1001,7 +1002,7 @@ export default function ScriptPage() {
     })
 
     useNormalizedProjectStore.getState().updateProject(project.id, {
-      development: { ...dev, characters: r.characters, folders: r.folders },
+      development: { ...dev, characters: r.characters, folders: r.folders, ...(remapPlanTags(dev, { [id]: null }) ?? {}) },
     })
     showToast(
       `«${char.name}» удалён · сцен затронуто: ${r.touchedScenes}${r.removedReplicas ? ` · реплик стёрто: ${r.removedReplicas}` : ''}`,
@@ -1052,7 +1053,7 @@ export default function ScriptPage() {
     })
 
     useNormalizedProjectStore.getState().updateProject(project.id, {
-      development: { ...dev, locations: r.locations, folders: r.folders },
+      development: { ...dev, locations: r.locations, folders: r.folders, ...(remapPlanTags(dev, {}, { [id]: null }) ?? {}) },
     })
     showToast(`«${loc.name}» удалена · шапок исправлено: ${r.headersPatched}`, 'success')
   }, [project, ensureProjectContents, allScenes, currentScript?.id, editorInstance, updateScript, pushUndo, showToast])
