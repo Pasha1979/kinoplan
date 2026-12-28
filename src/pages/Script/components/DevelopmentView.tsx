@@ -1,7 +1,7 @@
 import { memo, useMemo, useState } from 'react'
 import {
   Users, MapPin, FileText, ListTree, Plus, Trash2, Sparkles, X,
-  Search, FolderPlus, Folder, ArrowUpDown, ChevronDown, Type, GripVertical,
+  Search, FolderPlus, Folder, ArrowUpDown, ChevronDown, ChevronUp, Type, GripVertical,
 } from 'lucide-react'
 import type { Scene } from '../../../types/scene'
 import type {
@@ -2205,11 +2205,18 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
   // T-355: драг-реордер — порядок плана = порядок сцен в сценарии (авто-синк на ScriptPage)
   const [dragIdx, setDragIdx] = useState<number | null>(null)
   const [overIdx, setOverIdx] = useState<number | null>(null)
-  const moveItem = (from: number, to: number) => {
-    if (from === to || from < 0 || to < 0 || to >= plan.length) return
+  // T-355: позиция вставки при drag — линия до/после пункта
+  const [overPos, setOverPos] = useState<'before' | 'after' | null>(null)
+  const moveItem = (from: number, to: number, pos: 'before' | 'after' = 'before') => {
+    if (from < 0 || to < 0 || to >= plan.length || from >= plan.length) return
+    if (from === to && (pos === 'before' || to === plan.length - 1)) return
     const next = [...plan]
     const [it] = next.splice(from, 1)
-    next.splice(to, 0, it)
+    // индекс цели в массиве БЕЗ перетаскиваемого пункта
+    let ins = next.findIndex((x) => x.id === plan[to].id)
+    if (ins < 0) return
+    if (pos === 'after') ins += 1
+    next.splice(ins, 0, it)
     onPlanChange(next)
   }
 
@@ -2260,7 +2267,7 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
               onClick={() => {
                 const todo = plan.filter((p) => (p.kind ?? 'scene') === 'scene' && p.text.trim() && (!p.sceneId || !sceneIdSet.has(p.sceneId)))
                 if (!todo.length) return
-                if (!window.confirm(`Создать ${todo.length} сцен в сценарии?`)) return
+                if (!window.confirm(`Отправить ${todo.length} пунктов плана в сценарий?`)) return
                 todo.forEach((p) => onPushPlanScene(episode, p.id))
               }}
               className="text-[10px] font-semibold px-2.5 py-1 rounded-lg"
@@ -2293,34 +2300,65 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
         const statusLabel = lost ? 'потеряна' : !p.sceneId ? 'в плане' : changed ? 'план изменился' : 'в сценарии'
         return (
           <div key={p.id}
-            onDragOver={(e) => { e.preventDefault(); if (overIdx !== i) setOverIdx(i) }}
-            onDrop={(e) => { e.preventDefault(); if (dragIdx != null) moveItem(dragIdx, i); setDragIdx(null); setOverIdx(null) }}
-            onDragLeave={() => { if (overIdx === i) setOverIdx(null) }}
+            onDragOver={(e) => {
+              e.preventDefault()
+              const r = e.currentTarget.getBoundingClientRect()
+              const pos = e.clientY < r.top + r.height / 2 ? 'before' : 'after'
+              if (overIdx !== i) setOverIdx(i)
+              setOverPos(pos)
+            }}
+            onDrop={(e) => { e.preventDefault(); if (dragIdx != null && dragIdx !== i) moveItem(dragIdx, i, overPos ?? 'before'); setDragIdx(null); setOverIdx(null); setOverPos(null) }}
+            onDragLeave={() => { if (overIdx === i) { setOverIdx(null); setOverPos(null) } }}
             onKeyDown={(e) => {
               if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
                 e.preventDefault()
-                moveItem(i, e.key === 'ArrowUp' ? i - 1 : i + 1)
+                if (e.key === 'ArrowUp') moveItem(i, i - 1, 'before')
+                else moveItem(i, i + 1, 'after')
               }
             }}
-            className="flex items-start gap-3 rounded-lg transition-shadow"
+            className="group flex items-start gap-3 rounded-lg transition-shadow"
             style={{
-              ...(overIdx === i && dragIdx !== i ? { boxShadow: `inset 0 2px 0 ${km.c}` } : {}),
+              ...(overIdx === i && dragIdx !== i && overPos
+                ? { boxShadow: `inset 0 ${overPos === 'before' ? 2 : -2}px 0 ${km.c}` }
+                : {}),
               paddingLeft: (indents[i] ?? 0) * 18,
             }}>
-            <button
-              draggable
-              onDragStart={(e) => { setDragIdx(i); e.dataTransfer.effectAllowed = 'move' }}
-              onDragEnd={() => { setDragIdx(null); setOverIdx(null) }}
-              title="Перетащить (или Alt+↑/↓) — порядок плана задаёт порядок сцен в сценарии"
-              className="pt-3 cursor-grab active:cursor-grabbing shrink-0"
-              style={{ color: textSecondary, opacity: dragIdx === i ? 0.4 : 0.7 }}>
-              <GripVertical size={12} />
-            </button>
+            <div className="flex flex-col items-center pt-2 shrink-0">
+              <button
+                draggable
+                onDragStart={(e) => { setDragIdx(i); e.dataTransfer.effectAllowed = 'move' }}
+                onDragEnd={() => { setDragIdx(null); setOverIdx(null); setOverPos(null) }}
+                title="Перетащить — порядок плана задаёт порядок сцен в сценарии"
+                className="cursor-grab active:cursor-grabbing"
+                style={{ color: textSecondary, opacity: dragIdx === i ? 0.4 : 0.7 }}>
+                <GripVertical size={12} />
+              </button>
+              {/* T-355: стрелки reorder — работают и на тач-устройствах, где HTML5 DnD нет */}
+              <div className="flex flex-col -mt-0.5">
+                <button
+                  onClick={() => moveItem(i, i - 1, 'before')}
+                  disabled={i === 0}
+                  title="Выше (Alt+↑)"
+                  className="p-0.5 rounded opacity-50 hover:opacity-100 hover:bg-white/10 disabled:opacity-20"
+                  style={{ color: textSecondary }}>
+                  <ChevronUp size={11} />
+                </button>
+                <button
+                  onClick={() => moveItem(i, i + 1, 'after')}
+                  disabled={i === plan.length - 1}
+                  title="Ниже (Alt+↓)"
+                  className="p-0.5 rounded opacity-50 hover:opacity-100 hover:bg-white/10 disabled:opacity-20"
+                  style={{ color: textSecondary }}>
+                  <ChevronDown size={11} />
+                </button>
+              </div>
+            </div>
             <span className="text-xs font-bold pt-2.5 w-8 text-right shrink-0" style={{ color: textSecondary }}>{i + 1}.</span>
             <div className="flex-1 space-y-2 min-w-0">
               {!isScene && (
-                <span className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded"
-                  style={{ background: `${km.c}15`, color: km.c }}>
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-md uppercase tracking-wide"
+                  style={{ background: `${km.c}26`, color: km.c, border: `1px solid ${km.c}66` }}>
+                  <span className="w-1.5 h-1.5 rounded-full" style={{ background: km.c }} />
                   {km.l}
                 </span>
               )}
@@ -2394,6 +2432,15 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
                     title="Перейти к сцене в сценарии">
                     сцена {scene.number}{scene.location ? ` · ${scene.location}` : ''}
                   </button>
+                )}
+                {/* T-355: сниппет action-текста сцены — различает сцены с одинаковой шапкой */}
+                {scene && actionText && (
+                  <span
+                    className="text-[10px] truncate max-w-[220px] pt-0.5"
+                    style={{ color: textSecondary }}
+                    title={actionText}>
+                    {actionText.slice(0, 60)}{actionText.length > 60 ? '…' : ''}
+                  </span>
                 )}
                 {lost && onPushPlanScene && (
                   <button

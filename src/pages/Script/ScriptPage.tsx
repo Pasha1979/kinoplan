@@ -861,6 +861,19 @@ export default function ScriptPage() {
     return Object.keys(m).length ? m : undefined
   }, [planDock])
 
+  // T-355/P2: клик по промпту «ПЛАН: …» внутри сцены → док-панель с раскрытым пунктом
+  useEffect(() => {
+    const onOpen = (e: Event) => {
+      const sceneId = (e as CustomEvent<{ sceneId?: string }>).detail?.sceneId
+      if (!sceneId || !planDock) return
+      const item = planDock.items.find((p) => p.sceneId === sceneId)
+      setPlanDockOpen(true)
+      setPlanDockExpanded(item?.id ?? null)
+    }
+    window.addEventListener('plan-prompt:open', onOpen)
+    return () => window.removeEventListener('plan-prompt:open', onOpen)
+  }, [planDock])
+
   // T-355: точечная правка пункта плана из док-панели (без полного onDevelopmentChange)
   const patchPlanItem = useCallback((episode: number | null, itemId: string, patch: Partial<DevPlannedScene>) => {
     const ctx = getPlanContext(project?.id, episode)
@@ -1939,8 +1952,8 @@ export default function ScriptPage() {
                               <div className="flex items-start gap-2">
                                 <span className="text-[10px] font-bold shrink-0 pt-0.5 w-4" style={{ color: textSecondary }}>{i + 1}</span>
                                 {kindLabel && (
-                                  <span className="text-[8px] font-bold uppercase tracking-wider px-1 py-0.5 rounded shrink-0 mt-0.5"
-                                    style={{ background: 'rgba(129,140,248,0.12)', color: '#818cf8' }}>{kindLabel}</span>
+                                  <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide px-2 py-1 rounded shrink-0 mt-0.5"
+                                    style={{ background: 'rgba(129,140,248,0.18)', color: '#a5b4fc', border: '1px solid rgba(129,140,248,0.45)' }}>{kindLabel}</span>
                                 )}
                                 <span className="flex-1 text-[11px] leading-snug" style={{ color: textPrimary }}>
                                   {p.text || <span style={{ color: textSecondary }}>пустой пункт…</span>}
@@ -1995,6 +2008,15 @@ export default function ScriptPage() {
                                         style={{ background: 'rgba(129,140,248,0.12)', color: '#818cf8', border: '1px solid rgba(129,140,248,0.3)' }}>
                                         → сцена {scene.number}
                                       </button>
+                                    )}
+                                    {/* T-355: сниппет текста сцены — различает сцены с одинаковой шапкой */}
+                                    {scene && actionText && (
+                                      <span
+                                        className="text-[9px] truncate max-w-[180px] opacity-70"
+                                        style={{ color: textSecondary }}
+                                        title={actionText}>
+                                        {actionText.slice(0, 48)}{actionText.length > 48 ? '…' : ''}
+                                      </span>
                                     )}
                                     {!p.sceneId && (
                                       <button

@@ -15,10 +15,11 @@ export interface PlanPromptInfo {
 /** T-355/P2: серая строка «план сцены» сразу под шапкой — как бит-промпт
  *  в Arc Studio. Widget-декорация: в документ не попадает, при экспорте
  *  и Ctrl+Z не участвует. */
-function promptEl(p: PlanPromptInfo): HTMLElement {
+function promptEl(p: PlanPromptInfo, sceneId: string): HTMLElement {
   const el = document.createElement('div')
   el.className = 'plan-scene-prompt'
   el.setAttribute('contenteditable', 'false')
+  el.dataset.sceneId = sceneId
   const accent = p.changed ? 'rgba(245,158,11,0.55)' : 'rgba(148,163,184,0.4)'
   el.style.cssText = [
     'font-family: inherit',
@@ -32,9 +33,16 @@ function promptEl(p: PlanPromptInfo): HTMLElement {
     'background: rgba(148,163,184,0.07)',
     'border-radius: 0 4px 4px 0',
     'user-select: none',
-    'pointer-events: none',
+    'pointer-events: auto',
+    'cursor: pointer',
     'white-space: pre-wrap',
   ].join(';')
+  el.title = 'План сцены — нажмите, чтобы открыть в панели «План»'
+  el.addEventListener('click', (e) => {
+    e.preventDefault()
+    e.stopPropagation()
+    window.dispatchEvent(new CustomEvent('plan-prompt:open', { detail: { sceneId } }))
+  })
   const label = document.createElement('span')
   label.textContent = 'ПЛАН: '
   label.style.fontWeight = '600'
@@ -69,7 +77,7 @@ function computeDecorations(doc: PMNode, prompts: Record<string, PlanPromptInfo>
       const p = prompts[node.attrs?.sceneId]
       if (p?.text?.trim()) {
         const at = pos + size
-        decos.push(Decoration.widget(at, () => promptEl(p), {
+        decos.push(Decoration.widget(at, () => promptEl(p, node.attrs.sceneId), {
           side: -1,
           key: `plan-${node.attrs.sceneId}`,
           ignoreSelection: true,

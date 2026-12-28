@@ -1,10 +1,10 @@
-# HANDOFF (автоген) · 2026-12-27 · `main` · e97057f fix(dev): T-355 — прогресс плана не считае
+# HANDOFF (автоген) · 2026-12-27 · `main` · 0a5f115 chore(brain): синхронизация handoff после 
 
 Сделано:
+- 0a5f115 chore(brain): синхронизация handoff после фикса прог
 - e97057f fix(dev): T-355 — прогресс плана не считает «потерян
 - 14929df chore(brain): синхронизация handoff после T-355 P0–P
 - 1156eff feat(dev): T-355 P0–P2 — полировка «Плана сцен 2.0» 
-- e975a57 test(dev): T-355 — юнит-тесты planPush (reorder/inse
 
 Дальше:
 1. Data-integrity: мой мёртвый cleanup + scriptId live-путь
