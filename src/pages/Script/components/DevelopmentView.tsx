@@ -238,8 +238,13 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
     for (let i = 1; i <= (episodesCount || 0); i++) if (!removed.has(i)) nums.add(i)
     for (const e of dev.episodes ?? []) if (!removed.has(e.number)) nums.add(e.number)
     for (const s of scenes) if (!removed.has(s._episode ?? 1)) nums.add(s._episode ?? 1)
+    // T-358: черновики тоже считаются сериями — «+ серия» видна в списке до первого сохранения
+    for (const n of Object.keys(dev.episodeDrafts ?? {})) {
+      const num = Number(n)
+      if (!removed.has(num)) nums.add(num)
+    }
     return [...nums].sort((a, b) => a - b)
-  }, [episodesCount, dev.episodes, dev.removedEpisodes, scenes])
+  }, [episodesCount, dev.episodes, dev.episodeDrafts, dev.removedEpisodes, scenes])
 
   const epStats = useMemo(() => {
     const m = new Map<number, { scenes: number; seconds: number; hasText: boolean }>()
@@ -990,6 +995,12 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
                     </button>
                   )
                 })}
+                {/* T-358: новая серия прямо из Поэпизодника */}
+                <button onClick={() => setSelectedEpisode((episodeNumbers[episodeNumbers.length - 1] ?? 0) + 1)}
+                  className="w-full flex items-center justify-center gap-1.5 py-1.5 rounded-lg font-semibold transition-all hover:brightness-110"
+                  style={{ gap: 6, fontSize: 11, background: 'rgba(249,115,22,0.12)', color: '#fb923c', border: '1px dashed rgba(249,115,22,0.4)' }}>
+                  <Plus size={12} /> Серия {(episodeNumbers[episodeNumbers.length - 1] ?? 0) + 1}
+                </button>
               </div>
 
               {/* Справа — план выбранной серии во всю панель, или обзор всех */}
@@ -1001,6 +1012,14 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
                 const beatsN = items.reduce((a, p) => a + (p.beats?.length ?? 0), 0)
                 const inScript = sc.filter((p) => p.sceneId).length
                 const hasDraft = !!dev.episodeDrafts?.[n]
+                // T-358: чип авто-статуса — та же логика, что в редакторе серии
+                const epSt = epStats.get(n)
+                const epStatus = ep.status ?? 'idea'
+                const statusHint =
+                  epStatus !== 'done' && sc.length > 0 && sc.every((p) => p.sceneId) && epSt?.hasText ? 'done' as const
+                  : (epStatus === 'idea' || epStatus === 'planned') && epSt?.hasText ? 'drafting' as const
+                  : epStatus === 'idea' && (sc.length > 0 || ep.logline || ep.synopsis) ? 'planned' as const
+                  : null
                 const saveThen = (fn?: (ep: number | null, id: string, sid: string | null) => void) =>
                   (_e: number | null, id: string, sid?: string | null) => { saveEpisodeMerged(n); fn?.(n, id, sid ?? null) }
                 return (
@@ -1016,7 +1035,24 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
                         )}
                       </span>
                       <span className="text-xs flex items-center gap-3" style={{ color: textSecondary }}>
+                        {statusHint && (
+                          <span className="flex items-center gap-1.5 text-[10px] rounded-lg px-2 py-1"
+                            style={{ background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.25)' }}>
+                            <span>Похоже, серия «{EP_STATUS[statusHint].l.toLowerCase()}»</span>
+                            <button onClick={() => setEpDraft(n, { status: statusHint })}
+                              className="font-semibold px-1.5 py-0.5 rounded-full hover:brightness-125"
+                              style={{ background: 'rgba(245,158,11,0.15)', color: '#f59e0b', border: '1px solid rgba(245,158,11,0.35)' }}>
+                              применить
+                            </button>
+                          </span>
+                        )}
                         {sc.length} сцен · {inScript} в сценарии · {beatsN} битов
+                        <button onClick={() => selectTab('episodes')}
+                          className="text-[10px] font-semibold px-2.5 py-1 rounded-lg hover:brightness-125"
+                          style={{ background: 'transparent', color: textSecondary, border: `1px dashed ${border}` }}
+                          title="Задел серии: логлайн, синопсис, герой·цель·арка">
+                          ← Задел
+                        </button>
                         {hasDraft && (
                           <button onClick={() => saveEpisodeMerged(n)}
                             className="text-[10px] font-bold px-3 py-1 rounded-lg"
@@ -1075,7 +1111,10 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
                             const kind = p.kind ?? 'scene'
                             const km = PLAN_KIND_META[kind]
                             return (
-                              <div key={p.id} className="flex items-center gap-2 text-xs" style={{ color: kind === 'scene' ? textPrimary : textSecondary }}>
+                              <button key={p.id} onClick={() => setSelectedEpisode(n)}
+                                className="w-full flex items-center gap-2 text-xs text-left rounded px-1 py-0.5 hover:bg-white/5"
+                                style={{ color: kind === 'scene' ? textPrimary : textSecondary }}
+                                title={`Открыть Серию ${n} в Поэпизоднике`}>
                                 <span className="w-5 text-right shrink-0 text-[10px]" style={{ color: textSecondary }}>{i + 1}</span>
                                 <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: kind === 'scene' ? (p.sceneId ? '#34d399' : '#9ca3af') : km.c }} />
                                 {kind !== 'scene' && <span className="text-[9px] font-bold uppercase shrink-0" style={{ color: km.c }}>{km.l}</span>}
@@ -1083,7 +1122,7 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
                                 {(p.beats?.length ?? 0) > 0 && (
                                   <span className="text-[9px] shrink-0" style={{ color: textSecondary }}>{p.beats!.length} битов</span>
                                 )}
-                              </div>
+                              </button>
                             )
                           })}
                         </div>

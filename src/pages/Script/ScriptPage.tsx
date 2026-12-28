@@ -96,13 +96,18 @@ function getPlanContext(projectId: string | undefined, episode: number | null) {
     return { dev, plan, setPlan: (p: DevPlannedScene[]) => setDev({ scenePlan: p.length ? p : undefined }) }
   }
   const ep = dev.episodes?.find((e) => e.number === episode)
-  if (!ep) return null
-  const plan = ep.scenePlan ?? []
+  const draft = dev.episodeDrafts?.[episode]
+  if (!ep && !draft) return null
+  /* T-358/P1: единый источник — рабочий план = сохранённый + черновик (как в
+   * Поэпизоднике). Иначе док/промпты видели бы устаревший план, а правки из дока
+   * затирались бы следующим «Сохранить» серии (draft.scenePlan перезаписал бы их).
+   * Запись идёт в черновик серии — фиксируется кнопкой «Сохранить». */
+  const plan = draft?.scenePlan ?? ep?.scenePlan ?? []
   return {
     dev,
     plan,
     setPlan: (p: DevPlannedScene[]) => setDev({
-      episodes: (dev.episodes ?? []).map((e) => e.number === episode ? { ...e, scenePlan: p.length ? p : undefined } : e),
+      episodeDrafts: { ...(dev.episodeDrafts ?? {}), [episode]: { ...(dev.episodeDrafts?.[episode] ?? {}), scenePlan: p.length ? p : undefined } },
     }),
   }
 }
@@ -831,8 +836,11 @@ export default function ScriptPage() {
     const dev = project?.development
     if (!dev) return null
     const isSerial = project?.type === 'serial'
+    // T-358/P1: док читает рабочий план (saved + черновик) — иначе правки
+    // из Поэпизодника были бы невидимы в доке и промптах до «Сохранить»
     const items = isSerial
-      ? dev.episodes?.find((e) => e.number === currentSeries)?.scenePlan ?? []
+      ? dev.episodeDrafts?.[currentSeries]?.scenePlan
+          ?? dev.episodes?.find((e) => e.number === currentSeries)?.scenePlan ?? []
       : dev.scenePlan ?? []
     if (!items.length) return null
     const epScenes = isSerial ? allScenes.filter((s) => s._episode === currentSeries) : allScenes

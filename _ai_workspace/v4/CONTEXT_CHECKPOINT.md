@@ -1,4 +1,4 @@
-# CONTEXT_CHECKPOINT (автоген) · 2026-12-28 22:03 · `main` · ac6093f brain: T-354 ✅, T-356 🔄 + sync
+# CONTEXT_CHECKPOINT (автоген) · 2026-12-28 23:23 · `main` · bf02a32 brain: sync после T-358
 > Страховка внутри сессии. Перед ответвлением/сменой модуля/потерей нити: npm run brain:checkpoint
 
 ## Текущая задача
