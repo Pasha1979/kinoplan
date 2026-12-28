@@ -1,10 +1,10 @@
-# HANDOFF (автоген) · 2026-12-28 · `main` · e64ca0f brain: sync после T-356
+# HANDOFF (автоген) · 2026-12-28 · `main` · ac6093f brain: T-354 ✅, T-356 🔄 + sync
 
 Сделано:
+- ac6093f brain: T-354 ✅, T-356 🔄 + sync
 - e64ca0f brain: sync после T-356
 - 7ccfa3b T-356 Посерийник 2.0: драфты серий, задел, биты, упр
 - 31b1d07 docs(brain): R-98 — правило: фичи Сценария сопровожд
-- 01ab951 chore(brain): синхронизация handoff после обновления
 
 Дальше:
 1. Data-integrity: мой мёртвый cleanup + scriptId live-путь

@@ -276,6 +276,25 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
     })
   }
 
+  /* T-358: рабочая версия серии — сохранённое + наложенный черновик */
+  const mergedEpisode = (n: number): DevEpisode => {
+    const saved = dev.episodes?.find((e) => e.number === n) ?? ({ number: n } as DevEpisode)
+    const draft = dev.episodeDrafts?.[n]
+    return draft ? ({ ...saved, ...draft, number: n } as DevEpisode) : saved
+  }
+  const cleanScenePlan = (p: DevPlannedScene[]) =>
+    p.filter((x) => x.text.trim()).map((x) => ({
+      ...x,
+      text: x.text.trim(),
+      note: x.note?.trim() || undefined,
+      beats: (x.beats ?? []).map((b) => b.trim()).filter(Boolean),
+    }))
+  /* Сохранить серию из Поэпизодника: merged-данные + чистка плана */
+  const saveEpisodeMerged = (n: number) => {
+    const ep = mergedEpisode(n)
+    saveEpisode({ ...ep, scenePlan: ep.scenePlan?.length ? cleanScenePlan(ep.scenePlan) : undefined })
+  }
+
   /* T-356: черновик серии — persist в dev.episodeDrafts, переживает перезагрузку */
   const setEpDraft = (n: number, patch: Partial<DevEpisode>) => {
     setDev((cur) => ({
@@ -429,7 +448,7 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
     <div className="flex-1 flex overflow-hidden" style={{ background: isDark ? '#0f0f20' : '#f5f5f5' }}>
       {/* ── Основной контент ── */}
       <div className="flex-1 overflow-y-auto p-6">
-        <div className={tab === 'episodes' ? 'space-y-5' : 'max-w-5xl mx-auto space-y-5'}>
+        <div className={tab === 'episodes' || (tab === 'plan' && isSerial) ? 'space-y-5' : 'max-w-5xl mx-auto space-y-5'}>
           <h2 className="text-lg font-bold" style={{ color: textPrimary }}>Разработка</h2>
 
           {/* Закладки — язычки картотеки, активная срастается с панелью */}
@@ -440,9 +459,7 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
             {isSerial && (
               <DevSubTab active={tab === 'episodes'} onClick={() => selectTab('episodes')} icon={<ListTree size={15} />} label="Посерийник" color={textSecondary} panelBg={panelBg} border={border} />
             )}
-            {!isSerial && (
-              <DevSubTab active={tab === 'plan'} onClick={() => selectTab('plan')} icon={<ListTree size={15} />} label="План сцен" color={textSecondary} panelBg={panelBg} border={border} />
-            )}
+            <DevSubTab active={tab === 'plan'} onClick={() => selectTab('plan')} icon={<ListTree size={15} />} label="Поэпизодник" color={textSecondary} panelBg={panelBg} border={border} />
           </div>
           <div className="rounded-b-xl rounded-tr-xl p-4 space-y-5"
             style={{ background: panelBg, border: `1px solid ${border}` }}>
@@ -922,15 +939,7 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
                   textSecondary={textSecondary}
                   fieldBg={fieldBg}
                   onSave={saveEpisode}
-                  planScenes={scenes.filter((s) => s._episode === selectedEpisode)}
-                  onPlanScenePush={onPushPlanScene}
-                  onPlanSceneUpdate={onUpdatePlanScene}
-                  onPlanSceneLink={onLinkPlanScene}
-                  onPlanOrderSync={onPlanOrderSync}
-                  onSceneClick={onSceneClick}
-                  contentsByEpisode={contentsByEpisode}
-                  characters={dev.characters}
-                  locations={dev.locations}
+                  onOpenOutline={(n) => { setSelectedEpisode(n); selectTab('plan') }}
                 />
               ) : (
                 <div className="flex-1 flex items-center justify-center rounded-xl" style={{ background: cardBg, border }}>
@@ -940,12 +949,159 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
             </div>
           )}
 
-          {/* ── T-354: План сцен фильма — project-level dev.scenePlan ── */}
+          {/* ── T-358: Поэпизодник сериала — план серий как рабочее место ── */}
+          {tab === 'plan' && isSerial && (
+            <div className="flex gap-4" style={{ height: 'calc(100vh - 220px)' }}>
+              {/* Слева — серии компактно + режим обзора */}
+              <div className="w-60 shrink-0 overflow-y-auto space-y-1.5">
+                <button
+                  onClick={() => setSelectedEpisode(null)}
+                  className="w-full text-left rounded-lg px-3 py-2 text-xs font-semibold transition-all hover:brightness-110"
+                  style={{
+                    background: selectedEpisode == null ? 'rgba(249,115,22,0.15)' : cardBg,
+                    border: `1px solid ${selectedEpisode == null ? 'rgba(249,115,22,0.4)' : border}`,
+                    color: selectedEpisode == null ? '#fb923c' : textSecondary,
+                  }}>
+                  Все серии — обзор
+                </button>
+                {episodeNumbers.map((n) => {
+                  const ep = mergedEpisode(n)
+                  const sc = (ep.scenePlan ?? []).filter((p) => (p.kind ?? 'scene') === 'scene')
+                  const isSel = selectedEpisode === n
+                  const draft = !!dev.episodeDrafts?.[n]
+                  return (
+                    <button key={n} onClick={() => setSelectedEpisode(n)}
+                      className="w-full text-left rounded-lg px-3 py-2 transition-all hover:brightness-110"
+                      style={{
+                        background: isSel ? 'rgba(249,115,22,0.15)' : cardBg,
+                        border: `1px solid ${isSel ? 'rgba(249,115,22,0.4)' : border}`,
+                        color: textPrimary,
+                      }}>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-bold flex items-center gap-1.5">
+                          Серия {n}
+                          {draft && <span className="w-1.5 h-1.5 rounded-full inline-block" style={{ background: '#f59e0b' }} title="Черновик" />}
+                        </span>
+                        <span className="text-[10px]" style={{ color: textSecondary }}>
+                          {sc.length ? `${sc.length} сцен` : 'пусто'}
+                        </span>
+                      </div>
+                      {ep.title && <div className="text-[11px] truncate mt-0.5" style={{ color: textSecondary }}>{ep.title}</div>}
+                    </button>
+                  )
+                })}
+              </div>
+
+              {/* Справа — план выбранной серии во всю панель, или обзор всех */}
+              {selectedEpisode != null ? (() => {
+                const n = selectedEpisode
+                const ep = mergedEpisode(n)
+                const items = ep.scenePlan ?? []
+                const sc = items.filter((p) => (p.kind ?? 'scene') === 'scene')
+                const beatsN = items.reduce((a, p) => a + (p.beats?.length ?? 0), 0)
+                const inScript = sc.filter((p) => p.sceneId).length
+                const hasDraft = !!dev.episodeDrafts?.[n]
+                const saveThen = (fn?: (ep: number | null, id: string, sid: string | null) => void) =>
+                  (_e: number | null, id: string, sid?: string | null) => { saveEpisodeMerged(n); fn?.(n, id, sid ?? null) }
+                return (
+                  <div className="flex-1 overflow-y-auto rounded-xl p-5" style={{ background: cardBg, border: `1px solid ${border}` }}>
+                    <div className="flex items-center justify-between gap-3 pb-3 mb-4" style={{ borderBottom: `1px solid ${border}` }}>
+                      <span className="text-base font-bold flex items-center gap-2" style={{ color: '#fb923c' }}>
+                        Серия {n}{ep.title ? ` — ${ep.title}` : ''}
+                        {hasDraft && (
+                          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full"
+                            style={{ background: 'rgba(245,158,11,0.12)', color: '#f59e0b', border: '1px solid rgba(245,158,11,0.35)' }}>
+                            черновик
+                          </span>
+                        )}
+                      </span>
+                      <span className="text-xs flex items-center gap-3" style={{ color: textSecondary }}>
+                        {sc.length} сцен · {inScript} в сценарии · {beatsN} битов
+                        {hasDraft && (
+                          <button onClick={() => saveEpisodeMerged(n)}
+                            className="text-[10px] font-bold px-3 py-1 rounded-lg"
+                            style={{ background: '#fb923c', color: '#fff' }}>
+                            Сохранить
+                          </button>
+                        )}
+                      </span>
+                    </div>
+                    <p className="text-[11px] mb-3" style={{ color: textSecondary }}>
+                      Enter — новая сцена · Tab — бит · Enter на пустом бите — обратно к сценам
+                    </p>
+                    <PlanSceneList
+                      plan={items}
+                      onPlanChange={(p) => setEpDraft(n, { scenePlan: p })}
+                      episode={n}
+                      scenes={scenes.filter((s) => s._episode === n)}
+                      isDark={isDark}
+                      border={border}
+                      textPrimary={textPrimary}
+                      textSecondary={textSecondary}
+                      fieldBg={fieldBg}
+                      onPushPlanScene={onPushPlanScene ? saveThen(onPushPlanScene) : undefined}
+                      onUpdatePlanScene={onUpdatePlanScene ? saveThen(onUpdatePlanScene) : undefined}
+                      onLinkPlanScene={onLinkPlanScene ? saveThen(onLinkPlanScene) : undefined}
+                      onSyncOrder={onPlanOrderSync ? () => { saveEpisodeMerged(n); onPlanOrderSync(n) } : undefined}
+                      onSceneClick={onSceneClick}
+                      contentsByEpisode={contentsByEpisode}
+                      characters={dev.characters}
+                      locations={dev.locations}
+                    />
+                  </div>
+                )
+              })() : (
+                /* Режим «Все серии» — read-only сезонный обзор планов */
+                <div className="flex-1 overflow-y-auto rounded-xl p-5 space-y-5" style={{ background: cardBg, border: `1px solid ${border}` }}>
+                  {episodeNumbers.map((n) => {
+                    const ep = mergedEpisode(n)
+                    const items = ep.scenePlan ?? []
+                    const sc = items.filter((p) => (p.kind ?? 'scene') === 'scene')
+                    const inScript = sc.filter((p) => p.sceneId).length
+                    return (
+                      <div key={n}>
+                        <button onClick={() => setSelectedEpisode(n)}
+                          className="w-full flex items-center justify-between gap-3 text-left rounded-lg px-3 py-2 hover:brightness-110"
+                          style={{ background: fieldBg, border: `1px solid ${border}` }}>
+                          <span className="text-sm font-bold" style={{ color: '#fb923c' }}>
+                            Серия {n}{ep.title ? ` — ${ep.title}` : ''}
+                          </span>
+                          <span className="text-[10px]" style={{ color: textSecondary }}>
+                            {sc.length ? `${sc.length} сцен · ${inScript} в сценарии` : 'план пуст'}
+                          </span>
+                        </button>
+                        <div className="mt-1 space-y-0.5 pl-3">
+                          {items.map((p, i) => {
+                            const kind = p.kind ?? 'scene'
+                            const km = PLAN_KIND_META[kind]
+                            return (
+                              <div key={p.id} className="flex items-center gap-2 text-xs" style={{ color: kind === 'scene' ? textPrimary : textSecondary }}>
+                                <span className="w-5 text-right shrink-0 text-[10px]" style={{ color: textSecondary }}>{i + 1}</span>
+                                <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: kind === 'scene' ? (p.sceneId ? '#34d399' : '#9ca3af') : km.c }} />
+                                {kind !== 'scene' && <span className="text-[9px] font-bold uppercase shrink-0" style={{ color: km.c }}>{km.l}</span>}
+                                <span className="truncate">{p.text || '…'}</span>
+                                {(p.beats?.length ?? 0) > 0 && (
+                                  <span className="text-[9px] shrink-0" style={{ color: textSecondary }}>{p.beats!.length} битов</span>
+                                )}
+                              </div>
+                            )
+                          })}
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* ── T-354: Поэпизодник фильма — project-level dev.scenePlan ── */}
           {tab === 'plan' && !isSerial && (
             <div className="max-w-5xl mx-auto">
-              <CharDivider l="ПЛАН СЦЕН" />
+              <CharDivider l="ПОЭПИЗОДНИК" />
               <p className="text-xs mb-4" style={{ color: textSecondary }}>
                 Сцены по порядку — как их задумали. «В сценарий» создаёт реальную сцену в тексте.
+                Enter — новая сцена · Tab — бит · Enter на пустом бите — обратно к сценам.
               </p>
               <PlanSceneList
                 plan={dev.scenePlan ?? []}
@@ -2290,6 +2446,21 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
 
   const addItem = (kind: string) => onPlanChange([...plan, { id: uid(), kind: kind as DevPlannedScene['kind'], text: '' }])
 
+  /* T-358: скоростной ввод без мыши (аутлайнер): Enter — новый пункт,
+   * Tab — бит, Enter на пустом бите — выход на уровень сцен,
+   * Backspace на пустом бите — удалить бит. Фокус — через data-атрибуты. */
+  const [compact, setCompact] = useState(false)
+  const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set())
+  const focusEl = (sel: string) =>
+    requestAnimationFrame(() => (document.querySelector(sel) as HTMLElement | null)?.focus())
+  const insertAfter = (idx: number, kind: DevPlannedScene['kind']) => {
+    const it: DevPlannedScene = { id: uid(), kind, text: '' }
+    const next = [...plan]
+    next.splice(idx + 1, 0, it)
+    onPlanChange(next)
+    return it
+  }
+
   // T-355: драг-реордер — порядок плана = порядок сцен в сценарии (авто-синк на ScriptPage)
   const [dragIdx, setDragIdx] = useState<number | null>(null)
   const [overIdx, setOverIdx] = useState<number | null>(null)
@@ -2344,12 +2515,20 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
           </button>
         </div>
       )}
-      {/* T-355: ненавязчивый прогресс + batch push */}
+      {/* T-355: ненавязчивый прогресс + batch push; T-358: компакт-режим */}
       {sceneItems.length > 0 && (
         <div className="flex items-center justify-between">
           <span className="text-[10px]" style={{ color: textSecondary }}>
             В сценарии: {inScript} из {sceneItems.length}
           </span>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => { setCompact(!compact); setExpandedIds(new Set()) }}
+              className="text-[10px] font-semibold px-2.5 py-1 rounded-lg"
+              style={{ background: 'transparent', color: textSecondary, border: `1px dashed ${border}` }}
+              title={compact ? 'Развернуть все пункты' : 'Свернуть в плотный список — вся серия на одном экране'}>
+              {compact ? 'Развёрнуто' : 'Компактно'}
+            </button>
           {onPushPlanScene && inScript < sceneItems.length && (
             <button
               onClick={() => {
@@ -2364,6 +2543,7 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
               В сценарий все
             </button>
           )}
+          </div>
         </div>
       )}
 
@@ -2443,6 +2623,21 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
             </div>
             <span className="text-xs font-bold pt-2.5 w-8 text-right shrink-0" style={{ color: textSecondary }}>{i + 1}.</span>
             <div className="flex-1 space-y-2 min-w-0">
+              {/* T-358: компакт-режим — сцена одной строкой, клик раскрывает */}
+              {isScene && compact && !expandedIds.has(p.id) ? (
+                <button
+                  onClick={() => setExpandedIds((s) => new Set(s).add(p.id))}
+                  className="w-full flex items-center gap-2 text-left rounded-lg px-3 py-2"
+                  style={{ background: fieldBg, border: `1px solid ${border}` }}
+                  title="Раскрыть пункт">
+                  <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: statusColor }} />
+                  <span className="flex-1 truncate text-sm" style={{ color: textPrimary }}>{p.text || '…'}</span>
+                  {(p.beats?.length ?? 0) > 0 && (
+                    <span className="text-[9px] shrink-0" style={{ color: textSecondary }}>{p.beats!.length} битов</span>
+                  )}
+                  <span className="text-[9px] font-semibold shrink-0" style={{ color: statusColor }}>{statusLabel}</span>
+                </button>
+              ) : (<>
               {!isScene && (
                 <span className="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-md uppercase tracking-wide"
                   style={{ background: `${km.c}26`, color: km.c, border: `1px solid ${km.c}66` }}>
@@ -2452,7 +2647,21 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
               )}
               <textarea
                 value={p.text}
+                data-plan-text={p.id}
                 onChange={(e) => upd(p.id, { text: e.target.value })}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault()
+                    // после секвенции/акта логичнее идут сцены; заметка → заметка
+                    const nk: DevPlannedScene['kind'] = kind === 'note' ? 'note' : 'scene'
+                    const it = insertAfter(i, nk)
+                    focusEl(`[data-plan-text="${it.id}"]`)
+                  } else if (e.key === 'Tab' && isScene) {
+                    e.preventDefault()
+                    if (!(p.beats ?? []).length) upd(p.id, { beats: [''] })
+                    focusEl(`[data-plan-beat="${p.id}-0"]`)
+                  }
+                }}
                 onBlur={() => cleanupOnBlur(p.id)}
                 placeholder={isScene ? 'Что происходит в сцене…' : kind === 'sequence' ? 'Название секвенции…' : kind === 'act' ? 'Название акта…' : 'Заметка / референс…'}
                 rows={isScene ? 2 : 1}
@@ -2479,16 +2688,27 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
                       <span className="text-[10px] w-8 shrink-0" style={{ color: textSecondary }}>бит {bi + 1}</span>
                       <input
                         value={b}
+                        data-plan-beat={`${p.id}-${bi}`}
                         onChange={(e) => upd(p.id, { beats: (p.beats ?? []).map((x, xi) => xi === bi ? e.target.value : x) })}
                         onKeyDown={(e) => {
-                          if (e.key === 'Enter' && b.trim()) {
+                          const beats = p.beats ?? []
+                          if (e.key === 'Enter') {
                             e.preventDefault()
-                            const nb = [...(p.beats ?? [])]
-                            nb.splice(bi + 1, 0, '')
-                            upd(p.id, { beats: nb })
-                          } else if (e.key === 'Backspace' && !b && (p.beats?.length ?? 0) > 1) {
+                            if (b.trim()) {
+                              const nb = [...beats]
+                              nb.splice(bi + 1, 0, '')
+                              upd(p.id, { beats: nb })
+                              focusEl(`[data-plan-beat="${p.id}-${bi + 1}"]`)
+                            } else {
+                              // пустой бит + Enter → выход на уровень сцен
+                              upd(p.id, { beats: beats.filter((_, xi) => xi !== bi) })
+                              const it = insertAfter(i, 'scene')
+                              focusEl(`[data-plan-text="${it.id}"]`)
+                            }
+                          } else if (e.key === 'Backspace' && !b) {
                             e.preventDefault()
-                            upd(p.id, { beats: (p.beats ?? []).filter((_, xi) => xi !== bi) })
+                            upd(p.id, { beats: beats.filter((_, xi) => xi !== bi) })
+                            focusEl(bi > 0 ? `[data-plan-beat="${p.id}-${bi - 1}"]` : `[data-plan-text="${p.id}"]`)
                           }
                         }}
                         placeholder="что происходит/раскрывается в бите…"
@@ -2501,10 +2721,10 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
                     </div>
                   ))}
                   <button
-                    onClick={() => upd(p.id, { beats: [...(p.beats ?? []), ''] })}
+                    onClick={() => { upd(p.id, { beats: [...(p.beats ?? []), ''] }); focusEl(`[data-plan-beat="${p.id}-${(p.beats ?? []).length}"]`) }}
                     className="text-[10px] font-semibold px-2 py-0.5 rounded-full hover:brightness-125"
                     style={{ color: textSecondary, border: `1px dashed ${border}` }}
-                    title="Добавить бит — микрошаг внутри сцены">
+                    title="Добавить бит — микрошаг внутри сцены (Tab в тексте сцены)">
                     + бит
                   </button>
                 </div>
@@ -2621,6 +2841,7 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
                 )}
               </div>
               )}
+              </>)}
             </div>
             <div className="flex flex-col gap-0.5 pt-0.5">
               <button onClick={() => del(p)} title="Удалить пункт"
@@ -2649,7 +2870,7 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
 }
 /* ── Модал серии посерийника — «заявка» проекта, пишется до сценария ── */
 /* ── Редактор серии посерийника — панель справа без модального оверлея ── */
-function EpisodeEditor({ ep, stats, isDark, cardBg, border, textPrimary, textSecondary, fieldBg, onSave, hasDraft, onDraft, planScenes, onPlanScenePush, onPlanSceneUpdate, onPlanSceneLink, onPlanOrderSync, onSceneClick, contentsByEpisode, characters, locations }: {
+function EpisodeEditor({ ep, stats, isDark, cardBg, border, textPrimary, textSecondary, fieldBg, onSave, hasDraft, onDraft, onOpenOutline }: {
   ep: DevEpisode
   stats?: { scenes: number; seconds: number; hasText: boolean }
   /** T-356: у серии есть сохранённый черновик (точка в списке) */
@@ -2662,16 +2883,8 @@ function EpisodeEditor({ ep, stats, isDark, cardBg, border, textPrimary, textSec
   textSecondary: string
   fieldBg: string
   onSave: (e: DevEpisode) => void
-  /** T-354: сцены этой серии для привязки плана к сценарию */
-  planScenes?: Array<Scene & { _episode?: number }>
-  onPlanScenePush?: (episode: number | null, itemId: string) => void
-  onPlanSceneUpdate?: (episode: number | null, itemId: string) => void
-  onPlanSceneLink?: (episode: number | null, itemId: string, sceneId: string | null) => void
-  onPlanOrderSync?: (episode: number | null) => void
-  onSceneClick?: (sceneId: string) => void
-  contentsByEpisode?: Record<number, string>
-  characters?: DevCharacter[]
-  locations?: DevLocation[]
+  /** T-358: переход на вкладку «Поэпизодник» с выбранной серией */
+  onOpenOutline?: (episode: number) => void
 }) {
   const [title, setTitle] = useState(ep.title ?? '')
   const [logline, setLogline] = useState(ep.logline ?? '')
@@ -2697,7 +2910,6 @@ function EpisodeEditor({ ep, stats, isDark, cardBg, border, textPrimary, textSec
   const changeObstacle = (v: string) => { setObstacle(v); draftPatch({ obstacle: v }) }
   const changeArc = (v: string) => { setArc(v); draftPatch({ arc: v }) }
   const changeNotes = (v: string) => { setNotes(v); draftPatch({ notes: v }) }
-  const changePlan = (p: DevPlannedScene[]) => { setPlan(p); draftPatch({ scenePlan: p }) }
 
   /** Общий снапшот эпизода с текущим локальным состоянием (для save и push) */
   const buildEp = (): DevEpisode => {
@@ -2747,11 +2959,7 @@ function EpisodeEditor({ ep, stats, isDark, cardBg, border, textPrimary, textSec
     if (status === 'idea' && (sceneItems.length > 0 || logline.trim() || synopsis.trim())) return 'planned' as const
     return null
   })()
-  /** Пуш/обновление/привязка: сначала сохраняем эпизод (store свежий), потом операция.
-   *  Иначе локальные правки плана затрутся или уйдёт старый текст. */
-  const handlePush = (itemId: string) => { handleSave(); onPlanScenePush?.(ep.number, itemId) }
-  const handleUpdate = (itemId: string) => { handleSave(); onPlanSceneUpdate?.(ep.number, itemId) }
-  const handleLink = (itemId: string, sceneId: string | null) => { handleSave(); onPlanSceneLink?.(ep.number, itemId, sceneId) }
+  /** T-358: план редактируется в «Поэпизоднике»; тут только читаем для сводки и авто-статуса */
 
   return (
     <div className="flex-1 overflow-y-auto rounded-xl p-6 space-y-5" style={{ background: cardBg, border }}>
@@ -2845,27 +3053,25 @@ function EpisodeEditor({ ep, stats, isDark, cardBg, border, textPrimary, textSec
           style={{ background: 'transparent', border: `1px dashed ${border}`, color: textPrimary }} />
       </CharField>
 
-      {/* План сцен серии — scene-by-scene outline до написания сценария (T-354) */}
-      <CharDivider l="ПЛАН СЦЕН" />
-      <PlanSceneList
-        plan={plan}
-        onPlanChange={changePlan}
-        episode={ep.number}
-        scenes={planScenes ?? []}
-        isDark={isDark}
-        border={border}
-        textPrimary={textPrimary}
-        textSecondary={textSecondary}
-        fieldBg={fieldBg}
-        contentsByEpisode={contentsByEpisode}
-        characters={characters}
-        locations={locations}
-        onPushPlanScene={onPlanScenePush ? (_e, id) => handlePush(id) : undefined}
-        onUpdatePlanScene={onPlanSceneUpdate ? (_e, id) => handleUpdate(id) : undefined}
-        onLinkPlanScene={onPlanSceneLink ? (_e, id, sid) => handleLink(id, sid) : undefined}
-        onSyncOrder={onPlanOrderSync}
-        onSceneClick={onSceneClick}
-      />
+      {/* T-358: план серии вынесен в «Поэпизодник» — тут сводка + переход */}
+      <div className="flex items-center justify-between gap-3 rounded-lg px-4 py-3"
+        style={{ background: fieldBg, border: `1px dashed ${border}` }}>
+        <span className="text-xs" style={{ color: textSecondary }}>
+          <span className="font-semibold" style={{ color: textPrimary }}>План серии</span>
+          {' — '}
+          {(() => {
+            const sc = plan.filter((p) => (p.kind ?? 'scene') === 'scene')
+            const beatsN = plan.reduce((a, p) => a + (p.beats?.length ?? 0), 0)
+            const inScript = sc.filter((p) => p.sceneId).length
+            return sc.length ? `${sc.length} сцен · ${beatsN} битов · ${inScript} в сценарии` : 'пока пуст'
+          })()}
+        </span>
+        <button onClick={() => onOpenOutline?.(ep.number)}
+          className="text-[11px] font-semibold px-3 py-1.5 rounded-lg shrink-0 hover:brightness-125"
+          style={{ background: 'rgba(249,115,22,0.12)', color: '#fb923c', border: '1px solid rgba(249,115,22,0.35)' }}>
+          Открыть в Поэпизоднике →
+        </button>
+      </div>
 
       <CharField color={textSecondary} label="ИСХОД СЕРИИ">
         <textarea value={outcome} onChange={(e) => changeOutcome(e.target.value)} rows={3}
