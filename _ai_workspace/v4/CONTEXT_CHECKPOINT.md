@@ -1,4 +1,4 @@
-# CONTEXT_CHECKPOINT (автоген) · 2026-12-28 20:16 · `main` · 7ccfa3b T-356 Посерийник 2.0: драфты серий, задел,
+# CONTEXT_CHECKPOINT (автоген) · 2026-12-28 20:27 · `main` · e64ca0f brain: sync после T-356
 > Страховка внутри сессии. Перед ответвлением/сменой модуля/потерей нити: npm run brain:checkpoint
 
 ## Текущая задача
@@ -6,6 +6,7 @@ Data-integrity: мой мёртвый cleanup + scriptId live-путь · мод
 
 ## В работе (🔄)
 - T-31 Форматы экспорта
+- T-356 Брифинг пользователя: драфты правок серии persist в про
 
 ## СЕЙЧАС из плана
 1. Data-integrity: мой мёртвый cleanup + scriptId live-путь
