@@ -1,10 +1,10 @@
-# HANDOFF (автоген) · 2026-12-28 · `main` · 2dd7f9c docs(brain): T-355 «Драфты сценария» — отд
+# HANDOFF (автоген) · 2026-12-28 · `main` · c1755f7 docs(help): «Помощь» — покрытие «План сцен
 
 Сделано:
+- c1755f7 docs(help): «Помощь» — покрытие «План сцен 2.0» и По
 - 2dd7f9c docs(brain): T-355 «Драфты сценария» — отдельный пун
 - db60246 chore(brain): синхронизация handoff после UX-полиров
 - a735f4f feat(dev): T-355 — UX-полировка плана сцен
-- 0a5f115 chore(brain): синхронизация handoff после фикса прог
 
 Дальше:
 1. Data-integrity: мой мёртвый cleanup + scriptId live-путь
