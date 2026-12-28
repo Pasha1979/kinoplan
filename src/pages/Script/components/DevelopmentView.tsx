@@ -1020,8 +1020,10 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
                   : (epStatus === 'idea' || epStatus === 'planned') && epSt?.hasText ? 'drafting' as const
                   : epStatus === 'idea' && (sc.length > 0 || ep.logline || ep.synopsis) ? 'planned' as const
                   : null
-                const saveThen = (fn?: (ep: number | null, id: string, sid: string | null) => void) =>
-                  (_e: number | null, id: string, sid?: string | null) => { saveEpisodeMerged(n); fn?.(n, id, sid ?? null) }
+                /* T-358/P1: операции с планом идут СРАЗУ в черновик серии через
+                 * getPlanContext (merged read + draft write). Старый save-then-op
+                 * ломал «В сценарий все»: saveEpisodeMerged в цикле читал устаревший
+                 * dev из замыкания и затирал sceneId только что запушенных пунктов. */
                 return (
                   <div className="flex-1 overflow-y-auto rounded-xl p-5" style={{ background: cardBg, border: `1px solid ${border}` }}>
                     <div className="flex items-center justify-between gap-3 pb-3 mb-4" style={{ borderBottom: `1px solid ${border}` }}>
@@ -1075,10 +1077,10 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
                       textPrimary={textPrimary}
                       textSecondary={textSecondary}
                       fieldBg={fieldBg}
-                      onPushPlanScene={onPushPlanScene ? saveThen(onPushPlanScene) : undefined}
-                      onUpdatePlanScene={onUpdatePlanScene ? saveThen(onUpdatePlanScene) : undefined}
-                      onLinkPlanScene={onLinkPlanScene ? saveThen(onLinkPlanScene) : undefined}
-                      onSyncOrder={onPlanOrderSync ? () => { saveEpisodeMerged(n); onPlanOrderSync(n) } : undefined}
+                      onPushPlanScene={onPushPlanScene}
+                      onUpdatePlanScene={onUpdatePlanScene}
+                      onLinkPlanScene={onLinkPlanScene}
+                      onSyncOrder={onPlanOrderSync ? () => onPlanOrderSync(n) : undefined}
                       onSceneClick={onSceneClick}
                       contentsByEpisode={contentsByEpisode}
                       characters={dev.characters}

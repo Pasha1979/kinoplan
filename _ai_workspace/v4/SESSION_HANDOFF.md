@@ -1,10 +1,10 @@
-# HANDOFF (автоген) · 2026-12-28 · `main` · bf02a32 brain: sync после T-358
+# HANDOFF (автоген) · 2026-12-28 · `main` · e9b90ad T-358 fix: единый черновик плана — док/про
 
 Сделано:
+- e9b90ad T-358 fix: единый черновик плана — док/промпты/apply
 - bf02a32 brain: sync после T-358
 - ceded26 T-358 Поэпизодник: план серий — отдельное рабочее ме
 - ac6093f brain: T-354 ✅, T-356 🔄 + sync
-- e64ca0f brain: sync после T-356
 
 Дальше:
 1. Data-integrity: мой мёртвый cleanup + scriptId live-путь
