@@ -1,10 +1,10 @@
-# HANDOFF (автоген) · 2026-12-28 · `main` · db60246 chore(brain): синхронизация handoff после 
+# HANDOFF (автоген) · 2026-12-28 · `main` · 2dd7f9c docs(brain): T-355 «Драфты сценария» — отд
 
 Сделано:
+- 2dd7f9c docs(brain): T-355 «Драфты сценария» — отдельный пун
 - db60246 chore(brain): синхронизация handoff после UX-полиров
 - a735f4f feat(dev): T-355 — UX-полировка плана сцен
 - 0a5f115 chore(brain): синхронизация handoff после фикса прог
-- e97057f fix(dev): T-355 — прогресс плана не считает «потерян
 
 Дальше:
 1. Data-integrity: мой мёртвый cleanup + scriptId live-путь
