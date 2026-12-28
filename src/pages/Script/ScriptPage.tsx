@@ -849,12 +849,13 @@ export default function ScriptPage() {
   // T-355/P2: sceneId → промпт плана для строки-подсказки внутри сцены
   const planPrompts = useMemo(() => {
     if (!planDock) return undefined
-    const m: Record<string, { text: string; note?: string; changed?: boolean }> = {}
+    const m: Record<string, { text: string; note?: string; beats?: string[]; changed?: boolean }> = {}
     for (const p of planDock.items) {
       if ((p.kind ?? 'scene') !== 'scene' || !p.sceneId || !p.text.trim()) continue
       m[p.sceneId] = {
         text: p.text,
         note: p.note,
+        beats: p.beats,
         changed: p.pushedText != null && (p.text !== p.pushedText || (p.note ?? '') !== (p.pushedNote ?? '')),
       }
     }
@@ -1595,9 +1596,14 @@ export default function ScriptPage() {
             onRenameLocation={(id, name) => handleRenameDevItem('locs', id, name)}
             onDeleteCharacter={handleDeleteCharacter}
             onDeleteLocation={handleDeleteLocation}
-            onDevelopmentChange={(dev) => {
+            onDevelopmentChange={(devOrFn) => {
               if (project?.id) {
-                syncPlanSceneOrder(project.development, dev)
+                // T-356: функциональный апдейт — патч накатывается на свежее
+                // состояние стора, а не на устаревший project.development
+                const cur = useNormalizedProjectStore.getState().projects[project.id]?.development
+                  ?? { characters: [], locations: [], synopsis: {} } as ProjectDevelopment
+                const dev = typeof devOrFn === 'function' ? devOrFn(cur) : devOrFn
+                syncPlanSceneOrder(cur, dev)
                 useNormalizedProjectStore.getState().updateProject(project.id, { development: dev })
               }
             }}
@@ -1980,6 +1986,31 @@ export default function ScriptPage() {
                                     rows={2}
                                     className="w-full rounded-md px-2 py-1.5 text-[11px] resize-y outline-none italic"
                                     style={{ background: 'transparent', border: `1px dashed ${isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.12)'}`, color: textSecondary }} />
+                                )}
+                                {/* T-356: биты сцены — видны в доке, редактируются */}
+                                {isScene && (p.beats?.length ?? 0) > 0 && (
+                                  <div className="space-y-1 pl-2" style={{ borderLeft: `1px solid ${isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.12)'}` }}>
+                                    {(p.beats ?? []).map((b, bi) => (
+                                      <div key={bi} className="flex items-center gap-1">
+                                        <span className="text-[9px] w-7 shrink-0" style={{ color: textSecondary }}>бит {bi + 1}</span>
+                                        <input
+                                          value={b}
+                                          onChange={(e) => patchPlanItem(planDock.epNum, p.id, { beats: (p.beats ?? []).map((x, xi) => xi === bi ? e.target.value : x) })}
+                                          className="flex-1 rounded px-1.5 py-0.5 text-[10px] outline-none"
+                                          style={{ background: 'transparent', border: `1px dashed ${isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)'}`, color: textSecondary }} />
+                                        <button onClick={() => patchPlanItem(planDock.epNum, p.id, { beats: (p.beats ?? []).filter((_, xi) => xi !== bi) })}
+                                          className="p-0.5" style={{ color: textSecondary }} title="Убрать бит">×</button>
+                                      </div>
+                                    ))}
+                                  </div>
+                                )}
+                                {isScene && (
+                                  <button
+                                    onClick={() => patchPlanItem(planDock.epNum, p.id, { beats: [...(p.beats ?? []), ''] })}
+                                    className="text-[9px] font-semibold px-1.5 py-0.5 rounded-full hover:brightness-125"
+                                    style={{ color: textSecondary, border: `1px dashed ${isDark ? 'rgba(255,255,255,0.15)' : 'rgba(0,0,0,0.15)'}` }}>
+                                    + бит
+                                  </button>
                                 )}
                                 {(p.charTags?.length || p.locTag) ? (
                                   <div className="flex items-center gap-1 flex-wrap">

@@ -135,6 +135,9 @@ export interface DevPlannedScene {
   pushedText?: string
   /** слепок note на момент последнего пуша */
   pushedNote?: string
+  /** T-356: биты сцены — под-пункты («мы узнаём что…», «знакомимся с…»).
+   *  При пуше попадают в промпт «ПЛАН: …» списком. */
+  beats?: string[]
 }
 
 /** Серия в плане посерийника — «заявка» проекта, пишется ДО сценария.
@@ -151,6 +154,12 @@ export interface DevEpisode {
   /** Исход серии: чем закончилась и какой крючок остался */
   outcome?: string
   status?: DevEpisodeStatus
+  /** T-356: структурированный задел серии — редактируемые заметки автора */
+  protagonist?: string
+  goal?: string
+  obstacle?: string
+  arc?: string
+  notes?: string
   /** План сцен серии — scene-by-scene outline до написания сценария */
   scenePlan?: DevPlannedScene[]
 }
@@ -163,6 +172,13 @@ export interface ProjectDevelopment {
   folders?: DevFolder[]
   /** План серий посерийника — карточки с синопсисами, не привязаны к тексту */
   episodes?: DevEpisode[]
+  /** T-356: несохранённые черновики серий (номер → редактируемый срез полей).
+   *  Persist в проекте — переживает перезагрузку; снимается при «Сохранить». */
+  episodeDrafts?: Record<number, Partial<DevEpisode>>
+  /** T-356: номера серий, убранные из посерийника вручную.
+   *  Дырки в нумерации допустимы (решение по брифингу): серия уходит из списка,
+   *  её сценарий/сцены не трогаются. Восстановление — из списка удалённых. */
+  removedEpisodes?: number[]
   /** План сцен для НЕсериального проекта (фильм) — аналог scenePlan серии.
    *  У сериалов план сцен живёт внутри каждой DevEpisode. */
   scenePlan?: DevPlannedScene[]

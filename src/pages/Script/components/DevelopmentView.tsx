@@ -44,7 +44,7 @@ interface DevelopmentViewProps {
   isSerial?: boolean
   episodesCount?: number
   development: ProjectDevelopment | undefined
-  onDevelopmentChange: (dev: ProjectDevelopment) => void
+  onDevelopmentChange: (dev: ProjectDevelopment | ((prev: ProjectDevelopment) => ProjectDevelopment)) => void
   /** клик по сцене из выборки — переход в текст */
   onSceneClick?: (sceneId: string) => void
   /** HTML-контент скриптов по сериям — для редактирования сцен в выборке */
@@ -137,7 +137,12 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
 
   const dev = development ?? emptyDev
   const folders = dev.folders ?? []
-  const setDev = (patch: Partial<ProjectDevelopment>) => onDevelopmentChange({ ...dev, ...patch })
+  /* T-356: setDev — функциональный апдейт: патч накатывается на СВЕЖЕЕ состояние
+   *  стора (onDevelopmentChange принимает (prev)=>next). Раньше последовательные
+   *  setDev в одном handler затирали друг друга — второй читал устаревший dev
+   *  render-скупа и перезаписывал development без изменений первого. */
+  const setDev = (patch: Partial<ProjectDevelopment> | ((cur: ProjectDevelopment) => Partial<ProjectDevelopment>)) =>
+    onDevelopmentChange((cur) => ({ ...cur, ...(typeof patch === 'function' ? patch(cur) : patch) }))
 
   const textPrimary = isDark ? '#f1f5f9' : '#111827'
   const textSecondary = isDark ? '#9ca3af' : '#6b7280'
@@ -228,12 +233,13 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
   // T-278: иммутабельно — элементы стора заморожены (immer), мутация бросала TypeError
   // ── Посерийник: план серий (питч до сценария) ──
   const episodeNumbers = useMemo(() => {
+    const removed = new Set(dev.removedEpisodes ?? [])
     const nums = new Set<number>()
-    for (let i = 1; i <= (episodesCount || 0); i++) nums.add(i)
-    for (const e of dev.episodes ?? []) nums.add(e.number)
-    for (const s of scenes) nums.add(s._episode ?? 1)
+    for (let i = 1; i <= (episodesCount || 0); i++) if (!removed.has(i)) nums.add(i)
+    for (const e of dev.episodes ?? []) if (!removed.has(e.number)) nums.add(e.number)
+    for (const s of scenes) if (!removed.has(s._episode ?? 1)) nums.add(s._episode ?? 1)
     return [...nums].sort((a, b) => a - b)
-  }, [episodesCount, dev.episodes, scenes])
+  }, [episodesCount, dev.episodes, dev.removedEpisodes, scenes])
 
   const epStats = useMemo(() => {
     const m = new Map<number, { scenes: number; seconds: number; hasText: boolean }>()
@@ -256,13 +262,50 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
   }, [scenes, contentsByEpisode])
 
   const saveEpisode = (ep: DevEpisode) => {
-    const list = dev.episodes ?? []
-    const exists = list.some((e) => e.number === ep.number)
-    setDev({
-      episodes: exists
-        ? list.map((e) => (e.number === ep.number ? ep : e))
-        : [...list, ep].sort((a, b) => a.number - b.number),
+    setDev((cur) => {
+      const list = cur.episodes ?? []
+      const exists = list.some((e) => e.number === ep.number)
+      const drafts = { ...(cur.episodeDrafts ?? {}) }
+      delete drafts[ep.number]
+      return {
+        episodes: exists
+          ? list.map((e) => (e.number === ep.number ? ep : e))
+          : [...list, ep].sort((a, b) => a.number - b.number),
+        episodeDrafts: drafts,
+      }
     })
+  }
+
+  /* T-356: черновик серии — persist в dev.episodeDrafts, переживает перезагрузку */
+  const setEpDraft = (n: number, patch: Partial<DevEpisode>) => {
+    setDev((cur) => ({
+      episodeDrafts: { ...(cur.episodeDrafts ?? {}), [n]: { ...(cur.episodeDrafts?.[n] ?? {}), ...patch } },
+    }))
+  }
+  /* T-356: удаление серии — только задел; сценарий/сцены серии не трогаем.
+   *  Запрет при сценах/тексте — сначала очистить сценарий серии. Дырки в номерах допустимы. */
+  const episodeHasContent = (n: number) => {
+    const st = epStats.get(n)
+    return !!(st && (st.scenes > 0 || st.hasText))
+  }
+  const removeEpisode = (n: number) => {
+    if (episodeHasContent(n)) return
+    const ep = dev.episodes?.find((e) => e.number === n)
+    const hasPayload = !!(ep && (ep.title || ep.logline || ep.synopsis || ep.outcome || ep.scenePlan?.length))
+    if (hasPayload && !window.confirm(`Удалить задел «Серия ${n}» (логлайн, синопсис, план сцен)? Сценарий не затрагивается.`)) return
+    setDev((cur) => {
+      const drafts = { ...(cur.episodeDrafts ?? {}) }
+      delete drafts[n]
+      return {
+        episodes: (cur.episodes ?? []).filter((e) => e.number !== n),
+        episodeDrafts: drafts,
+        removedEpisodes: [...(cur.removedEpisodes ?? []), n].sort((a, b) => a - b),
+      }
+    })
+    if (selectedEpisode === n) setSelectedEpisode(null)
+  }
+  const restoreEpisode = (n: number) => {
+    setDev((cur) => ({ removedEpisodes: (cur.removedEpisodes ?? []).filter((x) => x !== n) }))
   }
 
   const importChars = () => {
@@ -784,37 +827,74 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
               <div className="w-72 shrink-0 overflow-y-auto space-y-2">
                 <div className="flex items-center justify-between mb-2">
                   <span style={{ fontSize: 12, color: textSecondary }}>
-                    {episodeNumbers.length} серий · {dev.episodes?.filter((e) => e.synopsis).length ?? 0} с синопсисом
+                    {episodeNumbers.length} серий · {episodeNumbers.filter((n) => {
+                      const ep = dev.episodes?.find((e) => e.number === n)
+                      const dr = dev.episodeDrafts?.[n]
+                      return !!(ep?.title || ep?.logline || ep?.synopsis || ep?.scenePlan?.length || (dr && Object.keys(dr).length))
+                    }).length} с заделом
                   </span>
                 </div>
                 {episodeNumbers.map((n) => {
-                  const ep = dev.episodes?.find((e) => e.number === n)
+                  const draft = dev.episodeDrafts?.[n]
+                  const saved = dev.episodes?.find((e) => e.number === n)
+                  const ep = draft ? { ...saved, ...draft, number: n } as DevEpisode : saved
                   const stt = ep?.status ? EP_STATUS[ep.status] : null
                   const isSelected = selectedEpisode === n
+                  const hasContent = episodeHasContent(n)
                   return (
-                    <button
-                      key={n}
-                      onClick={() => setSelectedEpisode(n)}
-                      className="w-full text-left rounded-lg p-3 transition-all hover:brightness-110"
-                      style={{
-                        background: isSelected ? 'rgba(249,115,22,0.15)' : cardBg,
-                        border: `1px solid ${isSelected ? 'rgba(249,115,22,0.4)' : border}`,
-                        color: textPrimary,
-                      }}
-                    >
-                      <div className="flex items-center justify-between gap-2 mb-1">
-                        <span className="text-sm font-bold">Серия {n}</span>
-                        {stt && (
-                          <span className="text-[9px] px-1.5 py-0.5 rounded-full font-semibold shrink-0" style={{ background: `${stt.c}22`, color: stt.c }}>{stt.l}</span>
+                    <div key={n} className="group/ep relative">
+                      <button
+                        onClick={() => setSelectedEpisode(n)}
+                        className="w-full text-left rounded-lg p-3 transition-all hover:brightness-110"
+                        style={{
+                          background: isSelected ? 'rgba(249,115,22,0.15)' : cardBg,
+                          border: `1px solid ${isSelected ? 'rgba(249,115,22,0.4)' : border}`,
+                          color: textPrimary,
+                        }}
+                      >
+                        <div className="flex items-center justify-between gap-2 mb-1">
+                          <span className="text-sm font-bold flex items-center gap-1.5">
+                            Серия {n}
+                            {draft && (
+                              <span className="w-1.5 h-1.5 rounded-full inline-block" style={{ background: '#f59e0b' }}
+                                title="Есть несохранённые правки (черновик)" />
+                            )}
+                          </span>
+                          {stt && (
+                            <span className="text-[9px] px-1.5 py-0.5 rounded-full font-semibold shrink-0" style={{ background: `${stt.c}22`, color: stt.c }}>{stt.l}</span>
+                          )}
+                        </div>
+                        {ep?.title && <div className="text-xs truncate" style={{ color: textSecondary }}>{ep.title}</div>}
+                        {ep?.logline && (
+                          <div className="text-[11px] mt-1 line-clamp-2 leading-snug" style={{ color: textSecondary }}>{ep.logline}</div>
                         )}
-                      </div>
-                      {ep?.title && <div className="text-xs truncate" style={{ color: textSecondary }}>{ep.title}</div>}
-                      {(ep?.scenePlan?.length ?? 0) > 0 && (
-                        <div className="text-[10px] mt-1" style={{ color: textSecondary }}>{ep!.scenePlan!.length} в плане</div>
-                      )}
-                    </button>
+                        {(ep?.scenePlan?.length ?? 0) > 0 && (
+                          <div className="text-[10px] mt-1" style={{ color: textSecondary }}>{ep!.scenePlan!.length} в плане</div>
+                        )}
+                      </button>
+                      <button
+                        onClick={(e) => { e.stopPropagation(); removeEpisode(n) }}
+                        disabled={hasContent}
+                        title={hasContent ? 'Нельзя удалить: у серии есть сцены или текст — сначала очистите сценарий серии' : 'Удалить серию из посерийника (сценарий не затрагивается)'}
+                        className="absolute top-2 right-2 p-1 rounded opacity-0 group-hover/ep:opacity-100 hover:bg-white/10 disabled:opacity-0"
+                        style={{ color: hasContent ? `${textSecondary}66` : textSecondary }}>
+                        <X size={12} />
+                      </button>
+                    </div>
                   )
                 })}
+                {/* T-356: удалённые серии — дырки в нумерации, можно вернуть */}
+                {(dev.removedEpisodes ?? []).map((n) => (
+                  <div key={`rm-${n}`} className="flex items-center justify-between rounded-lg px-3 py-2"
+                    style={{ border: `1px dashed ${border}`, opacity: 0.55 }}>
+                    <span className="text-xs" style={{ color: textSecondary }}>Серия {n} — удалена</span>
+                    <button onClick={() => restoreEpisode(n)}
+                      className="text-[10px] font-semibold px-2 py-0.5 rounded-full hover:brightness-125"
+                      style={{ background: 'rgba(52,211,153,0.1)', color: '#34d399', border: '1px solid rgba(52,211,153,0.3)' }}>
+                      вернуть
+                    </button>
+                  </div>
+                ))}
                 <button onClick={() => setSelectedEpisode((episodeNumbers[episodeNumbers.length - 1] ?? 0) + 1)}
                   className="w-full flex items-center justify-center gap-1.5 py-2 rounded-lg font-semibold transition-all hover:brightness-110"
                   style={{ gap: 6, fontSize: 12, background: 'rgba(249,115,22,0.12)', color: '#fb923c', border: '1px dashed rgba(249,115,22,0.4)' }}>
@@ -822,11 +902,19 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
                 </button>
               </div>
 
-              {/* Справа — редактор серии */}
+              {/* Справа — редактор серии. key по номеру: иначе локальный state
+                  переживал бы смену серии и показывал чужие данные (баг stale-state) */}
               {selectedEpisode ? (
                 <EpisodeEditor
-                  ep={dev.episodes?.find((e) => e.number === selectedEpisode) ?? { number: selectedEpisode }}
+                  key={selectedEpisode}
+                  ep={(() => {
+                    const saved = dev.episodes?.find((e) => e.number === selectedEpisode) ?? { number: selectedEpisode }
+                    const draft = dev.episodeDrafts?.[selectedEpisode]
+                    return draft ? ({ ...saved, ...draft, number: selectedEpisode } as DevEpisode) : saved
+                  })()}
                   stats={epStats.get(selectedEpisode)}
+                  hasDraft={!!dev.episodeDrafts?.[selectedEpisode]}
+                  onDraft={setEpDraft}
                   isDark={isDark}
                   cardBg={cardBg}
                   border={border}
@@ -2383,6 +2471,44 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
                   className="w-full rounded-lg px-4 py-2 text-sm resize-none outline-none"
                   style={{ background: 'transparent', border: `1px dashed ${border}`, color: textSecondary }} />
               )}
+              {/* T-356: биты сцены — под-пункты («бит 1: мы узнаём…»), в промпт при пуше */}
+              {isScene && ((p.beats?.length ?? 0) > 0 || p.text.trim()) && (
+                <div className="space-y-1.5 pl-3" style={{ borderLeft: `2px solid ${border}` }}>
+                  {(p.beats ?? []).map((b, bi) => (
+                    <div key={bi} className="flex items-center gap-1.5">
+                      <span className="text-[10px] w-8 shrink-0" style={{ color: textSecondary }}>бит {bi + 1}</span>
+                      <input
+                        value={b}
+                        onChange={(e) => upd(p.id, { beats: (p.beats ?? []).map((x, xi) => xi === bi ? e.target.value : x) })}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' && b.trim()) {
+                            e.preventDefault()
+                            const nb = [...(p.beats ?? [])]
+                            nb.splice(bi + 1, 0, '')
+                            upd(p.id, { beats: nb })
+                          } else if (e.key === 'Backspace' && !b && (p.beats?.length ?? 0) > 1) {
+                            e.preventDefault()
+                            upd(p.id, { beats: (p.beats ?? []).filter((_, xi) => xi !== bi) })
+                          }
+                        }}
+                        placeholder="что происходит/раскрывается в бите…"
+                        className="flex-1 rounded-md px-2.5 py-1 text-[12px] outline-none"
+                        style={{ background: 'transparent', border: `1px dashed ${border}`, color: textSecondary }} />
+                      <button onClick={() => upd(p.id, { beats: (p.beats ?? []).filter((_, xi) => xi !== bi) })}
+                        className="p-0.5 rounded hover:bg-white/10" style={{ color: textSecondary }} title="Убрать бит">
+                        <X size={11} />
+                      </button>
+                    </div>
+                  ))}
+                  <button
+                    onClick={() => upd(p.id, { beats: [...(p.beats ?? []), ''] })}
+                    className="text-[10px] font-semibold px-2 py-0.5 rounded-full hover:brightness-125"
+                    style={{ color: textSecondary, border: `1px dashed ${border}` }}
+                    title="Добавить бит — микрошаг внутри сцены">
+                    + бит
+                  </button>
+                </div>
+              )}
               {/* T-355: теги — чипы + автоподсказка */}
               {isScene && ((p.charTags?.length ?? 0) > 0 || p.locTag || suggestTags(p).length > 0) && (
                 <div className="flex items-center gap-1.5 flex-wrap">
@@ -2523,9 +2649,12 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
 }
 /* ── Модал серии посерийника — «заявка» проекта, пишется до сценария ── */
 /* ── Редактор серии посерийника — панель справа без модального оверлея ── */
-function EpisodeEditor({ ep, stats, isDark, cardBg, border, textPrimary, textSecondary, fieldBg, onSave, planScenes, onPlanScenePush, onPlanSceneUpdate, onPlanSceneLink, onPlanOrderSync, onSceneClick, contentsByEpisode, characters, locations }: {
+function EpisodeEditor({ ep, stats, isDark, cardBg, border, textPrimary, textSecondary, fieldBg, onSave, hasDraft, onDraft, planScenes, onPlanScenePush, onPlanSceneUpdate, onPlanSceneLink, onPlanOrderSync, onSceneClick, contentsByEpisode, characters, locations }: {
   ep: DevEpisode
   stats?: { scenes: number; seconds: number; hasText: boolean }
+  /** T-356: у серии есть сохранённый черновик (точка в списке) */
+  hasDraft?: boolean
+  onDraft?: (n: number, patch: Partial<DevEpisode>) => void
   isDark: boolean
   cardBg: string
   border: string
@@ -2549,11 +2678,32 @@ function EpisodeEditor({ ep, stats, isDark, cardBg, border, textPrimary, textSec
   const [synopsis, setSynopsis] = useState(ep.synopsis ?? '')
   const [outcome, setOutcome] = useState(ep.outcome ?? '')
   const [status, setStatus] = useState<DevEpisodeStatus>(ep.status ?? 'idea')
+  const [protagonist, setProtagonist] = useState(ep.protagonist ?? '')
+  const [goal, setGoal] = useState(ep.goal ?? '')
+  const [obstacle, setObstacle] = useState(ep.obstacle ?? '')
+  const [arc, setArc] = useState(ep.arc ?? '')
+  const [notes, setNotes] = useState(ep.notes ?? '')
   const [plan, setPlan] = useState<DevPlannedScene[]>(ep.scenePlan ?? [])
+
+  /** T-356: поле → локальный state + черновик (persist, переживает перезагрузку) */
+  const draftPatch = (patch: Partial<DevEpisode>) => onDraft?.(ep.number, patch)
+  const changeTitle = (v: string) => { setTitle(v); draftPatch({ title: v }) }
+  const changeLogline = (v: string) => { setLogline(v); draftPatch({ logline: v }) }
+  const changeSynopsis = (v: string) => { setSynopsis(v); draftPatch({ synopsis: v }) }
+  const changeOutcome = (v: string) => { setOutcome(v); draftPatch({ outcome: v }) }
+  const changeStatus = (v: DevEpisodeStatus) => { setStatus(v); draftPatch({ status: v }) }
+  const changeProtagonist = (v: string) => { setProtagonist(v); draftPatch({ protagonist: v }) }
+  const changeGoal = (v: string) => { setGoal(v); draftPatch({ goal: v }) }
+  const changeObstacle = (v: string) => { setObstacle(v); draftPatch({ obstacle: v }) }
+  const changeArc = (v: string) => { setArc(v); draftPatch({ arc: v }) }
+  const changeNotes = (v: string) => { setNotes(v); draftPatch({ notes: v }) }
+  const changePlan = (p: DevPlannedScene[]) => { setPlan(p); draftPatch({ scenePlan: p }) }
 
   /** Общий снапшот эпизода с текущим локальным состоянием (для save и push) */
   const buildEp = (): DevEpisode => {
-    const cleaned = plan.filter((p) => p.text.trim()).map((p) => ({ ...p, text: p.text.trim(), note: p.note?.trim() || undefined }))
+    const cleaned = plan
+      .filter((p) => p.text.trim())
+      .map((p) => ({ ...p, text: p.text.trim(), note: p.note?.trim() || undefined, beats: (p.beats ?? []).map((b) => b.trim()).filter(Boolean) }))
     return {
       ...ep,
       title: title.trim() || undefined,
@@ -2561,10 +2711,42 @@ function EpisodeEditor({ ep, stats, isDark, cardBg, border, textPrimary, textSec
       synopsis: synopsis.trim() || undefined,
       outcome: outcome.trim() || undefined,
       status,
+      protagonist: protagonist.trim() || undefined,
+      goal: goal.trim() || undefined,
+      obstacle: obstacle.trim() || undefined,
+      arc: arc.trim() || undefined,
+      notes: notes.trim() || undefined,
       scenePlan: cleaned.length ? cleaned : undefined,
     }
   }
   const handleSave = () => onSave(buildEp())
+
+  /* T-356: ре-синк при внешних изменениях ep (пуш/обновление/откат/merge) —
+   *  adjust-state-during-render (паттерн React-доков, не эффект). При собственных
+   *  правках значение совпадает с локальным → setState bail-out, курсор не дёргается.
+   *  Закрывает старый баг «статусы после пуша не обновляются до перемонтирования». */
+  const [prevEp, setPrevEp] = useState(ep)
+  if (prevEp.title !== ep.title) setTitle(ep.title ?? '')
+  if (prevEp.logline !== ep.logline) setLogline(ep.logline ?? '')
+  if (prevEp.synopsis !== ep.synopsis) setSynopsis(ep.synopsis ?? '')
+  if (prevEp.outcome !== ep.outcome) setOutcome(ep.outcome ?? '')
+  if (prevEp.status !== ep.status) setStatus(ep.status ?? 'idea')
+  if (prevEp.protagonist !== ep.protagonist) setProtagonist(ep.protagonist ?? '')
+  if (prevEp.goal !== ep.goal) setGoal(ep.goal ?? '')
+  if (prevEp.obstacle !== ep.obstacle) setObstacle(ep.obstacle ?? '')
+  if (prevEp.arc !== ep.arc) setArc(ep.arc ?? '')
+  if (prevEp.notes !== ep.notes) setNotes(ep.notes ?? '')
+  if (prevEp.scenePlan !== ep.scenePlan) setPlan(ep.scenePlan ?? [])
+  if (prevEp !== ep) setPrevEp(ep)
+
+  /** T-356: авто-статус — подсказка-чип, ручной селект остаётся главным */
+  const statusHint = (() => {
+    const sceneItems = plan.filter((p) => (p.kind ?? 'scene') === 'scene')
+    if (status !== 'done' && sceneItems.length > 0 && sceneItems.every((p) => p.sceneId) && stats?.hasText) return 'done' as const
+    if ((status === 'idea' || status === 'planned') && stats?.hasText) return 'drafting' as const
+    if (status === 'idea' && (sceneItems.length > 0 || logline.trim() || synopsis.trim())) return 'planned' as const
+    return null
+  })()
   /** Пуш/обновление/привязка: сначала сохраняем эпизод (store свежий), потом операция.
    *  Иначе локальные правки плана затрутся или уйдёт старый текст. */
   const handlePush = (itemId: string) => { handleSave(); onPlanScenePush?.(ep.number, itemId) }
@@ -2574,7 +2756,15 @@ function EpisodeEditor({ ep, stats, isDark, cardBg, border, textPrimary, textSec
   return (
     <div className="flex-1 overflow-y-auto rounded-xl p-6 space-y-5" style={{ background: cardBg, border }}>
       <div className="flex items-center justify-between pb-3" style={{ borderBottom: `1px solid ${border}` }}>
-        <span className="text-base font-bold" style={{ color: '#fb923c' }}>Серия {ep.number}</span>
+        <span className="text-base font-bold flex items-center gap-2" style={{ color: '#fb923c' }}>
+          Серия {ep.number}
+          {hasDraft && (
+            <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full normal-case"
+              style={{ background: 'rgba(245,158,11,0.12)', color: '#f59e0b', border: '1px solid rgba(245,158,11,0.35)' }}>
+              черновик
+            </span>
+          )}
+        </span>
         {stats && (
           <span className="text-xs" style={{ color: stats.hasText ? textSecondary : '#f59e0b' }}>
             {stats.hasText ? `${stats.scenes} сцен · ${Math.round(stats.seconds / 60)} мин` : 'нет сценария'}
@@ -2584,38 +2774,82 @@ function EpisodeEditor({ ep, stats, isDark, cardBg, border, textPrimary, textSec
 
       <div className="grid grid-cols-3 gap-5">
         <CharField color={textSecondary} label="НАЗВАНИЕ">
-          <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Рабочее название…"
+          <input value={title} onChange={(e) => changeTitle(e.target.value)} placeholder="Рабочее название…"
             className="w-full rounded-lg px-4 py-2.5 text-sm outline-none"
             style={{ background: fieldBg, border: `1px solid ${border}`, color: textPrimary }} />
         </CharField>
         <CharField color={textSecondary} label="СТАТУС">
           <DevSelect
             value={status}
-            onChange={(v) => setStatus(v as DevEpisodeStatus)}
+            onChange={(v) => changeStatus(v as DevEpisodeStatus)}
             isDark={isDark}
             options={Object.entries(EP_STATUS).map(([v, s]) => ({ v, l: s.l }))}
           />
         </CharField>
       </div>
 
+      {/* T-356: авто-статус — подсказка-чип, не принудиловка */}
+      {statusHint && (
+        <div className="flex items-center gap-2 text-[11px] rounded-lg px-3 py-2"
+          style={{ background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.25)', color: textSecondary }}>
+          <span>Похоже, серия уже «{EP_STATUS[statusHint].l.toLowerCase()}»</span>
+          <button onClick={() => changeStatus(statusHint)}
+            className="font-semibold px-2 py-0.5 rounded-full hover:brightness-125"
+            style={{ background: 'rgba(245,158,11,0.15)', color: '#f59e0b', border: '1px solid rgba(245,158,11,0.35)' }}>
+            применить
+          </button>
+        </div>
+      )}
+
       <CharField color={textSecondary} label="ЛОГЛАЙН">
-        <input value={logline} onChange={(e) => setLogline(e.target.value)} placeholder="1–2 предложения: герой + цель + препятствие…"
+        <input value={logline} onChange={(e) => changeLogline(e.target.value)} placeholder="1–2 предложения: герой + цель + препятствие…"
           className="w-full rounded-lg px-4 py-2.5 text-sm outline-none"
           style={{ background: fieldBg, border: `1px solid ${border}`, color: textPrimary }} />
       </CharField>
 
       <CharField color={textSecondary} label="СИНОПСИС СЕРИИ">
-        <textarea value={synopsis} onChange={(e) => setSynopsis(e.target.value)} rows={8}
+        <textarea value={synopsis} onChange={(e) => changeSynopsis(e.target.value)} rows={8}
           placeholder="100–200 слов: ситуация → попытка → поворот → исход. Чем серия двигает сезон…"
           className="w-full rounded-lg px-4 py-3 text-sm resize-none outline-none leading-relaxed"
           style={{ background: fieldBg, border: `1px solid ${border}`, color: textPrimary }} />
+      </CharField>
+
+      {/* T-356: структурированный задел серии — герой/цель/препятствие/арка/заметки */}
+      <CharDivider l="ЗАДЕЛ СЕРИИ" />
+      <div className="grid grid-cols-3 gap-4">
+        <CharField color={textSecondary} label="ГЕРОЙ">
+          <input value={protagonist} onChange={(e) => changeProtagonist(e.target.value)} placeholder="Кто в центре серии…"
+            className="w-full rounded-lg px-3 py-2 text-sm outline-none"
+            style={{ background: fieldBg, border: `1px solid ${border}`, color: textPrimary }} />
+        </CharField>
+        <CharField color={textSecondary} label="ЦЕЛЬ">
+          <input value={goal} onChange={(e) => changeGoal(e.target.value)} placeholder="Чего хочет добиться…"
+            className="w-full rounded-lg px-3 py-2 text-sm outline-none"
+            style={{ background: fieldBg, border: `1px solid ${border}`, color: textPrimary }} />
+        </CharField>
+        <CharField color={textSecondary} label="ПРЕПЯТСТВИЕ">
+          <input value={obstacle} onChange={(e) => changeObstacle(e.target.value)} placeholder="Что/кто мешает…"
+            className="w-full rounded-lg px-3 py-2 text-sm outline-none"
+            style={{ background: fieldBg, border: `1px solid ${border}`, color: textPrimary }} />
+        </CharField>
+      </div>
+      <CharField color={textSecondary} label="АРКА СЕРИИ">
+        <input value={arc} onChange={(e) => changeArc(e.target.value)} placeholder="Что меняется в герое/сезоне за эту серию…"
+          className="w-full rounded-lg px-4 py-2.5 text-sm outline-none"
+          style={{ background: fieldBg, border: `1px solid ${border}`, color: textPrimary }} />
+      </CharField>
+      <CharField color={textSecondary} label="ЗАМЕТКИ">
+        <textarea value={notes} onChange={(e) => changeNotes(e.target.value)} rows={3}
+          placeholder="Свободные заметки по серии: идеи, референсы, вопросы к себе…"
+          className="w-full rounded-lg px-4 py-3 text-sm resize-none outline-none leading-relaxed"
+          style={{ background: 'transparent', border: `1px dashed ${border}`, color: textPrimary }} />
       </CharField>
 
       {/* План сцен серии — scene-by-scene outline до написания сценария (T-354) */}
       <CharDivider l="ПЛАН СЦЕН" />
       <PlanSceneList
         plan={plan}
-        onPlanChange={setPlan}
+        onPlanChange={changePlan}
         episode={ep.number}
         scenes={planScenes ?? []}
         isDark={isDark}
@@ -2634,7 +2868,7 @@ function EpisodeEditor({ ep, stats, isDark, cardBg, border, textPrimary, textSec
       />
 
       <CharField color={textSecondary} label="ИСХОД СЕРИИ">
-        <textarea value={outcome} onChange={(e) => setOutcome(e.target.value)} rows={3}
+        <textarea value={outcome} onChange={(e) => changeOutcome(e.target.value)} rows={3}
           placeholder="Чем закончилась серия, какой крючок остался…"
           className="w-full rounded-lg px-4 py-2.5 text-sm resize-none outline-none leading-relaxed"
           style={{ background: fieldBg, border: `1px solid ${border}`, color: textPrimary }} />

@@ -1,10 +1,10 @@
-# HANDOFF (автоген) · 2026-12-28 · `main` · 01ab951 chore(brain): синхронизация handoff после 
+# HANDOFF (автоген) · 2026-12-28 · `main` · 31b1d07 docs(brain): R-98 — правило: фичи Сценария
 
 Сделано:
+- 31b1d07 docs(brain): R-98 — правило: фичи Сценария сопровожд
 - 01ab951 chore(brain): синхронизация handoff после обновления
 - c1755f7 docs(help): «Помощь» — покрытие «План сцен 2.0» и По
 - 2dd7f9c docs(brain): T-355 «Драфты сценария» — отдельный пун
-- db60246 chore(brain): синхронизация handoff после UX-полиров
 
 Дальше:
 1. Data-integrity: мой мёртвый cleanup + scriptId live-путь

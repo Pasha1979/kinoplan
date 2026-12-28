@@ -8,6 +8,8 @@ const pluginKey = new PluginKey('planPrompt')
 export interface PlanPromptInfo {
   text: string
   note?: string
+  /** T-356: биты сцены — под-пункты, рендерятся списком под текстом */
+  beats?: string[]
   /** план изменился после пуша — подсветить янтарным */
   changed?: boolean
 }
@@ -55,6 +57,18 @@ function promptEl(p: PlanPromptInfo, sceneId: string): HTMLElement {
     note.style.opacity = '0.75'
     el.appendChild(note)
   }
+  const beats = (p.beats ?? []).filter((b) => b.trim())
+  beats.forEach((b, i) => {
+    const line = document.createElement('div')
+    line.style.cssText = 'margin-top:2px;opacity:0.85'
+    const tag = document.createElement('span')
+    tag.textContent = `бит ${i + 1}: `
+    tag.style.fontWeight = '600'
+    tag.style.fontStyle = 'normal'
+    line.appendChild(tag)
+    line.appendChild(document.createTextNode(b.trim()))
+    el.appendChild(line)
+  })
   if (p.changed) {
     const badge = document.createElement('span')
     badge.textContent = ' · план изменился'
