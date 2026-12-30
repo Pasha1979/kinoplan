@@ -37,6 +37,8 @@ interface UiStore {
   devLocGrouping: boolean
   /** цвет значка закладки сцены */
   bookmarkColor: string
+  /** показывать строки «ПЛАН: …» и биты внутри сцен редактора */
+  showPlanPrompts: boolean
   /** T-175: последняя вкладка сценария на проект («Продолжить работу») */
   lastScriptTabByProject: Record<string, string>
   /** вкладка, с которой открыть ScriptPage при следующем переходе */
@@ -60,6 +62,7 @@ interface UiStore {
   toggleDevBibleAutoSync: () => void
   toggleDevLocGrouping: () => void
   setBookmarkColor: (c: string) => void
+  togglePlanPrompts: () => void
   setLastScriptTab: (projectId: string, tab: string) => void
   setPendingScriptTab: (tab: string | null) => void
   setHelpMemory: (pageId: string, tab: string, scroll: number) => void
@@ -83,6 +86,7 @@ export const useUiStore = create<UiStore>()(
       devBibleAutoSync: true,
       devLocGrouping: true,
       bookmarkColor: '#ef4444',
+      showPlanPrompts: true,
       lastScriptTabByProject: {},
       pendingScriptTab: null,
       helpMemory: {},
@@ -135,6 +139,9 @@ export const useUiStore = create<UiStore>()(
         set((state) => ({ devLocGrouping: !state.devLocGrouping })),
 
       setBookmarkColor: (c) => set({ bookmarkColor: c }),
+
+      togglePlanPrompts: () =>
+        set((state) => ({ showPlanPrompts: !state.showPlanPrompts })),
 
       setLastScriptTab: (projectId, tab) =>
         set((state) => ({

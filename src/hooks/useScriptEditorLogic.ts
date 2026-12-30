@@ -647,8 +647,8 @@ export function useScriptEditorLogic(options: UseScriptEditorLogicOptions) {
 
   // T-355/P2: карта «сцена → промпт плана» в плагин строк-подсказок
   useEffect(() => {
-    if (!editor || !planPrompts) return
-    const tr = editor.state.tr.setMeta(planPromptPluginKey, { prompts: planPrompts })
+    if (!editor) return
+    const tr = editor.state.tr.setMeta(planPromptPluginKey, { prompts: planPrompts ?? {} })
     editor.view.dispatch(tr)
   }, [editor, planPrompts])
 

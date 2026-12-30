@@ -856,8 +856,9 @@ export default function ScriptPage() {
   }, [planDock, contentByEp, currentScript?.content])
 
   // T-355/P2: sceneId → промпт плана для строки-подсказки внутри сцены
+  const showPlanPrompts = useUiStore((s) => s.showPlanPrompts)
   const planPrompts = useMemo(() => {
-    if (!planDock) return undefined
+    if (!planDock || !showPlanPrompts) return undefined
     const m: Record<string, { text: string; note?: string; beats?: string[]; changed?: boolean }> = {}
     for (const p of planDock.items) {
       if ((p.kind ?? 'scene') !== 'scene' || !p.sceneId || !p.text.trim()) continue
@@ -869,7 +870,7 @@ export default function ScriptPage() {
       }
     }
     return Object.keys(m).length ? m : undefined
-  }, [planDock])
+  }, [planDock, showPlanPrompts])
 
   // T-355/P2: клик по промпту «ПЛАН: …» внутри сцены → док-панель с раскрытым пунктом
   useEffect(() => {
@@ -882,7 +883,7 @@ export default function ScriptPage() {
     }
     window.addEventListener('plan-prompt:open', onOpen)
     return () => window.removeEventListener('plan-prompt:open', onOpen)
-  }, [planDock])
+  }, [planDock, showPlanPrompts])
 
   // T-355: точечная правка пункта плана из док-панели (без полного onDevelopmentChange)
   const patchPlanItem = useCallback((episode: number | null, itemId: string, patch: Partial<DevPlannedScene>) => {

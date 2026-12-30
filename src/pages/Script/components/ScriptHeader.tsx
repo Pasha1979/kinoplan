@@ -1,5 +1,5 @@
 import { memo } from 'react'
-import { ChevronLeft, Save, Settings, X, ChevronRight, AlertTriangle, HelpCircle, Clock, Lock, Unlock, Search, Maximize2, Columns2, MessageSquareText, Wand2, Download, AlignVerticalJustifyCenter, List, Compass, LogOut } from 'lucide-react'
+import { ChevronLeft, Save, Settings, X, ChevronRight, AlertTriangle, HelpCircle, Clock, Lock, Unlock, Search, Maximize2, Columns2, MessageSquareText, Wand2, Download, AlignVerticalJustifyCenter, List, Compass, LogOut, Eye, EyeOff } from 'lucide-react'
 import type { Scene, Script } from '../../../store/scriptStore'
 import { calculateSceneTiming, formatDuration } from '../../../utils/sceneTiming'
 import { useUiStore, type EnterPreset } from '../../../store/uiStore'
@@ -78,6 +78,8 @@ function ScriptHeader({
   const toggleTypewriterMode = useUiStore((s) => s.toggleTypewriterMode)
   const outlineMode = useUiStore((s) => s.outlineMode)
   const toggleOutlineMode = useUiStore((s) => s.toggleOutlineMode)
+  const showPlanPrompts = useUiStore((s) => s.showPlanPrompts)
+  const togglePlanPrompts = useUiStore((s) => s.togglePlanPrompts)
   const autoCloseBrackets = useUiStore((s) => s.autoCloseBrackets)
   const toggleAutoCloseBrackets = useUiStore((s) => s.toggleAutoCloseBrackets)
 
@@ -218,6 +220,18 @@ function ScriptHeader({
           data-tour="btn-outline"
         >
           <List size={15} />
+        </button>
+        {/* Кнопка «План в тексте» — строки «ПЛАН: …» и биты внутри сцен */}
+        <button
+          onClick={togglePlanPrompts}
+          className="w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer kp-hover-icon transition-all"
+          style={{
+            color: showPlanPrompts ? '#818cf8' : textSecondary,
+            background: showPlanPrompts ? 'rgba(99,102,241,0.15)' : 'transparent',
+          }}
+          title={showPlanPrompts ? 'Скрыть план и биты в тексте сцен' : 'Показать план и биты в тексте сцен'}
+        >
+          {showPlanPrompts ? <Eye size={15} /> : <EyeOff size={15} />}
         </button>
         {/* Кнопка Focus Mode */}
         {onToggleFocusMode && (
