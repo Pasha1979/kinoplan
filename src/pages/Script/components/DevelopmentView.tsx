@@ -1079,6 +1079,7 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
                       textPrimary={textPrimary}
                       textSecondary={textSecondary}
                       fieldBg={fieldBg}
+                      cardBg={cardBg}
                       onPushPlanScene={onPushPlanScene}
                       onUpdatePlanScene={onUpdatePlanScene}
                       onLinkPlanScene={onLinkPlanScene}
@@ -1160,6 +1161,7 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
                 textPrimary={textPrimary}
                 textSecondary={textSecondary}
                 fieldBg={fieldBg}
+                cardBg={cardBg}
                 onPushPlanScene={onPushPlanScene}
                 onUpdatePlanScene={onUpdatePlanScene}
                 onLinkPlanScene={onLinkPlanScene}
@@ -2373,7 +2375,7 @@ function planNameHit(tokens: string[], name: string): boolean {
   })
 }
 
-function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, textPrimary, textSecondary, fieldBg,
+function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, textPrimary, textSecondary, fieldBg, cardBg,
   contentsByEpisode, characters = [], locations = [],
   onPushPlanScene, onUpdatePlanScene, onLinkPlanScene, onSyncOrder, onSceneClick }: {
   plan: DevPlannedScene[]
@@ -2387,6 +2389,8 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
   textPrimary: string
   textSecondary: string
   fieldBg: string
+  /** фон панели — для sticky-тулбара */
+  cardBg?: string
   /** HTML контента по сериям — для детекта «текст сцены изменён» */
   contentsByEpisode?: Record<number, string>
   characters?: DevCharacter[]
@@ -2662,7 +2666,8 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
       {/* T-355: ненавязчивый прогресс + batch push; T-358: компакт-режим; T-359: доска.
           Тулбар: 11px + иконки — кнопки должны читаться и находиться сразу */}
       {(plan.length > 0 || freeScenes.length > 0) && (
-        <div className="flex items-center justify-between gap-2 flex-wrap">
+        <div className="sticky top-0 z-10 flex items-center justify-between gap-2 flex-wrap -mx-1 px-1 pt-2 pb-2"
+          style={{ background: cardBg ?? 'transparent' }}>
           <span className="text-[11px]" style={{ color: textSecondary }}>
             {sceneItems.length > 0 ? `В сценарии: ${inScript} из ${sceneItems.length}` : ''}
           </span>
