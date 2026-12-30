@@ -659,27 +659,42 @@ body {
   }
 }
 /* Ховер-стандарт KinoPlan (карточки проектов на главной):
- * рамка оранжевеет + фон чуть поднимается + текст → белый/тёмный +
+ * рамка оранжевеет + фон чуть поднимается + текст → ярче +
  * оранжевая тень; у карточек — лёгкий lift. !important — цвета
- * кнопок задаются inline-стилями модулей. */
-.kp-hover:hover {
+ * кнопок задаются inline-стилями модулей.
+ * Тема берётся из data-theme на <html> (ставится в App.tsx) —
+ * один класс kp-hover работает в обеих темах. */
+.kp-hover:hover,
+.kp-hover-light:hover {
   border-color: rgb(249 115 22 / 0.4) !important;
   background-color: rgb(255 255 255 / 0.05) !important;
   color: #fff !important;
   box-shadow: 0 8px 16px -6px rgb(249 115 22 / 0.25) !important;
 }
-.kp-hover-light:hover {
+[data-theme='light'] .kp-hover:hover,
+[data-theme='light'] .kp-hover-light:hover {
   border-color: #fb923c !important;
   background-color: rgb(249 250 251) !important;
   color: rgb(17 24 39) !important;
 }
-.kp-hover-card:hover {
+.kp-hover-card:hover,
+.kp-hover-card-light:hover {
   transform: translateY(-1px);
   border-color: rgb(249 115 22 / 0.4) !important;
   box-shadow: 0 8px 20px -6px rgb(249 115 22 / 0.15) !important;
 }
-.kp-hover-card-light:hover {
-  transform: translateY(-1px);
+[data-theme='light'] .kp-hover-card:hover,
+[data-theme='light'] .kp-hover-card-light:hover {
   border-color: #fb923c !important;
   box-shadow: 0 8px 16px -6px rgb(249 115 22 / 0.12) !important;
+}
+/* Голые иконки-кнопки (✕, ⋮, маленькие действия): без рамки/тени,
+ * текст уходит в акцент — как звезда избранного на главной. */
+.kp-hover-icon:hover {
+  color: #fdba74 !important;
+  background-color: rgb(249 115 22 / 0.08) !important;
+}
+[data-theme='light'] .kp-hover-icon:hover {
+  color: #ea580c !important;
+  background-color: rgb(249 115 22 / 0.1) !important;
 }

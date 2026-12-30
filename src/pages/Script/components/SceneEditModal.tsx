@@ -200,7 +200,7 @@ function SceneEditModal({ scene, script, sceneIndex, isDark, onClose, onSave }: 
               </span>
             )}
           </div>
-          <button onClick={onClose} className="p-1.5 rounded-lg transition-all hover:bg-white/10" title="Закрыть без сохранения">
+          <button onClick={onClose} className="p-1.5 rounded-lg transition-all kp-hover-icon" title="Закрыть без сохранения">
             <X size={16} style={{ color: textSecondary }} />
           </button>
         </div>
@@ -231,14 +231,14 @@ function SceneEditModal({ scene, script, sceneIndex, isDark, onClose, onSave }: 
         <div className="flex items-center gap-2 px-5 py-3" style={{ borderTop: `1px solid ${border}` }}>
           <button
             onClick={handleSave}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold transition-all"
+            className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold transition-all hover:brightness-110"
             style={{ background: '#fb923c', color: '#fff' }}
           >
             <Save size={13} /> Сохранить
           </button>
           <button
             onClick={() => editor?.commands.undo()}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium transition-all"
+            className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium transition-all hover:brightness-110"
             style={{ background: isDark ? 'rgba(255,255,255,0.06)' : '#f0f0f0', color: textPrimary }}
             title="Отменить последнее действие в редакторе"
           >
@@ -246,7 +246,7 @@ function SceneEditModal({ scene, script, sceneIndex, isDark, onClose, onSave }: 
           </button>
           <button
             onClick={onClose}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium transition-all ml-auto"
+            className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium transition-all ml-auto hover:brightness-110"
             style={{ background: isDark ? 'rgba(255,255,255,0.06)' : '#f0f0f0', color: textSecondary }}
           >
             <ArrowLeft size={13} /> Отменить

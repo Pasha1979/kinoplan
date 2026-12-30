@@ -141,7 +141,7 @@ export function ScriptEditorView({
             <button
               key={type.name}
               onClick={() => setBlockType(type.name)}
-              className="flex items-center gap-1 px-2 py-1 rounded text-xs transition-colors"
+              className="flex items-center gap-1 px-2 py-1 rounded text-xs transition-colors kp-hover"
               style={{
                 background: isActive ? type.color : 'transparent',
                 color: isActive ? '#fff' : isDark ? '#9ca3af' : '#6b7280',

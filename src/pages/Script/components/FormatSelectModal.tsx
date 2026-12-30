@@ -23,13 +23,11 @@ export default function FormatSelectModal({ isDark, textPrimary, textSecondary, 
         <div className="space-y-3 mb-6">
           <button
             onClick={() => onSelect('russian')}
-            className="w-full p-4 rounded-xl text-left transition-all"
+            className="w-full p-4 rounded-xl text-left transition-all hover:brightness-110"
             style={{
               background: isDark ? 'rgba(99,102,241,0.1)' : 'rgba(99,102,241,0.05)',
               border: '1px solid rgba(99,102,241,0.25)',
             }}
-            onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = isDark ? 'rgba(99,102,241,0.15)' : 'rgba(99,102,241,0.1)' }}
-            onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = isDark ? 'rgba(99,102,241,0.1)' : 'rgba(99,102,241,0.05)' }}
           >
             <div className="flex items-center gap-3 mb-2">
               <Globe size={20} style={{ color: '#818cf8' }} />
@@ -43,13 +41,11 @@ export default function FormatSelectModal({ isDark, textPrimary, textSecondary, 
 
           <button
             onClick={() => onSelect('hollywood')}
-            className="w-full p-4 rounded-xl text-left transition-all"
+            className="w-full p-4 rounded-xl text-left transition-all hover:brightness-110"
             style={{
               background: isDark ? 'rgba(34,197,94,0.1)' : 'rgba(34,197,94,0.05)',
               border: '1px solid rgba(34,197,94,0.25)',
             }}
-            onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = isDark ? 'rgba(34,197,94,0.15)' : 'rgba(34,197,94,0.1)' }}
-            onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = isDark ? 'rgba(34,197,94,0.1)' : 'rgba(34,197,94,0.05)' }}
           >
             <div className="flex items-center gap-3 mb-2">
               <Globe size={20} style={{ color: '#22c55e' }} />
@@ -64,7 +60,7 @@ export default function FormatSelectModal({ isDark, textPrimary, textSecondary, 
 
         <button
           onClick={onClose}
-          className="w-full py-3 rounded-xl text-sm font-medium transition-all"
+          className="w-full py-3 rounded-xl text-sm font-medium transition-all hover:brightness-110"
           style={{ background: isDark ? 'rgba(255,255,255,0.05)' : '#f3f4f6', color: textSecondary }}
         >
           Отмена

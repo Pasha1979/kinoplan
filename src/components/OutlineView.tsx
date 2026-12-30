@@ -208,7 +208,7 @@ export default function OutlineView({
             <button
               key={l}
               onClick={() => { if (v !== withSynopsis) onToggleSynopsis() }}
-              className="px-3 py-1.5 text-[11px] font-medium transition-colors"
+              className="px-3 py-1.5 text-[11px] font-medium transition-colors hover:brightness-110"
               style={{
                 background: withSynopsis === v ? 'rgba(99,102,241,0.2)' : 'transparent',
                 color: withSynopsis === v ? '#818cf8' : textSecondary,
@@ -220,7 +220,7 @@ export default function OutlineView({
         </div>
         <button
           onClick={onClose}
-          className="w-7 h-7 rounded-lg flex items-center justify-center"
+          className="w-7 h-7 rounded-lg flex items-center justify-center kp-hover transition-all"
           style={{ color: textSecondary }}
           title="Закрыть каркас (Esc)"
         >

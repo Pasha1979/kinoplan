@@ -55,6 +55,10 @@ function App() {
     migrateLegacyData()
   }, [])
 
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme
+  }, [theme])
+
   const handleSplashFinish = () => {
     setSplashDone(true)
     // Небольшая пауза после гашения заставки, потом плавно появляется приложение

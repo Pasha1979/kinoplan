@@ -219,7 +219,7 @@ export default function HelpModalBase({ isDark, title = 'Помощь', tabs, de
                 }}
               />
               {query && (
-                <button
+                <button className="kp-hover-icon transition-all"
                   onClick={() => setQuery('')}
                   aria-label="Очистить поиск"
                   style={{ position: 'absolute', right: 6, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: textMuted, padding: 0, display: 'flex' }}
@@ -241,8 +241,6 @@ export default function HelpModalBase({ isDark, title = 'Помощь', tabs, de
               borderRadius: 6,
               marginBottom: 4,
             }}
-            onMouseEnter={e => (e.currentTarget.style.background = isDark ? 'rgba(255,255,255,0.08)' : '#f3f4f6')}
-            onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}
           >
             <X size={16} />
           </button>
@@ -253,7 +251,7 @@ export default function HelpModalBase({ isDark, title = 'Помощь', tabs, de
           {tabs.map(tab => {
             const hits = query.trim() && countMatches ? countMatches(tab.id, query) : 0
             return (
-              <button
+              <button className="kp-hover-icon transition-all"
                 key={tab.id}
                 onClick={() => { scrollRef.current = 0; setActiveTab(tab.id) }}
                 style={{

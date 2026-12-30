@@ -128,7 +128,7 @@ export default function SearchBar({
         <div ref={filterRef} className="relative flex-shrink-0">
           <button
             onClick={() => setFilterOpen(v => !v)}
-            className="flex items-center gap-1 px-2 py-1 rounded text-xs font-medium transition-all"
+            className="flex items-center gap-1 px-2 py-1 rounded text-xs font-medium transition-all kp-hover"
             style={{
               background: filter.length > 0 ? chipActiveBg : inputBg,
               color: filter.length > 0 ? '#818cf8' : subText,
@@ -149,7 +149,7 @@ export default function SearchBar({
               {/* Везде */}
               <button
                 onClick={() => { clearFilter(); setFilterOpen(false) }}
-                className="text-left px-2 py-1 rounded text-xs font-medium transition-all"
+                className="text-left px-2 py-1 rounded text-xs font-medium transition-all kp-hover"
                 style={{
                   background: filter.length === 0 ? chipActiveBg : 'transparent',
                   color: filter.length === 0 ? '#818cf8' : subText,
@@ -164,7 +164,7 @@ export default function SearchBar({
                   <button
                     key={chip.value}
                     onClick={() => toggleChip(chip.value)}
-                    className="text-left px-2 py-1 rounded text-xs font-medium transition-all"
+                    className="text-left px-2 py-1 rounded text-xs font-medium transition-all kp-hover"
                     style={{
                       background: active ? chipActiveBg : 'transparent',
                       color: active ? '#818cf8' : subText,

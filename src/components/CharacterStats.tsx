@@ -110,7 +110,7 @@ export default function CharacterStats({ characters, totalScenes, isDark }: Char
               return (
                 <div
                   key={char.id}
-                  className={`rounded-lg border p-3 transition-all hover:scale-[1.02] ${isDark ? 'hover:bg-white/5' : 'hover:bg-gray-50'}`}
+                  className={`rounded-lg border p-3 transition-all hover:scale-[1.02] ${isDark ? 'kp-hover' : 'kp-hover'}`}
                   style={{ borderColor: border }}
                 >
                   {/* Имя и категория */}

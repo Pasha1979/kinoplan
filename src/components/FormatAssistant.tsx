@@ -300,7 +300,7 @@ export default function FormatAssistant({
               <button
                 key={f}
                 onClick={() => setFilter(f)}
-                className="px-2 py-1 rounded text-xs font-medium transition-all"
+                className="px-2 py-1 rounded text-xs font-medium transition-all hover:brightness-110"
                 style={{
                   background: filter === f ? 'rgba(99,102,241,0.15)' : 'transparent',
                   color: filter === f ? '#818cf8' : textSecondary,

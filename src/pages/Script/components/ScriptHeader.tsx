@@ -89,14 +89,12 @@ function ScriptHeader({
         {/* Кнопка возврата */}
         <button
           onClick={onBack}
-          className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-all"
+          className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-all kp-hover"
           style={{
             background: isDark ? 'rgba(255,255,255,0.08)' : '#f0f0f0',
             color: isDark ? '#e5e7eb' : '#374151',
             border: `1px solid ${isDark ? 'rgba(255,255,255,0.12)' : '#d1d5db'}`,
           }}
-          onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = isDark ? 'rgba(255,255,255,0.14)' : '#e5e5e5' }}
-          onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = isDark ? 'rgba(255,255,255,0.08)' : '#f0f0f0' }}
         >
           <ChevronLeft size={14} />
           Назад
@@ -143,14 +141,12 @@ function ScriptHeader({
         {onFormat && (
           <button
             onClick={onFormat}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition-all"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition-all hover:brightness-110"
             style={{
               background: 'rgba(168,85,247,0.15)',
               color: '#a855f7',
               border: '1px solid rgba(168,85,247,0.3)',
             }}
-            onMouseEnter={e => (e.currentTarget as HTMLElement).style.background = 'rgba(168,85,247,0.25)'}
-            onMouseLeave={e => (e.currentTarget as HTMLElement).style.background = 'rgba(168,85,247,0.15)'}
             title="Автоформатирование — распознать блоки и отформатировать"
             data-tour="btn-format"
           >
@@ -163,14 +159,12 @@ function ScriptHeader({
           onClick={onSave}
           disabled={isSaving}
           data-tour="btn-save"
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer disabled:opacity-50"
+          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer disabled:opacity-50 hover:brightness-110"
           style={{
             background: 'rgba(99,102,241,0.15)',
             color: '#818cf8',
             border: '1px solid rgba(99,102,241,0.3)',
           }}
-          onMouseEnter={e => { if (!isSaving) (e.currentTarget as HTMLElement).style.background = 'rgba(99,102,241,0.25)' }}
-          onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = 'rgba(99,102,241,0.15)' }}
         >
           <Save size={13} />
           {isSaving ? 'Сохранение...' : 'Сохранить'}
@@ -179,15 +173,13 @@ function ScriptHeader({
         {onToggleDialoguePicker && (
           <button
             onClick={onToggleDialoguePicker}
-            className="h-8 rounded-lg flex items-center justify-center gap-1 cursor-pointer px-2"
+            className="h-8 rounded-lg flex items-center justify-center gap-1 cursor-pointer px-2 kp-hover transition-all"
             style={{
               color: dialogueActiveCharacter ? '#f59e0b' : textSecondary,
               background: dialogueActiveCharacter ? 'rgba(245,158,11,0.15)' : 'transparent',
               border: dialogueActiveCharacter ? '1px solid rgba(245,158,11,0.3)' : '1px solid transparent',
               minWidth: 32,
             }}
-            onMouseEnter={e => !dialogueActiveCharacter && ((e.currentTarget as HTMLElement).style.background = isDark ? 'rgba(255,255,255,0.08)' : '#f3f4f6')}
-            onMouseLeave={e => !dialogueActiveCharacter && ((e.currentTarget as HTMLElement).style.background = 'transparent')}
             title="Dialogue Mode — диалоги персонажа"
             data-tour="btn-dialogue"
           >
@@ -203,13 +195,11 @@ function ScriptHeader({
         {onToggleSplitScreen && (
           <button
             onClick={onToggleSplitScreen}
-            className="w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer"
+            className="w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer kp-hover-icon transition-all"
             style={{
               color: isSplitScreen ? '#818cf8' : textSecondary,
               background: isSplitScreen ? 'rgba(99,102,241,0.15)' : 'transparent',
             }}
-            onMouseEnter={e => !isSplitScreen && ((e.currentTarget as HTMLElement).style.background = isDark ? 'rgba(255,255,255,0.08)' : '#f3f4f6')}
-            onMouseLeave={e => !isSplitScreen && ((e.currentTarget as HTMLElement).style.background = 'transparent')}
             title="Split Screen — два окна редактора"
             data-tour="btn-split"
           >
@@ -219,13 +209,11 @@ function ScriptHeader({
         {/* Кнопка «Каркас сцен» */}
         <button
           onClick={toggleOutlineMode}
-          className="w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer"
+          className="w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer kp-hover-icon transition-all"
           style={{
             color: outlineMode ? '#818cf8' : textSecondary,
             background: outlineMode ? 'rgba(99,102,241,0.15)' : 'transparent',
           }}
-          onMouseEnter={e => !outlineMode && ((e.currentTarget as HTMLElement).style.background = isDark ? 'rgba(255,255,255,0.08)' : '#f3f4f6')}
-          onMouseLeave={e => !outlineMode && ((e.currentTarget as HTMLElement).style.background = 'transparent')}
           title="Каркас сцен — документ, свёрнутый до шапок"
           data-tour="btn-outline"
         >
@@ -235,13 +223,11 @@ function ScriptHeader({
         {onToggleFocusMode && (
           <button
             onClick={onToggleFocusMode}
-            className="w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer"
+            className="w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer kp-hover-icon transition-all"
             style={{
               color: isFocusMode ? '#818cf8' : textSecondary,
               background: isFocusMode ? 'rgba(99,102,241,0.15)' : 'transparent',
             }}
-            onMouseEnter={e => !isFocusMode && ((e.currentTarget as HTMLElement).style.background = isDark ? 'rgba(255,255,255,0.08)' : '#f3f4f6')}
-            onMouseLeave={e => !isFocusMode && ((e.currentTarget as HTMLElement).style.background = 'transparent')}
             title="Focus Mode — полноэкранный режим"
             data-tour="btn-focus"
           >
@@ -251,10 +237,8 @@ function ScriptHeader({
         {/* Кнопка Поиск */}
         <button
           onClick={onOpenSearch}
-          className="w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer"
+          className="w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer kp-hover-icon transition-all"
           style={{ color: textSecondary }}
-          onMouseEnter={e => (e.currentTarget as HTMLElement).style.background = isDark ? 'rgba(255,255,255,0.08)' : '#f3f4f6'}
-          onMouseLeave={e => (e.currentTarget as HTMLElement).style.background = 'transparent'}
           title="Поиск (Ctrl+F)"
           data-tour="btn-search"
         >
@@ -281,7 +265,7 @@ function ScriptHeader({
         {/* T-171: автозакрытие скобок/кавычек */}
         <button
           onClick={toggleAutoCloseBrackets}
-          className="h-8 px-2 rounded-lg text-[11px] cursor-pointer"
+          className="h-8 px-2 rounded-lg text-[11px] cursor-pointer hover:brightness-110 transition-all"
           style={{
             color: autoCloseBrackets ? '#a5b4fc' : textSecondary,
             background: autoCloseBrackets ? 'rgba(99,102,241,0.15)' : 'transparent',
@@ -295,7 +279,7 @@ function ScriptHeader({
         {/* T-72: авто-типографика при наборе */}
         <button
           onClick={toggleAutoTypography}
-          className="h-8 px-2 rounded-lg text-[11px] cursor-pointer"
+          className="h-8 px-2 rounded-lg text-[11px] cursor-pointer hover:brightness-110 transition-all"
           style={{
             color: autoTypography ? '#a5b4fc' : textSecondary,
             background: autoTypography ? 'rgba(99,102,241,0.15)' : 'transparent',
@@ -310,10 +294,8 @@ function ScriptHeader({
         {onExport && (
           <button
             onClick={onExport}
-            className="w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer"
+            className="w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer kp-hover-icon transition-all"
             style={{ color: textSecondary }}
-            onMouseEnter={e => (e.currentTarget as HTMLElement).style.background = isDark ? 'rgba(255,255,255,0.08)' : '#f3f4f6'}
-            onMouseLeave={e => (e.currentTarget as HTMLElement).style.background = 'transparent'}
             title="Экспорт сценария в Word (.doc)"
             data-tour="btn-export"
           >
@@ -323,10 +305,8 @@ function ScriptHeader({
         {/* Кнопка Настройки — открывает модальное окно */}
         <button
           onClick={onOpenSettings}
-          className="w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer"
+          className="w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer kp-hover-icon transition-all"
           style={{ color: textSecondary }}
-          onMouseEnter={e => (e.currentTarget as HTMLElement).style.background = isDark ? 'rgba(255,255,255,0.08)' : '#f3f4f6'}
-          onMouseLeave={e => (e.currentTarget as HTMLElement).style.background = 'transparent'}
           title="Настройки хронометража"
           data-tour="btn-settings"
         >
@@ -335,10 +315,8 @@ function ScriptHeader({
         {/* Кнопка Помощь — контекстная справка по текущей вкладке */}
         <button
           onClick={onHelp}
-          className="w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer"
+          className="w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer kp-hover-icon transition-all"
           style={{ color: textSecondary }}
-          onMouseEnter={e => (e.currentTarget as HTMLElement).style.background = isDark ? 'rgba(255,255,255,0.08)' : '#f3f4f6'}
-          onMouseLeave={e => (e.currentTarget as HTMLElement).style.background = 'transparent'}
           title="Помощь (F1)"
           data-tour="btn-help"
         >
@@ -347,13 +325,11 @@ function ScriptHeader({
         {/* Кнопка Замок формата */}
         <button
           onClick={onToggleFormatLock}
-          className="w-8 h-8 rounded-lg flex items-center justify-center relative"
+          className="w-8 h-8 rounded-lg flex items-center justify-center relative kp-hover-icon transition-all"
           style={{
             color: formatLocked ? '#f59e0b' : textSecondary,
             background: formatLocked ? 'rgba(245,158,11,0.15)' : 'transparent',
           }}
-          onMouseEnter={e => !formatLocked && ((e.currentTarget as HTMLElement).style.background = isDark ? 'rgba(255,255,255,0.08)' : '#f3f4f6')}
-          onMouseLeave={e => !formatLocked && ((e.currentTarget as HTMLElement).style.background = 'transparent')}
           title={formatLocked ? 'Формат заблокирован — автоопределение отключено' : 'Формат открыт — автоопределение включено'}
           data-tour="btn-lock"
         >
@@ -362,13 +338,11 @@ function ScriptHeader({
         {/* T-105: Typewriter-режим — курсор держится по центру экрана */}
         <button
           onClick={toggleTypewriterMode}
-          className="w-8 h-8 rounded-lg flex items-center justify-center relative"
+          className="w-8 h-8 rounded-lg flex items-center justify-center relative kp-hover-icon transition-all"
           style={{
             color: typewriterMode ? '#818cf8' : textSecondary,
             background: typewriterMode ? 'rgba(99,102,241,0.15)' : 'transparent',
           }}
-          onMouseEnter={e => !typewriterMode && ((e.currentTarget as HTMLElement).style.background = isDark ? 'rgba(255,255,255,0.08)' : '#f3f4f6')}
-          onMouseLeave={e => !typewriterMode && ((e.currentTarget as HTMLElement).style.background = 'transparent')}
           title={typewriterMode ? 'Typewriter: курсор по центру экрана — ВКЛ' : 'Typewriter: курсор по центру экрана'}
           data-tour="btn-typewriter"
         >
@@ -377,13 +351,11 @@ function ScriptHeader({
         {/* Кнопка Format Assistant */}
         <button
           onClick={onToggleAutoFix}
-          className="w-8 h-8 rounded-lg flex items-center justify-center relative"
+          className="w-8 h-8 rounded-lg flex items-center justify-center relative kp-hover-icon transition-all"
           style={{
             color: enableAutoFix ? '#818cf8' : textSecondary,
             background: enableAutoFix ? 'rgba(99,102,241,0.15)' : 'transparent',
           }}
-          onMouseEnter={e => !enableAutoFix && ((e.currentTarget as HTMLElement).style.background = isDark ? 'rgba(255,255,255,0.08)' : '#f3f4f6')}
-          onMouseLeave={e => !enableAutoFix && ((e.currentTarget as HTMLElement).style.background = 'transparent')}
           title="Проверка форматирования"
           data-tour="btn-autofix"
         >
@@ -393,10 +365,8 @@ function ScriptHeader({
         {onStartTour && (
           <button
             onClick={onStartTour}
-            className="w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer"
+            className="w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer kp-hover-icon transition-all"
             style={{ color: '#f59e0b' }}
-            onMouseEnter={e => (e.currentTarget as HTMLElement).style.background = isDark ? 'rgba(245,158,11,0.12)' : '#fef3c7'}
-            onMouseLeave={e => (e.currentTarget as HTMLElement).style.background = 'transparent'}
             title="Демо-тур по возможностям сценария"
             data-tour="btn-tour"
           >
@@ -407,10 +377,8 @@ function ScriptHeader({
         {onExitDemo && (
           <button
             onClick={onExitDemo}
-            className="w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer"
+            className="w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer kp-hover-icon transition-all"
             style={{ color: '#f87171' }}
-            onMouseEnter={e => (e.currentTarget as HTMLElement).style.background = isDark ? 'rgba(248,113,113,0.12)' : '#fef2f2'}
-            onMouseLeave={e => (e.currentTarget as HTMLElement).style.background = 'transparent'}
             title="Выйти из демо — проект не сохранится, вернёт на главную"
           >
             <LogOut size={15} />
@@ -421,10 +389,8 @@ function ScriptHeader({
           <button
             onClick={onToggleRightPanel}
             data-tour="btn-rightpanel"
-            className="w-8 h-8 rounded-lg flex items-center justify-center"
+            className="w-8 h-8 rounded-lg flex items-center justify-center kp-hover-icon transition-all"
             style={{ color: textSecondary }}
-            onMouseEnter={e => (e.currentTarget as HTMLElement).style.background = isDark ? 'rgba(255,255,255,0.08)' : '#f3f4f6'}
-            onMouseLeave={e => (e.currentTarget as HTMLElement).style.background = 'transparent'}
           >
             {rightPanelOpen ? <X size={15} /> : <ChevronRight size={15} />}
           </button>

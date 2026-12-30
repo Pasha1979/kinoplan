@@ -80,10 +80,8 @@ export default function FormatModal({ isDark, rawText, onApply, onClose }: Forma
           </div>
           <button
             onClick={onClose}
-            className="w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer"
+            className="w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer kp-hover-icon transition-all"
             style={{ color: textSecondary }}
-            onMouseEnter={e => (e.currentTarget as HTMLElement).style.background = isDark ? 'rgba(255,255,255,0.08)' : '#f3f4f6'}
-            onMouseLeave={e => (e.currentTarget as HTMLElement).style.background = 'transparent'}
           >
             <X size={18} />
           </button>
@@ -167,20 +165,16 @@ export default function FormatModal({ isDark, rawText, onApply, onClose }: Forma
           <div className="flex items-center gap-2">
             <button
               onClick={onClose}
-              className="px-4 py-2 rounded-lg text-xs font-medium cursor-pointer"
+              className="px-4 py-2 rounded-lg text-xs font-medium cursor-pointer kp-hover transition-all"
               style={{ color: textSecondary, border: `1px solid ${borderColor}` }}
-              onMouseEnter={e => (e.currentTarget as HTMLElement).style.background = isDark ? 'rgba(255,255,255,0.06)' : '#f3f4f6'}
-              onMouseLeave={e => (e.currentTarget as HTMLElement).style.background = 'transparent'}
             >
               Отмена
             </button>
             <button
               onClick={handleApply}
               disabled={blocks.length === 0}
-              className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-medium cursor-pointer disabled:opacity-50"
+              className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-medium cursor-pointer disabled:opacity-50 hover:brightness-110 transition-all"
               style={{ background: accent, color: '#fff' }}
-              onMouseEnter={e => !e.currentTarget.disabled && ((e.currentTarget as HTMLElement).style.background = '#4f46e5')}
-              onMouseLeave={e => ((e.currentTarget as HTMLElement).style.background = accent)}
             >
               <Wand2 size={13} />
               Применить форматирование

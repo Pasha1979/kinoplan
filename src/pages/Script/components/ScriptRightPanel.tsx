@@ -93,7 +93,7 @@ function Section({ icon, title, count, isDark, border, textPrimary, textSecondar
       style={{ border: `1px solid ${border}`, background: isDark ? 'rgba(255,255,255,0.03)' : '#f8fafc' }}
     >
       <button
-        className="w-full flex items-center justify-between px-3 py-2.5 text-left"
+        className="w-full flex items-center justify-between px-3 py-2.5 text-left kp-hover transition-all"
         onClick={() => setOpen(!open)}
       >
         <div className="flex items-center gap-2">
@@ -426,7 +426,7 @@ function ScriptRightPanel({
                 e.stopPropagation()
                 onApplyFix?.(issue)
               }}
-              className="mt-1.5 flex items-center gap-1 px-2 py-1 rounded text-[10px] transition-all"
+              className="mt-1.5 flex items-center gap-1 px-2 py-1 rounded text-[10px] transition-all hover:brightness-110"
               style={{
                 background: 'rgba(99,102,241,0.12)',
                 color: '#818cf8',
@@ -444,10 +444,8 @@ function ScriptRightPanel({
               onDismissIssue(issue.id)
             }}
             title="Пропустить — скрыть эту проблему"
-            className="shrink-0 p-1 rounded-md transition-all"
+            className="shrink-0 p-1 rounded-md transition-all kp-hover"
             style={{ color: textSecondary }}
-            onMouseEnter={(e) => { e.currentTarget.style.color = '#fb923c'; e.currentTarget.style.background = 'rgba(251,146,60,0.12)' }}
-            onMouseLeave={(e) => { e.currentTarget.style.color = textSecondary; e.currentTarget.style.background = 'transparent' }}
           >
             <X size={12} />
           </button>
@@ -530,7 +528,7 @@ function ScriptRightPanel({
           <button
             key={tab.key}
             onClick={() => setActiveTab(tab.key)}
-            className="relative flex-1 flex items-center justify-center gap-1 py-1.5 rounded-lg text-[11px] font-medium transition-all"
+            className="relative flex-1 flex items-center justify-center gap-1 py-1.5 rounded-lg text-[11px] font-medium transition-all kp-hover"
             style={{
               background:
                 activeTab === tab.key ? tabActiveBg : 'transparent',
@@ -628,7 +626,7 @@ function ScriptRightPanel({
           {fixableIssues.length > 0 && (
             <button
               onClick={() => fixableIssues.forEach((issue) => onApplyFix!(issue))}
-              className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold transition-all"
+              className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold transition-all hover:brightness-110"
               style={{
                 background: 'linear-gradient(135deg, rgba(249,115,22,0.2), rgba(251,146,60,0.12))',
                 border: '1px solid rgba(249,115,22,0.4)',
@@ -645,7 +643,7 @@ function ScriptRightPanel({
             <button
               data-testid="renumber-days-btn"
               onClick={onRenumberDays}
-              className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold transition-all mt-2"
+              className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold transition-all mt-2 hover:brightness-110"
               style={{
                 background: 'rgba(52,211,153,0.10)',
                 border: '1px solid rgba(52,211,153,0.3)',
@@ -856,10 +854,8 @@ function ScriptRightPanel({
                         onApplyFix(issue)
                         setFixPopup(null)
                       }}
-                      className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold transition-all"
+                      className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold transition-all hover:brightness-110"
                       style={{ background: '#f97316', color: '#fff' }}
-                      onMouseEnter={(e) => (e.currentTarget.style.background = '#fb923c')}
-                      onMouseLeave={(e) => (e.currentTarget.style.background = '#f97316')}
                     >
                       <Wand2 size={13} />
                       Исправить
@@ -868,7 +864,7 @@ function ScriptRightPanel({
                   {!canFix && (
                     <button
                       onClick={() => setFixPopup(null)}
-                      className="flex-1 px-3 py-2 rounded-xl text-xs font-semibold"
+                      className="flex-1 px-3 py-2 rounded-xl text-xs font-semibold hover:brightness-110 transition-all"
                       style={{ background: isDark ? 'rgba(255,255,255,0.08)' : '#f1f5f9', color: textPrimary }}
                     >
                       Понятно
@@ -877,7 +873,7 @@ function ScriptRightPanel({
                   {canFix && (
                     <button
                       onClick={() => setFixPopup(null)}
-                      className="px-3 py-2 rounded-xl text-xs"
+                      className="px-3 py-2 rounded-xl text-xs kp-hover transition-all"
                       style={{ color: textSecondary }}
                     >
                       Отмена
@@ -890,10 +886,8 @@ function ScriptRightPanel({
                       onDismissIssue(issue.id)
                       setFixPopup(null)
                     }}
-                    className="w-full mt-1.5 py-1.5 rounded-xl text-[11px] transition-all"
+                    className="w-full mt-1.5 py-1.5 rounded-xl text-[11px] transition-all kp-hover"
                     style={{ color: textSecondary }}
-                    onMouseEnter={(e) => { e.currentTarget.style.color = '#fb923c'; e.currentTarget.style.background = 'rgba(251,146,60,0.08)' }}
-                    onMouseLeave={(e) => { e.currentTarget.style.color = textSecondary; e.currentTarget.style.background = 'transparent' }}
                   >
                     Пропустить — больше не показывать
                   </button>
@@ -909,7 +903,7 @@ function ScriptRightPanel({
                           setGroupRules((prev) => { const n = new Set(prev); n.delete(key); return n })
                           setFixPopup(null)
                         }}
-                        className="w-full mt-1.5 py-1.5 rounded-xl text-[11px] transition-all flex items-center justify-center gap-1.5"
+                        className="w-full mt-1.5 py-1.5 rounded-xl text-[11px] transition-all flex items-center justify-center gap-1.5 hover:brightness-110"
                         style={{ color: '#818cf8' }}
                       >
                         <Layers size={11} /> Отменить группировку
@@ -923,7 +917,7 @@ function ScriptRightPanel({
                         setGroupRules((prev) => new Set(prev).add(key))
                         setFixPopup(null)
                       }}
-                      className="w-full mt-1.5 py-1.5 rounded-xl text-[11px] transition-all flex items-center justify-center gap-1.5"
+                      className="w-full mt-1.5 py-1.5 rounded-xl text-[11px] transition-all flex items-center justify-center gap-1.5 hover:brightness-110"
                       style={{ color: '#818cf8' }}
                     >
                       <Layers size={11} /> Сгруппировать одинаковые ({siblings.length})

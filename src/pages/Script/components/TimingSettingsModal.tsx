@@ -196,7 +196,7 @@ export default function TimingSettingsModal({
             <div className="grid grid-cols-2 gap-3">
               <button
                 onClick={() => handleFormatChange('russian')}
-                className="relative flex flex-col items-start gap-2 p-4 rounded-xl text-left transition-all"
+                className="relative flex flex-col items-start gap-2 p-4 rounded-xl text-left transition-all hover:brightness-110"
                 style={{
                   background: tempFormat === 'russian' ? 'rgba(99,102,241,0.12)' : sectionBg,
                   border: `1.5px solid ${tempFormat === 'russian' ? accent : borderColor}`,
@@ -224,7 +224,7 @@ export default function TimingSettingsModal({
 
               <button
                 onClick={() => handleFormatChange('hollywood')}
-                className="relative flex flex-col items-start gap-2 p-4 rounded-xl text-left transition-all"
+                className="relative flex flex-col items-start gap-2 p-4 rounded-xl text-left transition-all hover:brightness-110"
                 style={{
                   background: tempFormat === 'hollywood' ? 'rgba(99,102,241,0.12)' : sectionBg,
                   border: `1.5px solid ${tempFormat === 'hollywood' ? accent : borderColor}`,
@@ -259,7 +259,7 @@ export default function TimingSettingsModal({
               <span className="text-xs font-semibold uppercase tracking-wider" style={{ color: textPrimary }}>
                 Хронометраж
               </span>
-              <button onClick={() => openHelp('text', 'timing')} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: accentLight, fontSize: 11, marginLeft: 'auto' }}>Подробнее</button>
+              <button className="kp-hover-icon transition-all" onClick={() => openHelp('text', 'timing')} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: accentLight, fontSize: 11, marginLeft: 'auto' }}>Подробнее</button>
             </div>
             <div className="grid grid-cols-2 gap-3">
               {timingOptions.map((option) => {
@@ -268,7 +268,7 @@ export default function TimingSettingsModal({
                   <button
                     key={option.value}
                     onClick={() => setTempTimingSystem(option.value)}
-                    className="relative flex flex-col items-start gap-2 p-3.5 rounded-xl text-left transition-all"
+                    className="relative flex flex-col items-start gap-2 p-3.5 rounded-xl text-left transition-all hover:brightness-110"
                     style={{
                       background: selected ? 'rgba(99,102,241,0.12)' : sectionBg,
                       border: `1.5px solid ${selected ? accent : borderColor}`,
@@ -313,7 +313,7 @@ export default function TimingSettingsModal({
                   <button
                     key={option.value}
                     onClick={() => setTempGenreCoefficient(option.value)}
-                    className="relative flex flex-col items-center gap-2 p-3 rounded-xl text-center transition-all"
+                    className="relative flex flex-col items-center gap-2 p-3 rounded-xl text-center transition-all hover:brightness-110"
                     style={{
                       background: selected ? 'rgba(99,102,241,0.12)' : sectionBg,
                       border: `1.5px solid ${selected ? accent : borderColor}`,
@@ -361,7 +361,7 @@ export default function TimingSettingsModal({
               </div>
               <button
                 onClick={toggleShowPlaceholders}
-                className="relative w-11 h-6 rounded-full transition-all flex-shrink-0"
+                className="relative w-11 h-6 rounded-full transition-all flex-shrink-0 hover:brightness-110"
                 style={{
                   background: showPlaceholders ? accent : isDark ? 'rgba(255,255,255,0.15)' : '#d1d5db',
                 }}
@@ -398,7 +398,7 @@ export default function TimingSettingsModal({
               </div>
               <button
                 onClick={toggleA4Mode}
-                className="relative w-11 h-6 rounded-full transition-all flex-shrink-0"
+                className="relative w-11 h-6 rounded-full transition-all flex-shrink-0 hover:brightness-110"
                 style={{
                   background: a4Mode ? accent : isDark ? 'rgba(255,255,255,0.15)' : '#d1d5db',
                 }}
@@ -435,7 +435,7 @@ export default function TimingSettingsModal({
               </div>
               <button
                 onClick={toggleNavigatorActGrouping}
-                className="relative w-11 h-6 rounded-full transition-all flex-shrink-0"
+                className="relative w-11 h-6 rounded-full transition-all flex-shrink-0 hover:brightness-110"
                 style={{
                   background: navigatorActGrouping ? accent : isDark ? 'rgba(255,255,255,0.15)' : '#d1d5db',
                 }}
@@ -463,11 +463,11 @@ export default function TimingSettingsModal({
                   <div className="text-[11px] mt-0.5" style={{ color: textSecondary }}>
                     {outlineSynopsis ? 'По умолчанию «Шапки + синопсис»' : 'По умолчанию только шапки'}
                     {' · '}
-                    <button onClick={() => openHelp('text', 'outline')} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: accentLight, fontSize: 11 }}>Подробнее</button>
+                    <button className="kp-hover-icon transition-all" onClick={() => openHelp('text', 'outline')} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: accentLight, fontSize: 11 }}>Подробнее</button>
                   </div>
                 </div>
               </div>
-              <button onClick={toggleOutlineSynopsis} className="relative w-11 h-6 rounded-full transition-all flex-shrink-0"
+              <button onClick={toggleOutlineSynopsis} className="relative w-11 h-6 rounded-full transition-all flex-shrink-0 hover:brightness-110"
                 style={{ background: outlineSynopsis ? accent : isDark ? 'rgba(255,255,255,0.15)' : '#d1d5db' }}
                 aria-checked={outlineSynopsis} role="switch">
                 <span className="absolute top-0.5 w-5 h-5 rounded-full bg-white transition-all" style={{ left: outlineSynopsis ? '24px' : '2px', boxShadow: '0 1px 3px rgba(0,0,0,0.3)' }} />
@@ -487,7 +487,7 @@ export default function TimingSettingsModal({
                   </div>
                 </div>
               </div>
-              <button onClick={toggleDevBibleAutoSync} className="relative w-11 h-6 rounded-full transition-all flex-shrink-0"
+              <button onClick={toggleDevBibleAutoSync} className="relative w-11 h-6 rounded-full transition-all flex-shrink-0 hover:brightness-110"
                 style={{ background: devBibleAutoSync ? accent : isDark ? 'rgba(255,255,255,0.15)' : '#d1d5db' }}
                 aria-checked={devBibleAutoSync} role="switch">
                 <span className="absolute top-0.5 w-5 h-5 rounded-full bg-white transition-all" style={{ left: devBibleAutoSync ? '24px' : '2px', boxShadow: '0 1px 3px rgba(0,0,0,0.3)' }} />
@@ -507,7 +507,7 @@ export default function TimingSettingsModal({
                   </div>
                 </div>
               </div>
-              <button onClick={toggleDevLocGrouping} className="relative w-11 h-6 rounded-full transition-all flex-shrink-0"
+              <button onClick={toggleDevLocGrouping} className="relative w-11 h-6 rounded-full transition-all flex-shrink-0 hover:brightness-110"
                 style={{ background: devLocGrouping ? accent : isDark ? 'rgba(255,255,255,0.15)' : '#d1d5db' }}
                 aria-checked={devLocGrouping} role="switch">
                 <span className="absolute top-0.5 w-5 h-5 rounded-full bg-white transition-all" style={{ left: devLocGrouping ? '24px' : '2px', boxShadow: '0 1px 3px rgba(0,0,0,0.3)' }} />
@@ -537,7 +537,7 @@ export default function TimingSettingsModal({
                     key={c}
                     onClick={() => setBookmarkColor(c)}
                     title={l}
-                    className="w-7 h-7 rounded-full transition-all"
+                    className="w-7 h-7 rounded-full transition-all hover:brightness-110"
                     style={{
                       background: c,
                       border: bookmarkColor === c ? `2px solid ${isDark ? '#fff' : '#111'}` : '2px solid transparent',
@@ -568,7 +568,7 @@ export default function TimingSettingsModal({
               </div>
               <button
                 onClick={onToggleAutoExtractCharacters}
-                className="relative w-11 h-6 rounded-full transition-all flex-shrink-0"
+                className="relative w-11 h-6 rounded-full transition-all flex-shrink-0 hover:brightness-110"
                 style={{
                   background: autoExtractCharacters ? accent : isDark ? 'rgba(255,255,255,0.15)' : '#d1d5db',
                 }}
@@ -602,7 +602,7 @@ export default function TimingSettingsModal({
                   <div className="text-[11px] mt-0.5" style={{ color: textSecondary }}>
                     Какой клавишей выбирать вариант SmartType
                     {' · '}
-                    <button onClick={() => openHelp('text', 'smarttype-accept')} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: accentLight, fontSize: 11 }}>Подробнее</button>
+                    <button className="kp-hover-icon transition-all" onClick={() => openHelp('text', 'smarttype-accept')} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: accentLight, fontSize: 11 }}>Подробнее</button>
                   </div>
                 </div>
               </div>
@@ -611,7 +611,7 @@ export default function TimingSettingsModal({
                   <button
                     key={k}
                     onClick={() => setSmartTypeAcceptKey(k)}
-                    className="px-4 py-1.5 text-xs font-semibold transition-all"
+                    className="px-4 py-1.5 text-xs font-semibold transition-all kp-hover"
                     style={{
                       background: smartTypeAcceptKey === k ? accent : 'transparent',
                       color: smartTypeAcceptKey === k ? '#fff' : textSecondary,

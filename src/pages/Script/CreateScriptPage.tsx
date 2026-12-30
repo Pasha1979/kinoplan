@@ -157,7 +157,7 @@ export default function CreateScriptPage() {
         <div className="flex items-center gap-3">
           <button
             onClick={handleCancel}
-            className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-all"
+            className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-all hover:brightness-110"
             style={{
               background: isDark ? 'rgba(255,255,255,0.08)' : '#f0f0f0',
               color: isDark ? '#e5e7eb' : '#374151',
@@ -214,7 +214,7 @@ export default function CreateScriptPage() {
                   <button
                     key={option.value}
                     onClick={() => setFormat(option.value)}
-                    className="px-5 py-4 rounded-xl text-sm font-medium transition-all relative group"
+                    className="px-5 py-4 rounded-xl text-sm font-medium transition-all relative group kp-hover"
                     style={{
                       background: format === option.value ? activeBg : inputBg,
                       border: `1px solid ${format === option.value ? activeBorder : inputBorder}`,
@@ -243,7 +243,7 @@ export default function CreateScriptPage() {
                   <button
                     key={option.value}
                     onClick={() => setFontFamily(option.value)}
-                    className="px-5 py-4 rounded-xl text-sm font-medium transition-all relative group"
+                    className="px-5 py-4 rounded-xl text-sm font-medium transition-all relative group kp-hover"
                     style={{
                       background: fontFamily === option.value ? activeBg : inputBg,
                       border: `1px solid ${fontFamily === option.value ? activeBorder : inputBorder}`,
@@ -298,7 +298,7 @@ export default function CreateScriptPage() {
                   <button
                     key={option.value}
                     onClick={() => setTimingSystem(option.value)}
-                    className="px-5 py-4 rounded-xl text-sm font-medium transition-all relative group"
+                    className="px-5 py-4 rounded-xl text-sm font-medium transition-all relative group kp-hover"
                     style={{
                       background: timingSystem === option.value ? activeBg : inputBg,
                       border: `1px solid ${timingSystem === option.value ? activeBorder : inputBorder}`,
@@ -328,7 +328,7 @@ export default function CreateScriptPage() {
                   <button
                     key={option.value}
                     onClick={() => setGenreCoefficient(option.value)}
-                    className="px-5 py-4 rounded-xl text-sm font-medium transition-all relative group"
+                    className="px-5 py-4 rounded-xl text-sm font-medium transition-all relative group kp-hover"
                     style={{
                       background: genreCoefficient === option.value ? activeBg : inputBg,
                       border: `1px solid ${genreCoefficient === option.value ? activeBorder : inputBorder}`,
@@ -347,14 +347,12 @@ export default function CreateScriptPage() {
             <div className="flex items-center justify-end gap-4 pt-4" style={{ borderTop: `1px solid ${border}` }}>
               <button
                 onClick={handleCancel}
-                className="flex items-center gap-2 px-8 py-4 rounded-xl text-sm font-medium transition-all"
+                className="flex items-center gap-2 px-8 py-4 rounded-xl text-sm font-medium transition-all kp-hover"
                 style={{
                   background: isDark ? 'rgba(255,255,255,0.08)' : '#f1f5f9',
                   color: isDark ? '#e5e7eb' : '#475569',
                   border: `1px solid ${isDark ? 'rgba(255,255,255,0.12)' : '#e2e8f0'}`,
                 }}
-                onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = isDark ? 'rgba(255,255,255,0.12)' : '#e2e8f0' }}
-                onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = isDark ? 'rgba(255,255,255,0.08)' : '#f1f5f9' }}
               >
                 <X size={16} />
                 Отмена

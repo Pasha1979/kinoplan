@@ -78,7 +78,7 @@ export default function ExportModal({ script, isDark, onClose }: ExportModalProp
               {script.title} · выбрано {selected.size} из {scenes.length} сцен
             </div>
           </div>
-          <button onClick={onClose} className="w-7 h-7 rounded-lg flex items-center justify-center" style={{ color: textSecondary }}>
+          <button onClick={onClose} className="w-7 h-7 rounded-lg flex items-center justify-center kp-hover transition-all" style={{ color: textSecondary }}>
             <X size={16} />
           </button>
         </div>
@@ -112,7 +112,7 @@ export default function ExportModal({ script, isDark, onClose }: ExportModalProp
         <div className="flex items-center justify-end gap-2 px-5 py-4" style={{ borderTop: `1px solid ${border}` }}>
           <button
             onClick={onClose}
-            className="px-3 py-1.5 rounded-lg text-xs"
+            className="px-3 py-1.5 rounded-lg text-xs kp-hover transition-all"
             style={{ color: textSecondary, border: `1px solid ${border}` }}
           >
             Отмена

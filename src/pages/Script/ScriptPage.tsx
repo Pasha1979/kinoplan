@@ -1695,7 +1695,7 @@ export default function ScriptPage() {
                   contentErrors[currentScript.id] ? (
                     <div style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 12, alignItems: 'flex-start' }}>
                       <div style={{ color: '#f87171', fontSize: 14 }}>Не удалось загрузить сценарий: {contentErrors[currentScript.id]}</div>
-                      <button
+                      <button className="hover:brightness-110 transition-all"
                         onClick={() => void useScriptStore.getState().ensureContentLoaded(currentScript.id)}
                         style={{ padding: '8px 16px', borderRadius: 8, background: '#818cf8', color: '#fff', border: 'none', cursor: 'pointer', fontSize: 14 }}
                       >Повторить</button>
@@ -1770,8 +1770,6 @@ export default function ScriptPage() {
                     transition: 'background 0.15s',
                     userSelect: 'none',
                   }}
-                  onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = 'rgba(99,102,241,0.35)' }}
-                  onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = isDark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.07)' }}
                 />
               )}
 
@@ -1807,7 +1805,7 @@ export default function ScriptPage() {
                       <span style={{ fontSize: 11, color: textSecondary, whiteSpace: 'nowrap' }}>Серия:</span>
                       <div style={{ display: 'flex', gap: 3, flexWrap: 'wrap' }}>
                         {Array.from({ length: project?.episodesCount || 8 }, (_, i) => i + 1).map(n => (
-                          <button
+                          <button className="hover:brightness-110 transition-all"
                             key={n}
                             onClick={() => splitScreen.setRightSeries(n)}
                             style={{
@@ -1837,7 +1835,7 @@ export default function ScriptPage() {
                       contentErrors[rightScript.id] ? (
                         <div style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 12, alignItems: 'flex-start' }}>
                           <div style={{ color: '#f87171', fontSize: 14 }}>Не удалось загрузить сценарий: {contentErrors[rightScript.id]}</div>
-                          <button
+                          <button className="hover:brightness-110 transition-all"
                             onClick={() => void useScriptStore.getState().ensureContentLoaded(rightScript.id)}
                             style={{ padding: '8px 16px', borderRadius: 8, background: '#818cf8', color: '#fff', border: 'none', cursor: 'pointer', fontSize: 14 }}
                           >Повторить</button>
@@ -1901,7 +1899,7 @@ export default function ScriptPage() {
                 <button
                   onClick={() => setPlanDockOpen((v) => !v)}
                   title={planDockOpen ? 'Скрыть план' : 'План сцен'}
-                  className="absolute right-0 top-1/2 -translate-y-1/2 z-30 flex items-center gap-1 px-1.5 py-3 rounded-l-lg"
+                  className="absolute right-0 top-1/2 -translate-y-1/2 z-30 flex items-center gap-1 px-1.5 py-3 rounded-l-lg hover:brightness-110 transition-all"
                   style={{
                     background: isDark ? 'rgba(30,30,55,0.92)' : 'rgba(255,255,255,0.92)',
                     borderTop: `1px solid ${isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.1)'}`,
@@ -1934,7 +1932,7 @@ export default function ScriptPage() {
                       <span className="text-xs font-bold" style={{ color: textPrimary }}>
                         План{planDock.epNum != null ? ` серии ${planDock.epNum}` : ' сцен'}
                       </span>
-                      <button onClick={() => setPlanDockOpen(false)} className="p-1 rounded hover:bg-white/10" style={{ color: textSecondary }}>
+                      <button onClick={() => setPlanDockOpen(false)} className="p-1 rounded kp-hover-icon" style={{ color: textSecondary }}>
                         <X size={13} />
                       </button>
                     </div>
@@ -1961,7 +1959,7 @@ export default function ScriptPage() {
                             style={{ background: expanded ? (isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.04)') : 'transparent' }}>
                             <button
                               onClick={() => setPlanDockExpanded(expanded ? null : p.id)}
-                              className="w-full text-left rounded-lg px-2.5 py-2 hover:bg-white/5"
+                              className="w-full text-left rounded-lg px-2.5 py-2 kp-hover"
                               title={expanded ? 'Свернуть' : 'Развернуть детали'}
                             >
                               <div className="flex items-start gap-2">
@@ -2008,7 +2006,7 @@ export default function ScriptPage() {
                                           className="flex-1 rounded px-1.5 py-0.5 text-[10px] outline-none"
                                           style={{ background: 'transparent', border: `1px dashed ${isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)'}`, color: textSecondary }} />
                                         <button onClick={() => patchPlanItem(planDock.epNum, p.id, { beats: (p.beats ?? []).filter((_, xi) => xi !== bi) })}
-                                          className="p-0.5" style={{ color: textSecondary }} title="Убрать бит">×</button>
+                                          className="p-0.5 kp-hover-icon transition-all" style={{ color: textSecondary }} title="Убрать бит">×</button>
                                       </div>
                                     ))}
                                   </div>
@@ -2016,7 +2014,7 @@ export default function ScriptPage() {
                                 {isScene && (
                                   <button
                                     onClick={() => patchPlanItem(planDock.epNum, p.id, { beats: [...(p.beats ?? []), ''] })}
-                                    className="text-[9px] font-semibold px-1.5 py-0.5 rounded-full hover:brightness-125"
+                                    className="text-[9px] font-semibold px-1.5 py-0.5 rounded-full kp-hover"
                                     style={{ color: textSecondary, border: `1px dashed ${isDark ? 'rgba(255,255,255,0.15)' : 'rgba(0,0,0,0.15)'}` }}>
                                     + бит
                                   </button>
@@ -2070,7 +2068,7 @@ export default function ScriptPage() {
                                     {changed && (
                                       <button
                                         onClick={() => handleUpdatePlanScene(planDock.epNum, p.id)}
-                                        className="text-[9px] font-semibold px-2 py-1 rounded-md"
+                                        className="text-[9px] font-semibold px-2 py-1 rounded-md hover:brightness-110 transition-all"
                                         style={{ background: 'rgba(245,158,11,0.12)', color: '#f59e0b', border: '1px solid rgba(245,158,11,0.35)' }}>
                                         Обновить сцену
                                       </button>
@@ -2086,7 +2084,7 @@ export default function ScriptPage() {
                                         </button>
                                         <button
                                           onClick={() => handleLinkPlanScene(planDock.epNum, p.id, null)}
-                                          className="text-[9px] font-semibold px-2 py-1 rounded-md"
+                                          className="text-[9px] font-semibold px-2 py-1 rounded-md hover:brightness-110 transition-all"
                                           style={{ background: 'rgba(156,163,175,0.1)', color: textSecondary, border: `1px solid ${isDark ? 'rgba(255,255,255,0.15)' : 'rgba(0,0,0,0.15)'}` }}>
                                           Отвязать
                                         </button>
@@ -2102,7 +2100,7 @@ export default function ScriptPage() {
                     </div>
                     <button
                       onClick={() => { setPlanDockOpen(false); setActiveTab('development') }}
-                      className="shrink-0 px-3 py-2 text-[11px] font-semibold text-center"
+                      className="shrink-0 px-3 py-2 text-[11px] font-semibold text-center hover:brightness-110 transition-all"
                       style={{ color: '#fb923c', borderTop: `1px solid ${isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)'}` }}
                     >
                       Открыть в Разработке →
@@ -2329,7 +2327,7 @@ export default function ScriptPage() {
                 handleUpdateScene(bmInput.sceneId, { isBookmarked: true, bookmarkLabel: bmName.trim() || undefined })
                 setBmInput(null)
               }}
-              className="p-1 rounded-md transition-colors"
+              className="p-1 rounded-md transition-colors hover:brightness-110"
               style={{ color: '#ef4444', background: 'rgba(239,68,68,0.12)' }}
               title="Поставить закладку"
               data-testid="bookmark-apply-btn"

@@ -246,7 +246,7 @@ function SceneNavigator({
           collapsed ? n.delete(label) : n.add(label)
           return n
         }) : undefined}
-        className="w-full flex items-center gap-1.5 px-2 py-1.5 mt-1 rounded text-left"
+        className="w-full flex items-center gap-1.5 px-2 py-1.5 mt-1 rounded text-left hover:brightness-110 transition-all"
         style={{ background: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.04)', cursor: collapsible ? 'pointer' : 'default' }}
       >
         {collapsible ? (collapsed ? <ChevronRight size={13} style={{ color }} /> : <ChevronDown size={13} style={{ color }} />) : <span style={{ width: 13 }} />}
@@ -369,7 +369,7 @@ function SceneCard({
       ref={dragRef}
       {...dragAttrs}
       {...dragListeners}
-      className={`group rounded-xl border overflow-hidden transition-all duration-200 cursor-pointer ${isActive ? 'ring-2 ring-indigo-500 ring-offset-1' : ''} ${isDark ? 'hover:bg-white/5' : 'hover:bg-white'}`}
+      className={`group rounded-xl border overflow-hidden transition-all duration-200 cursor-pointer ${isActive ? 'ring-2 ring-indigo-500 ring-offset-1' : ''} kp-hover-card`}
       style={{
         background: isActive
           ? (isDark ? 'rgba(99,102,241,0.12)' : 'rgba(99,102,241,0.08)')
@@ -419,7 +419,7 @@ function SceneCard({
             )}
             {/* Редакционный статус — точка, клик открывает выпадашку */}
             <button
-              className="flex items-center gap-1 px-1 py-0.5 rounded ml-auto shrink-0 transition-all hover:bg-white/10"
+              className="flex items-center gap-1 px-1 py-0.5 rounded ml-auto shrink-0 transition-all kp-hover-icon"
               style={{ color: ds ? ds.color : textSecondary }}
               title={ds ? `Статус: ${ds.label}` : 'Выбрать редакционный статус'}
               onClick={(e) => { e.stopPropagation(); setStMenu({ x: e.clientX, y: e.clientY }) }}
@@ -485,7 +485,7 @@ function SceneCard({
               onToggleExpand?.(scene.id)
             }}
             onPointerDown={(e) => e.stopPropagation()}
-            className="p-1 rounded hover:bg-white/10 transition-colors shrink-0"
+            className="p-1 rounded kp-hover-icon transition-colors shrink-0"
           >
             {isExpanded ? (
               <ChevronDown size={14} style={{ color: textSecondary }} />
@@ -523,7 +523,7 @@ function SceneCard({
                 </button>
               ))}
               <button
-                className="w-full text-left px-1.5 py-1 rounded text-[11px]"
+                className="w-full text-left px-1.5 py-1 rounded text-[11px] kp-hover transition-all"
                 style={{ color: textSecondary }}
                 onClick={() => { onUpdateScene?.(scene.id, { draftStatus: undefined }); setStMenu(null) }}>
                 ✕ Без статуса
@@ -615,7 +615,7 @@ function SortableSceneCard(props: Omit<SceneCardProps, 'dragStyle' | 'dragRef' |
             <div className="relative z-50" onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setSeriesDropdownOpen(false) }}>
               <button
                 onClick={() => setSeriesDropdownOpen(v => !v)}
-                className="flex items-center gap-1.5 text-xs font-medium rounded-lg px-2.5 py-1.5 cursor-pointer transition-all"
+                className="flex items-center gap-1.5 text-xs font-medium rounded-lg px-2.5 py-1.5 cursor-pointer transition-all hover:brightness-110"
                 style={{
                   background: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(255,255,255,0.7)',
                   color: isDark ? '#e5e7eb' : '#374151',
@@ -644,7 +644,7 @@ function SortableSceneCard(props: Omit<SceneCardProps, 'dragStyle' | 'dragRef' |
                         onSeriesChange?.(n)
                         setSeriesDropdownOpen(false) 
                       }}
-                      className="w-full text-left px-3 py-2 text-xs transition-all"
+                      className="w-full text-left px-3 py-2 text-xs transition-all hover:brightness-110"
                       style={{
                         background: currentSeries === n
                           ? (isDark ? 'rgba(99,102,241,0.2)' : 'rgba(99,102,241,0.08)')
@@ -685,7 +685,7 @@ function SortableSceneCard(props: Omit<SceneCardProps, 'dragStyle' | 'dragRef' |
               onClick={() => goScene(-1)}
               disabled={!filteredScenes.length}
               title="Предыдущая сцена"
-              className="p-1.5 rounded-lg transition-all disabled:opacity-30"
+              className="p-1.5 rounded-lg transition-all disabled:opacity-30 kp-hover-icon"
               style={{ color: textSecondary }}
             >
               <ChevronUp size={15} />
@@ -694,7 +694,7 @@ function SortableSceneCard(props: Omit<SceneCardProps, 'dragStyle' | 'dragRef' |
               onClick={() => goScene(1)}
               disabled={!filteredScenes.length}
               title="Следующая сцена"
-              className="p-1.5 rounded-lg transition-all disabled:opacity-30"
+              className="p-1.5 rounded-lg transition-all disabled:opacity-30 kp-hover-icon"
               style={{ color: textSecondary }}
             >
               <ChevronDown size={15} />
@@ -712,7 +712,7 @@ function SortableSceneCard(props: Omit<SceneCardProps, 'dragStyle' | 'dragRef' |
                   top: r.bottom + 4,
                 })
               }}
-              className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all"
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all hover:brightness-110"
               style={{
                 background: extraFiltersCount > 0 || filtersPos
                   ? (isDark ? 'rgba(99,102,241,0.25)' : 'rgba(99,102,241,0.2)')
@@ -746,7 +746,7 @@ function SortableSceneCard(props: Omit<SceneCardProps, 'dragStyle' | 'dragRef' |
                     ] as const).map((f) => (
                       <button key={f.label}
                         onClick={() => f.set(!f.on)}
-                        className="px-2 py-1 rounded-md text-[11px] font-medium transition-all"
+                        className="px-2 py-1 rounded-md text-[11px] font-medium transition-all hover:brightness-110"
                         style={{
                           background: f.on ? (isDark ? 'rgba(99,102,241,0.25)' : 'rgba(99,102,241,0.15)') : 'transparent',
                           color: f.on ? accentColor : textSecondary,
@@ -766,7 +766,7 @@ function SortableSceneCard(props: Omit<SceneCardProps, 'dragStyle' | 'dragRef' |
                       return (
                         <button key={label}
                           onClick={() => setFilter(f)}
-                          className="px-2 py-1 rounded-md text-[11px] font-medium transition-all"
+                          className="px-2 py-1 rounded-md text-[11px] font-medium transition-all hover:brightness-110"
                           style={{
                             background: isActive ? (isDark ? 'rgba(99,102,241,0.25)' : 'rgba(99,102,241,0.15)') : 'transparent',
                             color: isActive ? accentColor : textSecondary,
@@ -784,7 +784,7 @@ function SortableSceneCard(props: Omit<SceneCardProps, 'dragStyle' | 'dragRef' |
                     {locationOptions.map(([loc, count]) => (
                       <button key={loc}
                         onClick={() => setLocFilter(toggleIn(locFilter, loc))}
-                        className="w-full flex items-center gap-2 text-left px-1.5 py-1 rounded text-[11px]"
+                        className="w-full flex items-center gap-2 text-left px-1.5 py-1 rounded text-[11px] hover:brightness-110 transition-all"
                         style={{
                           color: locFilter.includes(loc) ? accentColor : textPrimary,
                           background: locFilter.includes(loc) ? (isDark ? 'rgba(99,102,241,0.2)' : 'rgba(99,102,241,0.08)') : 'transparent',
@@ -803,7 +803,7 @@ function SortableSceneCard(props: Omit<SceneCardProps, 'dragStyle' | 'dragRef' |
                     {characterOptions.map(([ch, count]) => (
                       <button key={ch}
                         onClick={() => setCharFilter(toggleIn(charFilter, ch))}
-                        className="w-full flex items-center gap-2 text-left px-1.5 py-1 rounded text-[11px]"
+                        className="w-full flex items-center gap-2 text-left px-1.5 py-1 rounded text-[11px] hover:brightness-110 transition-all"
                         style={{
                           color: charFilter.includes(ch) ? accentColor : textPrimary,
                           background: charFilter.includes(ch) ? (isDark ? 'rgba(99,102,241,0.2)' : 'rgba(99,102,241,0.08)') : 'transparent',
@@ -824,7 +824,7 @@ function SortableSceneCard(props: Omit<SceneCardProps, 'dragStyle' | 'dragRef' |
                           <button key={c}
                             onClick={() => setColorFilter(toggleIn(colorFilter, c))}
                             title={c}
-                            className="w-5 h-5 rounded-full transition-all"
+                            className="w-5 h-5 rounded-full transition-all hover:brightness-110"
                             style={{
                               background: getColorTagColor(c, isDark),
                               outline: colorFilter.includes(c) ? `2px solid ${accentColor}` : 'none',
@@ -838,7 +838,7 @@ function SortableSceneCard(props: Omit<SceneCardProps, 'dragStyle' | 'dragRef' |
                   {extraFiltersCount > 0 && (
                     <button
                       onClick={() => { setFilter('all'); setLocFilter([]); setCharFilter([]); setColorFilter([]) }}
-                      className="w-full mt-1.5 pt-1.5 border-t text-left px-1.5 py-1 rounded text-[11px]"
+                      className="w-full mt-1.5 pt-1.5 border-t text-left px-1.5 py-1 rounded text-[11px] kp-hover transition-all"
                       style={{ color: textSecondary, borderColor: border }}>
                       ✕ Сбросить фильтры
                     </button>
@@ -865,7 +865,7 @@ function SortableSceneCard(props: Omit<SceneCardProps, 'dragStyle' | 'dragRef' |
           />
           {search && (
             <button onClick={() => setSearch('')}
-              className="absolute right-4 top-1/2 -translate-y-1/2 p-0.5 rounded"
+              className="absolute right-4 top-1/2 -translate-y-1/2 p-0.5 rounded kp-hover transition-all"
               style={{ color: textSecondary }}>
               <X size={12} />
             </button>

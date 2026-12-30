@@ -94,7 +94,7 @@ export default function DialogueCharacterPicker({
           >
             <Eye size={13} />
           </button>
-          <button
+          <button className="kp-hover-icon transition-all"
             onClick={onClose}
             style={{ color: textSecondary, background: 'none', border: 'none', cursor: 'pointer', padding: 2, display: 'flex' }}
           >
@@ -111,7 +111,7 @@ export default function DialogueCharacterPicker({
         characters.map(name => {
           const isActive = activeCharacter === name
           return (
-            <button
+            <button className="hover:brightness-110 transition-all"
               key={name}
               onClick={() => onSelect(name)}
               style={{
@@ -161,8 +161,6 @@ export default function DialogueCharacterPicker({
               border: 'none',
               cursor: 'pointer',
             }}
-            onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)' }}
-            onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = 'transparent' }}
           >
             Сбросить фильтр
           </button>

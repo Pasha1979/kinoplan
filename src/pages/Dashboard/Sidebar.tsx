@@ -27,15 +27,13 @@ function NavButton({ item, isActive, sidebarExpanded, onClick }: {
     <button
       onClick={onClick}
       title={!sidebarExpanded ? item.label : undefined}
-      className="w-full flex items-center gap-3 rounded-xl transition-all duration-200 relative"
+      className={`w-full flex items-center gap-3 rounded-xl transition-all duration-200 relative ${isActive ? '' : 'kp-hover'}`}
       style={{
         padding: sidebarExpanded ? '10px 14px' : '10px 0',
         justifyContent: sidebarExpanded ? 'flex-start' : 'center',
         background: isActive ? 'rgba(249,115,22,0.15)' : 'transparent',
         color: isActive ? '#fb923c' : item.ready ? '#9ca3af' : '#4b5563',
       }}
-      onMouseEnter={e => { if (!isActive) (e.currentTarget as HTMLElement).style.background = 'rgba(255,255,255,0.06)' }}
-      onMouseLeave={e => { if (!isActive) (e.currentTarget as HTMLElement).style.background = 'transparent' }}
     >
       {isActive && <span className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 bg-orange-500 rounded-r-full" />}
       <span className="shrink-0">{item.icon}</span>
@@ -170,10 +168,8 @@ export default function Sidebar() {
           {sidebarExpanded ? (
             <button
               onClick={() => setPreproOpen(o => !o)}
-              className="w-full flex items-center justify-between px-1 py-1.5 rounded-lg transition-colors mb-1"
-              style={{ color: '#374151' }}
-              onMouseEnter={e => (e.currentTarget as HTMLElement).style.color = '#6b7280'}
-              onMouseLeave={e => (e.currentTarget as HTMLElement).style.color = '#374151'}
+              className="w-full flex items-center justify-between px-1 py-1.5 rounded-lg transition-colors mb-1 kp-hover-icon"
+              style={{ color: '#374151' }}
             >
               <span className="text-xs font-bold uppercase tracking-widest">Пре-продакшн</span>
               <ChevronDown size={13} style={{ transform: preproOpen ? 'rotate(0deg)' : 'rotate(-90deg)', transition: 'transform 0.2s' }} />
@@ -201,10 +197,8 @@ export default function Sidebar() {
           {sidebarExpanded ? (
             <button
               onClick={() => setProductionOpen(o => !o)}
-              className="w-full flex items-center justify-between px-1 py-1.5 rounded-lg transition-colors mb-1"
-              style={{ color: '#374151' }}
-              onMouseEnter={e => (e.currentTarget as HTMLElement).style.color = '#6b7280'}
-              onMouseLeave={e => (e.currentTarget as HTMLElement).style.color = '#374151'}
+              className="w-full flex items-center justify-between px-1 py-1.5 rounded-lg transition-colors mb-1 kp-hover-icon"
+              style={{ color: '#374151' }}
             >
               <span className="text-xs font-bold uppercase tracking-widest">Продакшн</span>
               <ChevronDown size={13} style={{ transform: productionOpen ? 'rotate(0deg)' : 'rotate(-90deg)', transition: 'transform 0.2s' }} />
@@ -230,10 +224,8 @@ export default function Sidebar() {
           {sidebarExpanded ? (
             <button
               onClick={() => setTeamOpen(o => !o)}
-              className="w-full flex items-center justify-between px-1 py-1.5 rounded-lg transition-colors mb-1"
-              style={{ color: '#374151' }}
-              onMouseEnter={e => (e.currentTarget as HTMLElement).style.color = '#6b7280'}
-              onMouseLeave={e => (e.currentTarget as HTMLElement).style.color = '#374151'}
+              className="w-full flex items-center justify-between px-1 py-1.5 rounded-lg transition-colors mb-1 kp-hover-icon"
+              style={{ color: '#374151' }}
             >
               <span className="text-xs font-bold uppercase tracking-widest">Команда</span>
               <ChevronDown size={13} style={{ transform: teamOpen ? 'rotate(0deg)' : 'rotate(-90deg)', transition: 'transform 0.2s' }} />
@@ -259,10 +251,8 @@ export default function Sidebar() {
           {sidebarExpanded ? (
             <button
               onClick={() => setReportsOpen(o => !o)}
-              className="w-full flex items-center justify-between px-1 py-1.5 rounded-lg transition-colors mb-1"
-              style={{ color: '#374151' }}
-              onMouseEnter={e => (e.currentTarget as HTMLElement).style.color = '#6b7280'}
-              onMouseLeave={e => (e.currentTarget as HTMLElement).style.color = '#374151'}
+              className="w-full flex items-center justify-between px-1 py-1.5 rounded-lg transition-colors mb-1 kp-hover-icon"
+              style={{ color: '#374151' }}
             >
               <span className="text-xs font-bold uppercase tracking-widest">Отчёты</span>
               <ChevronDown size={13} style={{ transform: reportsOpen ? 'rotate(0deg)' : 'rotate(-90deg)', transition: 'transform 0.2s' }} />
@@ -288,10 +278,8 @@ export default function Sidebar() {
           {sidebarExpanded ? (
             <button
               onClick={() => setFilesOpen(o => !o)}
-              className="w-full flex items-center justify-between px-1 py-1.5 rounded-lg transition-colors mb-1"
-              style={{ color: '#374151' }}
-              onMouseEnter={e => (e.currentTarget as HTMLElement).style.color = '#6b7280'}
-              onMouseLeave={e => (e.currentTarget as HTMLElement).style.color = '#374151'}
+              className="w-full flex items-center justify-between px-1 py-1.5 rounded-lg transition-colors mb-1 kp-hover-icon"
+              style={{ color: '#374151' }}
             >
               <span className="text-xs font-bold uppercase tracking-widest">Файлы</span>
               <ChevronDown size={13} style={{ transform: filesOpen ? 'rotate(0deg)' : 'rotate(-90deg)', transition: 'transform 0.2s' }} />
@@ -319,19 +307,11 @@ export default function Sidebar() {
         <button
           onClick={() => navigate('/')}
           title={!sidebarExpanded ? 'К проектам' : undefined}
-          className="w-full flex items-center gap-3 rounded-xl text-sm transition-all duration-200"
+          className="w-full flex items-center gap-3 rounded-xl text-sm transition-all duration-200 kp-hover"
           style={{
             padding: sidebarExpanded ? '11px 14px' : '11px 0',
             justifyContent: sidebarExpanded ? 'flex-start' : 'center',
             color: '#6b7280',
-          }}
-          onMouseEnter={(e) => {
-            ;(e.currentTarget as HTMLElement).style.background = 'rgba(255,255,255,0.06)'
-            ;(e.currentTarget as HTMLElement).style.color = '#d1d5db'
-          }}
-          onMouseLeave={(e) => {
-            ;(e.currentTarget as HTMLElement).style.background = 'transparent'
-            ;(e.currentTarget as HTMLElement).style.color = '#6b7280'
           }}
         >
           <ArrowLeft size={20} className="shrink-0" />
@@ -341,19 +321,11 @@ export default function Sidebar() {
         <button
           title={!sidebarExpanded ? 'Настройки' : undefined}
           onClick={() => navigate(`/project/${project.id}/settings`)}
-          className="w-full flex items-center gap-3 rounded-xl text-sm transition-all duration-200 cursor-pointer"
+          className="w-full flex items-center gap-3 rounded-xl text-sm transition-all duration-200 cursor-pointer kp-hover"
           style={{
             padding: sidebarExpanded ? '11px 14px' : '11px 0',
             justifyContent: sidebarExpanded ? 'flex-start' : 'center',
             color: '#6b7280',
-          }}
-          onMouseEnter={(e) => {
-            ;(e.currentTarget as HTMLElement).style.background = 'rgba(255,255,255,0.06)'
-            ;(e.currentTarget as HTMLElement).style.color = '#d1d5db'
-          }}
-          onMouseLeave={(e) => {
-            ;(e.currentTarget as HTMLElement).style.background = 'transparent'
-            ;(e.currentTarget as HTMLElement).style.color = '#6b7280'
           }}
         >
           <Settings size={20} className="shrink-0" />

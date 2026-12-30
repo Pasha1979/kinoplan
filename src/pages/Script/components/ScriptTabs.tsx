@@ -37,7 +37,7 @@ export default function ScriptTabs({ isDark, border, activeTab, onTabChange }: S
               key={tab.id}
               data-tour={`tab-${tab.id}`}
               onClick={() => onTabChange(tab.id)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all duration-200 relative"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all duration-200 relative hover:brightness-110"
               style={{
                 background: isActive
                   ? (isDark ? 'rgba(99,102,241,0.9)' : 'rgba(99,102,241,0.95)')

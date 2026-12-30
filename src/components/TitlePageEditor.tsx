@@ -201,7 +201,7 @@ export default function TitlePageEditor({ isDark, data, onChange }: TitlePageEdi
                 <button
                   key={f}
                   onClick={() => setPreviewFormat(f)}
-                  className="px-2.5 py-1.5 text-[11px] font-medium transition-all"
+                  className="px-2.5 py-1.5 text-[11px] font-medium transition-all hover:brightness-110"
                   style={{
                     background: previewFormat === f ? 'rgba(99,102,241,0.15)' : 'transparent',
                     color: previewFormat === f ? '#818cf8' : textSecondary,
@@ -217,7 +217,7 @@ export default function TitlePageEditor({ isDark, data, onChange }: TitlePageEdi
               handleChange('print', next)
               setShowPreview(next)
             }}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all hover:brightness-110"
             style={{
               background: (data.print !== false) ? 'rgba(99,102,241,0.15)' : (isDark ? 'rgba(255,255,255,0.08)' : '#f0f0f0'),
               color: (data.print !== false) ? '#818cf8' : textSecondary,

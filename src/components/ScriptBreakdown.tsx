@@ -229,20 +229,20 @@ export default function ScriptBreakdown({ scenes, isDark, blocks, onUpdateScene,
         <div className="shrink-0 flex gap-1 px-4 py-2 border-b" style={{ background: cardBg, borderColor: border }}>
           <button
             onClick={() => setActiveView('elements')}
-            className="flex-1 px-2 py-1.5 rounded-lg text-xs font-medium transition-all hover:bg-white/5 text-gray-500"
+            className="flex-1 px-2 py-1.5 rounded-lg text-xs font-medium transition-all kp-hover text-gray-500"
           >
             Элементы
           </button>
           <button
             onClick={() => setActiveView('table')}
-            className="flex-1 px-2 py-1.5 rounded-lg text-xs font-medium transition-all hover:bg-white/5 text-gray-500"
+            className="flex-1 px-2 py-1.5 rounded-lg text-xs font-medium transition-all kp-hover text-gray-500"
           >
             <Table size={12} className="inline mr-1" />
             Сцены
           </button>
           <button
             onClick={() => setActiveView('stats')}
-            className="flex-1 px-2 py-1.5 rounded-lg text-xs font-medium transition-all bg-indigo-500/20 text-indigo-400"
+            className="flex-1 px-2 py-1.5 rounded-lg text-xs font-medium transition-all bg-indigo-500/20 text-indigo-400 kp-hover"
           >
             <BarChart3 size={12} className="inline mr-1" />
             Стат
@@ -274,9 +274,9 @@ export default function ScriptBreakdown({ scenes, isDark, blocks, onUpdateScene,
               <h2 className="text-sm font-bold" style={{ color: textPrimary }}>Разбивка по сценам</h2>
             </div>
             <div className="flex gap-1 mb-3">
-              <button onClick={() => setActiveView('elements')} className="flex-1 px-2 py-1.5 rounded-lg text-xs font-medium transition-all hover:bg-white/5 text-gray-500">Элементы</button>
-              <button onClick={() => setActiveView('table')} className="flex-1 px-2 py-1.5 rounded-lg text-xs font-medium transition-all bg-indigo-500/20 text-indigo-400"><Table size={12} className="inline mr-1" />Сцены</button>
-              <button onClick={() => setActiveView('stats')} className="flex-1 px-2 py-1.5 rounded-lg text-xs font-medium transition-all hover:bg-white/5 text-gray-500"><BarChart3 size={12} className="inline mr-1" />Стат</button>
+              <button onClick={() => setActiveView('elements')} className="flex-1 px-2 py-1.5 rounded-lg text-xs font-medium transition-all kp-hover text-gray-500">Элементы</button>
+              <button onClick={() => setActiveView('table')} className="flex-1 px-2 py-1.5 rounded-lg text-xs font-medium transition-all bg-indigo-500/20 text-indigo-400 kp-hover"><Table size={12} className="inline mr-1" />Сцены</button>
+              <button onClick={() => setActiveView('stats')} className="flex-1 px-2 py-1.5 rounded-lg text-xs font-medium transition-all kp-hover text-gray-500"><BarChart3 size={12} className="inline mr-1" />Стат</button>
             </div>
             <select
               value={selectedScene}
@@ -376,13 +376,13 @@ export default function ScriptBreakdown({ scenes, isDark, blocks, onUpdateScene,
           <div className="flex gap-1">
             <button
               onClick={() => setActiveView('elements')}
-              className={`flex-1 px-2 py-1.5 rounded-lg text-xs font-medium transition-all ${activeView === 'elements' ? 'bg-indigo-500/20 text-indigo-400' : 'hover:bg-white/5 text-gray-500'}`}
+              className={`flex-1 px-2 py-1.5 rounded-lg text-xs font-medium transition-all ${activeView === 'elements' ? 'bg-indigo-500/20 text-indigo-400' : 'kp-hover text-gray-500'}`}
             >
               Элементы
             </button>
             <button
               onClick={() => setActiveView('table')}
-              className="flex-1 px-2 py-1.5 rounded-lg text-xs font-medium transition-all hover:bg-white/5 text-gray-500"
+              className="flex-1 px-2 py-1.5 rounded-lg text-xs font-medium transition-all kp-hover text-gray-500"
               title="Таблица по сценам"
             >
               <Table size={12} className="inline mr-1" />
@@ -390,7 +390,7 @@ export default function ScriptBreakdown({ scenes, isDark, blocks, onUpdateScene,
             </button>
             <button
               onClick={() => setActiveView('stats')}
-              className="flex-1 px-2 py-1.5 rounded-lg text-xs font-medium transition-all hover:bg-white/5 text-gray-500"
+              className="flex-1 px-2 py-1.5 rounded-lg text-xs font-medium transition-all kp-hover text-gray-500"
             >
               <BarChart3 size={12} className="inline mr-1" />
               Стат
@@ -440,7 +440,7 @@ export default function ScriptBreakdown({ scenes, isDark, blocks, onUpdateScene,
         <div className="flex-1 overflow-y-auto p-2">
           <div
             onClick={() => setSelectedCategory('all')}
-            className={`flex items-center gap-2 px-3 py-2 rounded-lg cursor-pointer transition-all mb-1 ${selectedCategory === 'all' ? 'bg-indigo-500/20' : 'hover:bg-white/5'}`}
+            className={`flex items-center gap-2 px-3 py-2 rounded-lg cursor-pointer transition-all mb-1 ${selectedCategory === 'all' ? 'bg-indigo-500/20' : 'kp-hover'}`}
           >
             <Filter size={14} style={{ color: selectedCategory === 'all' ? '#818cf8' : textSecondary }} />
             <span className="text-sm" style={{ color: selectedCategory === 'all' ? '#818cf8' : textPrimary }}>
@@ -457,7 +457,7 @@ export default function ScriptBreakdown({ scenes, isDark, blocks, onUpdateScene,
               <div
                 key={cat.id}
                 onClick={() => setSelectedCategory(cat.id)}
-                className={`flex items-center justify-between px-3 py-2 rounded-lg cursor-pointer transition-all mb-1 ${isSelected ? 'bg-indigo-500/20' : 'hover:bg-white/5'}`}
+                className={`flex items-center justify-between px-3 py-2 rounded-lg cursor-pointer transition-all mb-1 ${isSelected ? 'bg-indigo-500/20' : 'kp-hover'}`}
               >
                 <div className="flex items-center gap-2">
                   <Icon size={14} style={{ color: isSelected ? cat.color : textSecondary }} />
@@ -521,7 +521,7 @@ export default function ScriptBreakdown({ scenes, isDark, blocks, onUpdateScene,
                 return (
                   <div
                     key={element.id}
-                    className={`rounded-lg border p-3 transition-all hover:scale-[1.02] hover:shadow-md ${isDark ? 'hover:bg-white/5' : 'hover:bg-gray-50'}`}
+                    className={`rounded-lg border p-3 transition-all hover:scale-[1.02] hover:shadow-md ${isDark ? 'kp-hover' : 'kp-hover'}`}
                     style={{
                       background: cardBg,
                       borderColor: border,
@@ -650,7 +650,7 @@ export default function ScriptBreakdown({ scenes, isDark, blocks, onUpdateScene,
                       <button
                         key={cat.id}
                         onClick={() => setNewElementCategory(cat.id)}
-                        className={`flex items-center gap-2 px-3 py-2 rounded-lg text-xs transition-all border ${newElementCategory === cat.id ? 'border-indigo-400 bg-indigo-500/20' : 'border-transparent hover:bg-white/5'}`}
+                        className={`flex items-center gap-2 px-3 py-2 rounded-lg text-xs transition-all border ${newElementCategory === cat.id ? 'border-indigo-400 bg-indigo-500/20' : 'border-transparent kp-hover'}`}
                         style={{ color: newElementCategory === cat.id ? cat.color : textPrimary }}
                       >
                         <Icon size={12} style={{ color: cat.color }} />
@@ -665,14 +665,14 @@ export default function ScriptBreakdown({ scenes, isDark, blocks, onUpdateScene,
             <div className="flex gap-2 mt-6">
               <button
                 onClick={() => setShowAddModal(false)}
-                className="flex-1 px-4 py-2 rounded-lg text-sm font-medium transition-all border"
+                className="flex-1 px-4 py-2 rounded-lg text-sm font-medium transition-all border kp-hover"
                 style={{ borderColor: border, color: textSecondary }}
               >
                 Отмена
               </button>
               <button
                 onClick={handleAddElement}
-                className="flex-1 px-4 py-2 rounded-lg text-sm font-medium transition-all"
+                className="flex-1 px-4 py-2 rounded-lg text-sm font-medium transition-all hover:brightness-110"
                 style={{ background: 'rgba(99,102,241,0.2)', color: '#818cf8' }}
               >
                 Добавить

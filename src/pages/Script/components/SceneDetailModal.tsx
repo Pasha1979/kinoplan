@@ -49,7 +49,7 @@ function ToolbarBtn({ active, title, onClick, color, children }: { active?: bool
       onMouseDown={(e) => e.preventDefault()}
       onClick={onClick}
       title={title}
-      className="flex items-center justify-center rounded-md transition-all"
+      className="flex items-center justify-center rounded-md transition-all hover:brightness-110"
       style={{
         width: 26, height: 26,
         background: active ? 'rgba(251,146,60,0.25)' : 'transparent',
@@ -259,7 +259,7 @@ function SceneDetailModal({ scene, synopsis, isDark, onClose, onEditScene, onUpd
               {scene.type}
             </span>
           </div>
-          <button onClick={onClose} className="p-1 rounded-lg transition-all hover:bg-white/10">
+          <button onClick={onClose} className="p-1 rounded-lg transition-all kp-hover-icon">
             <X size={16} style={{ color: textSecondary }} />
           </button>
         </div>
@@ -359,7 +359,7 @@ function SceneDetailModal({ scene, synopsis, isDark, onClose, onEditScene, onUpd
           ) : (
             <button
               onClick={() => onEditScene?.(scene)}
-              className="w-full flex items-center justify-center gap-2 py-2 rounded-lg text-xs font-medium transition-all"
+              className="w-full flex items-center justify-center gap-2 py-2 rounded-lg text-xs font-medium transition-all hover:brightness-110"
               style={{ background: 'rgba(249,115,22,0.15)', color: '#fb923c', border: '1px solid rgba(249,115,22,0.3)' }}
             >
               <ArrowRight size={12} /> Перейти к сцене

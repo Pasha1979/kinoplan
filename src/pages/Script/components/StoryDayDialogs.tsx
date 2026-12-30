@@ -87,7 +87,7 @@ export function MoveConflictDialog({
       </div>
       <button
         onClick={onCancel}
-        className="w-full px-3 py-1.5 rounded-xl text-xs transition-all hover:brightness-110"
+        className="w-full px-3 py-1.5 rounded-xl text-xs transition-all kp-hover"
         style={{ color: textSecondary }}
       >Отмена</button>
     </Shell>

@@ -86,7 +86,7 @@ function DevSubTab({ active, onClick, icon, label, color, panelBg, border }: {
   return (
     <button
       onClick={onClick}
-      className="flex items-center gap-2 text-sm font-medium transition-all relative"
+      className="flex items-center gap-2 text-sm font-medium transition-all relative kp-hover"
       style={{
         padding: '11px 22px',
         color: active ? '#fb923c' : color,
@@ -486,7 +486,7 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
                   className="bg-transparent outline-none text-xs w-36"
                   style={{ color: textPrimary }}
                 />
-                {search && <button onClick={() => setSearch('')}><X size={11} style={{ color: textSecondary }} /></button>}
+                {search && <button className="kp-hover-icon transition-all" onClick={() => setSearch('')}><X size={11} style={{ color: textSecondary }} /></button>}
               </div>
               <DevSelect
                 value={sortBy}
@@ -536,19 +536,19 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
             <div className="space-y-4" onClick={() => mergeSource?.kind === 'chars' && setMergeSource(null)}>
               <div className="flex items-center flex-wrap" style={{ gap: 10 }}>
                 <button onClick={() => setEditChar('new')}
-                  className="flex items-center rounded-lg font-semibold"
+                  className="flex items-center rounded-lg font-semibold hover:brightness-110 transition-all"
                   style={{ gap: 6, padding: '8px 14px', fontSize: 13, background: 'rgba(249,115,22,0.15)', color: '#fb923c', border: '1px solid rgba(249,115,22,0.3)' }}>
                   <Plus size={14} /> Персонаж
                 </button>
                 <button onClick={importChars}
-                  className="flex items-center rounded-lg font-medium"
+                  className="flex items-center rounded-lg font-medium kp-hover transition-all"
                   style={{ gap: 6, padding: '8px 14px', fontSize: 13, color: textSecondary, border: `1px solid ${border}` }}
                   title="Собрать персонажей из текста сценария">
                   <Sparkles size={14} /> Импорт из текста ({charNamesInText.size})
                 </button>
                 {onMergeCharacters && (
                   <button onClick={() => setDupPairs(findCharDuplicates(dev.characters))}
-                    className="flex items-center rounded-lg font-medium"
+                    className="flex items-center rounded-lg font-medium kp-hover transition-all"
                     style={{ gap: 6, padding: '8px 14px', fontSize: 13, color: textSecondary, border: `1px solid ${border}` }}
                     title="Найти похожие имена и объединить">
                     <Users size={14} /> Найти дубли
@@ -556,7 +556,7 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
                 )}
                 <button
                   onClick={() => setNoScenesOnly(!noScenesOnly)}
-                  className="rounded-full font-medium transition-all"
+                  className="rounded-full font-medium transition-all hover:brightness-110"
                   style={{
                     padding: '6px 12px',
                     fontSize: 12,
@@ -700,19 +700,19 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
             <div className="space-y-4" onClick={() => mergeSource?.kind === 'locs' && setMergeSource(null)}>
               <div className="flex items-center flex-wrap" style={{ gap: 10 }}>
                 <button onClick={() => setEditLoc('new')}
-                  className="flex items-center rounded-lg font-semibold"
+                  className="flex items-center rounded-lg font-semibold hover:brightness-110 transition-all"
                   style={{ gap: 6, padding: '8px 14px', fontSize: 13, background: 'rgba(52,211,153,0.15)', color: '#34d399', border: '1px solid rgba(52,211,153,0.3)' }}>
                   <Plus size={14} /> Локация
                 </button>
                 <button onClick={importLocs}
-                  className="flex items-center rounded-lg font-medium"
+                  className="flex items-center rounded-lg font-medium kp-hover transition-all"
                   style={{ gap: 6, padding: '8px 14px', fontSize: 13, color: textSecondary, border: `1px solid ${border}` }}
                   title="Собрать локации из шапок сцен">
                   <Sparkles size={14} /> Импорт из текста ({locNamesInText.size})
                 </button>
                 {onMergeLocations && (
                   <button onClick={() => setLocDupPairs(findLocDuplicates(dev.locations))}
-                    className="flex items-center rounded-lg font-medium"
+                    className="flex items-center rounded-lg font-medium kp-hover transition-all"
                     style={{ gap: 6, padding: '8px 14px', fontSize: 13, color: textSecondary, border: `1px solid ${border}` }}
                     title="Найти похожие названия и объединить">
                     <MapPin size={14} /> Найти дубли
@@ -720,7 +720,7 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
                 )}
                 <button
                   onClick={() => setLocNoScenesOnly(!locNoScenesOnly)}
-                  className="rounded-full font-medium transition-all"
+                  className="rounded-full font-medium transition-all hover:brightness-110"
                   style={{
                     padding: '6px 12px',
                     fontSize: 12,
@@ -733,7 +733,7 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
                 </button>
                 <button
                   onClick={() => setGroupLocs()}
-                  className="rounded-full font-medium transition-all"
+                  className="rounded-full font-medium transition-all hover:brightness-110"
                   style={{
                     padding: '6px 12px',
                     fontSize: 12,
@@ -903,7 +903,7 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
                         onClick={(e) => { e.stopPropagation(); removeEpisode(n) }}
                         disabled={hasContent}
                         title={hasContent ? 'Нельзя удалить: у серии есть сцены или текст — сначала очистите сценарий серии' : 'Удалить серию из посерийника (сценарий не затрагивается)'}
-                        className="absolute top-2 right-2 p-1 rounded opacity-0 group-hover/ep:opacity-100 hover:bg-white/10 disabled:opacity-0"
+                        className="absolute top-2 right-2 p-1 rounded opacity-0 group-hover/ep:opacity-100 kp-hover-icon disabled:opacity-0"
                         style={{ color: hasContent ? `${textSecondary}66` : textSecondary }}>
                         <X size={12} />
                       </button>
@@ -1058,7 +1058,7 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
                         )}
                         {sc.length} сцен · {inScript} в сценарии · {beatsN} битов
                         <button onClick={() => selectTab('episodes')}
-                          className="text-[10px] font-semibold px-2.5 py-1 rounded-lg hover:brightness-125"
+                          className="text-[10px] font-semibold px-2.5 py-1 rounded-lg kp-hover"
                           style={{ background: 'transparent', color: textSecondary, border: `1px dashed ${border}` }}
                           title="Задел серии: логлайн, синопсис, герой·цель·арка">
                           ← Задел
@@ -1126,7 +1126,7 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
                             const km = PLAN_KIND_META[kind]
                             return (
                               <button key={p.id} onClick={() => setSelectedEpisode(n)}
-                                className="w-full flex items-center gap-2 text-xs text-left rounded px-1 py-0.5 hover:bg-white/5"
+                                className="w-full flex items-center gap-2 text-xs text-left rounded px-1 py-0.5 kp-hover"
                                 style={{ color: kind === 'scene' ? textPrimary : textSecondary }}
                                 title={`Открыть Серию ${n} в Поэпизоднике`}>
                                 <span className="w-5 text-right shrink-0 text-[10px]" style={{ color: textSecondary }}>{i + 1}</span>
@@ -1200,7 +1200,7 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
           <div className="flex items-center justify-between mb-2">
             <span className="text-[10px] font-bold uppercase tracking-wider" style={{ color: '#fb923c' }}>Папки</span>
             <button onClick={() => setShowNewFolder(!showNewFolder)} title="Новая папка"
-              className="p-1 rounded-md transition-all hover:bg-white/10" style={{ color: '#fb923c' }}>
+              className="p-1 rounded-md transition-all kp-hover-icon" style={{ color: '#fb923c' }}>
               <FolderPlus size={13} />
             </button>
           </div>
@@ -1212,19 +1212,19 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
                 className="flex-1 min-w-0 rounded-md px-2 py-1 text-[11px] outline-none"
                 style={{ background: fieldBg, border: `1px solid ${border}`, color: textPrimary }} />
               <button onClick={() => addFolder(tab === 'chars' ? 'chars' : 'locs', newFolderName)}
-                className="px-2 rounded-md text-[11px] font-bold" style={{ background: '#fb923c', color: '#fff' }}>+</button>
+                className="px-2 rounded-md text-[11px] font-bold hover:brightness-110 transition-all" style={{ background: '#fb923c', color: '#fff' }}>+</button>
             </div>
           )}
           <button
             onClick={() => setFolderFilter('all')}
-            className="w-full text-left px-2 py-1.5 rounded-md text-[11px] mb-0.5 transition-all"
+            className="w-full text-left px-2 py-1.5 rounded-md text-[11px] mb-0.5 transition-all hover:brightness-110"
             style={{ color: folderFilter === 'all' ? '#fb923c' : textSecondary, background: folderFilter === 'all' ? 'rgba(251,146,60,0.12)' : 'transparent' }}
           >
             Все {tab === 'chars' ? 'персонажи' : 'локации'}
           </button>
           <button
             onClick={() => setFolderFilter('none')}
-            className="w-full text-left px-2 py-1.5 rounded-md text-[11px] mb-1 transition-all"
+            className="w-full text-left px-2 py-1.5 rounded-md text-[11px] mb-1 transition-all kp-hover"
             style={{ color: folderFilter === 'none' ? '#fb923c' : textSecondary, background: folderFilter === 'none' ? 'rgba(251,146,60,0.12)' : 'transparent' }}
           >
             Без папки
@@ -1233,7 +1233,7 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
             <div key={f.id} className="group flex items-center gap-1 mb-0.5">
               <button
                 onClick={() => setFolderFilter(folderFilter === f.id ? 'all' : f.id)}
-                className="flex-1 flex items-center gap-1.5 px-2 py-1.5 rounded-md text-[11px] transition-all text-left"
+                className="flex-1 flex items-center gap-1.5 px-2 py-1.5 rounded-md text-[11px] transition-all text-left kp-hover"
                 style={{ color: folderFilter === f.id ? f.color : textSecondary, background: folderFilter === f.id ? `${f.color}20` : 'transparent' }}
               >
                 <Folder size={11} style={{ color: f.color, fill: `${f.color}40` }} />
@@ -1323,7 +1323,7 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
               <div className="text-sm font-bold" style={{ color: textPrimary }}>
                 Объединить {mergeConfirm.kind === 'chars' ? 'персонажей' : 'локации'}
               </div>
-              <button onClick={() => setMergeConfirm(null)} style={{ color: textSecondary }}><X size={16} /></button>
+              <button className="kp-hover-icon transition-all" onClick={() => setMergeConfirm(null)} style={{ color: textSecondary }}><X size={16} /></button>
             </div>
             <p className="text-[11px] leading-snug" style={{ color: textSecondary }}>
               «{mergeConfirm.a.name}» и «{mergeConfirm.b.name}» сольются в один объект — замены пройдут в справочнике,
@@ -1386,7 +1386,7 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
             </p>
             <div className="flex gap-2 justify-end">
               <button onClick={() => setRenameTarget(null)}
-                className="px-3 py-1.5 rounded-lg text-[12px]" style={{ color: textSecondary }}>
+                className="px-3 py-1.5 rounded-lg text-[12px] kp-hover transition-all" style={{ color: textSecondary }}>
                 Отмена
               </button>
               <button
@@ -1395,7 +1395,7 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
                   else onRenameLocation?.(renameTarget.id, renameValue)
                   setRenameTarget(null)
                 }}
-                className="px-3 py-1.5 rounded-lg text-[12px] font-semibold"
+                className="px-3 py-1.5 rounded-lg text-[12px] font-semibold hover:brightness-110 transition-all"
                 style={{ background: 'rgba(129,140,248,0.2)', color: '#a5b4fc', border: '1px solid rgba(129,140,248,0.4)' }}>
                 Переименовать
               </button>
@@ -1415,7 +1415,7 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
               <div className="text-sm font-bold" style={{ color: textPrimary }}>
                 Удалить {deleteTarget.kind === 'chars' ? 'персонажа' : 'локацию'} «{deleteTarget.name}»?
               </div>
-              <button onClick={() => setDeleteTarget(null)} style={{ color: textSecondary }}><X size={16} /></button>
+              <button className="kp-hover-icon transition-all" onClick={() => setDeleteTarget(null)} style={{ color: textSecondary }}><X size={16} /></button>
             </div>
             <p className="text-[11px] leading-snug" style={{ color: textSecondary }}>
               {deleteTarget.kind === 'chars' ? (
@@ -1430,7 +1430,7 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
               {deleteTarget.kind === 'chars' && deleteTarget.replicas > 0 ? (
                 <button
                   onClick={() => { onDeleteCharacter?.(deleteTarget.id, true); setDeleteTarget(null) }}
-                  className="px-3 py-2 rounded-lg text-[12px] font-semibold text-left"
+                  className="px-3 py-2 rounded-lg text-[12px] font-semibold text-left hover:brightness-110 transition-all"
                   style={{ background: 'rgba(239,68,68,0.15)', color: '#f87171', border: '1px solid rgba(239,68,68,0.4)' }}>
                   Удалить и реплики — стереть {deleteTarget.replicas} реплик из текста
                 </button>
@@ -1441,7 +1441,7 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
                     else onDeleteLocation?.(deleteTarget.id)
                     setDeleteTarget(null)
                   }}
-                  className="px-3 py-2 rounded-lg text-[12px] font-semibold text-left"
+                  className="px-3 py-2 rounded-lg text-[12px] font-semibold text-left hover:brightness-110 transition-all"
                   style={{ background: 'rgba(239,68,68,0.15)', color: '#f87171', border: '1px solid rgba(239,68,68,0.4)' }}>
                   {deleteTarget.kind === 'chars' ? 'Удалить — убрать из составов сцен' : 'Удалить — убрать из шапок сцен'}
                 </button>
@@ -1452,13 +1452,13 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
                     setMergeSource({ kind: deleteTarget.kind, id: deleteTarget.id, name: deleteTarget.name })
                     setDeleteTarget(null)
                   }}
-                  className="px-3 py-2 rounded-lg text-[12px] font-semibold text-left"
+                  className="px-3 py-2 rounded-lg text-[12px] font-semibold text-left hover:brightness-110 transition-all"
                   style={{ background: 'rgba(129,140,248,0.12)', color: '#a5b4fc', border: '1px solid rgba(129,140,248,0.35)' }}>
                   Сначала объединить с… — слить в другого объекта
                 </button>
               )}
               <button onClick={() => setDeleteTarget(null)}
-                className="px-3 py-1.5 rounded-lg text-[12px]" style={{ color: textSecondary }}>
+                className="px-3 py-1.5 rounded-lg text-[12px] kp-hover transition-all" style={{ color: textSecondary }}>
                 Отмена
               </button>
             </div>
@@ -1477,7 +1477,7 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
               <span className="text-sm font-bold" style={{ color: textPrimary }}>
                 {dupPairs.length ? `Возможные дубли — ${dupPairs.length}` : 'Дублей не найдено'}
               </span>
-              <button onClick={() => setDupPairs(null)} style={{ color: textSecondary }}><X size={16} /></button>
+              <button className="kp-hover-icon transition-all" onClick={() => setDupPairs(null)} style={{ color: textSecondary }}><X size={16} /></button>
             </div>
             {dupPairs.length === 0 && (
               <p className="text-xs" style={{ color: textSecondary }}>
@@ -1506,7 +1506,7 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
                       onMergeCharacters?.(pair.a.id, pair.b.id)
                       setDupPairs(findCharDuplicates(dev.characters.filter((c) => c.id !== pair.b.id)))
                     }}
-                    className="px-2.5 py-1 rounded-lg text-[10px] font-semibold"
+                    className="px-2.5 py-1 rounded-lg text-[10px] font-semibold hover:brightness-110 transition-all"
                     style={{ background: 'rgba(249,115,22,0.15)', color: '#fb923c', border: '1px solid rgba(249,115,22,0.3)' }}
                     title={`Объединить: «${pair.b.name}» заменится на «${pair.a.name}» в справочнике и в тексте`}>
                     {pair.a.name} ← {pair.b.name}
@@ -1516,14 +1516,14 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
                       onMergeCharacters?.(pair.b.id, pair.a.id)
                       setDupPairs(findCharDuplicates(dev.characters.filter((c) => c.id !== pair.a.id)))
                     }}
-                    className="px-2.5 py-1 rounded-lg text-[10px] font-semibold"
+                    className="px-2.5 py-1 rounded-lg text-[10px] font-semibold hover:brightness-110 transition-all"
                     style={{ background: fieldBg, color: textSecondary, border: `1px solid ${border}` }}
                     title={`Объединить: «${pair.a.name}» заменится на «${pair.b.name}» в справочнике и в тексте`}>
                     {pair.b.name} ← {pair.a.name}
                   </button>
                   <button
                     onClick={() => setDupPairs(dupPairs.filter((_, j) => j !== i))}
-                    className="ml-auto text-[10px]"
+                    className="ml-auto text-[10px] kp-hover-icon transition-all"
                     style={{ color: textSecondary }}>
                     Не дубль
                   </button>
@@ -1550,7 +1550,7 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
               <span className="text-sm font-bold" style={{ color: textPrimary }}>
                 {locDupPairs.length ? `Возможные дубли — ${locDupPairs.length}` : 'Дублей не найдено'}
               </span>
-              <button onClick={() => setLocDupPairs(null)} style={{ color: textSecondary }}><X size={16} /></button>
+              <button className="kp-hover-icon transition-all" onClick={() => setLocDupPairs(null)} style={{ color: textSecondary }}><X size={16} /></button>
             </div>
             {locDupPairs.length === 0 && (
               <p className="text-xs" style={{ color: textSecondary }}>
@@ -1579,7 +1579,7 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
                       onMergeLocations?.(pair.a.id, pair.b.id)
                       setLocDupPairs(findLocDuplicates(dev.locations.filter((l) => l.id !== pair.b.id)))
                     }}
-                    className="px-2.5 py-1 rounded-lg text-[10px] font-semibold"
+                    className="px-2.5 py-1 rounded-lg text-[10px] font-semibold hover:brightness-110 transition-all"
                     style={{ background: 'rgba(52,211,153,0.15)', color: '#34d399', border: '1px solid rgba(52,211,153,0.3)' }}
                     title={`Объединить: «${pair.b.name}» заменится на «${pair.a.name}» в справочнике и в шапках`}>
                     {pair.a.name} ← {pair.b.name}
@@ -1589,14 +1589,14 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
                       onMergeLocations?.(pair.b.id, pair.a.id)
                       setLocDupPairs(findLocDuplicates(dev.locations.filter((l) => l.id !== pair.a.id)))
                     }}
-                    className="px-2.5 py-1 rounded-lg text-[10px] font-semibold"
+                    className="px-2.5 py-1 rounded-lg text-[10px] font-semibold hover:brightness-110 transition-all"
                     style={{ background: fieldBg, color: textSecondary, border: `1px solid ${border}` }}
                     title={`Объединить: «${pair.a.name}» заменится на «${pair.b.name}» в справочнике и в шапках`}>
                     {pair.b.name} ← {pair.a.name}
                   </button>
                   <button
                     onClick={() => setLocDupPairs(locDupPairs.filter((_, j) => j !== i))}
-                    className="ml-auto text-[10px]"
+                    className="ml-auto text-[10px] kp-hover-icon transition-all"
                     style={{ color: textSecondary }}>
                     Не дубль
                   </button>
@@ -1705,7 +1705,7 @@ function DevSelect({ value, options, onChange, isDark, icon, width, placeholder 
     <div className="relative" style={{ width: width ?? '100%' }}>
       <button
         onClick={() => setOpen(!open)}
-        className="w-full flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs text-left transition-all"
+        className="w-full flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs text-left transition-all hover:brightness-110"
         style={{
           background: fieldBg,
           border: `1px solid ${open ? 'rgba(251,146,60,0.5)' : border}`,
@@ -1732,13 +1732,11 @@ function DevSelect({ value, options, onChange, isDark, icon, width, placeholder 
               <button
                 key={o.v}
                 onClick={() => { onChange(o.v); setOpen(false) }}
-                className="w-full flex items-center gap-2 px-3 py-1.5 text-[11px] text-left transition-all"
+                className="w-full flex items-center gap-2 px-3 py-1.5 text-[11px] text-left transition-all hover:brightness-110"
                 style={{
                   color: o.v === value ? '#fb923c' : textPrimary,
                   background: o.v === value ? 'rgba(251,146,60,0.12)' : 'transparent',
                 }}
-                onMouseEnter={(e) => { if (o.v !== value) e.currentTarget.style.background = isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.04)' }}
-                onMouseLeave={(e) => { e.currentTarget.style.background = o.v === value ? 'rgba(251,146,60,0.12)' : 'transparent' }}
               >
                 <span className="flex-1 truncate">{o.l}</span>
                 {o.v === value && <span style={{ color: '#fb923c' }}>✓</span>}
@@ -1878,7 +1876,7 @@ function CharModal({ char, isNew, isSerial, episodesCount, isDark, scenes, charS
         {/* Шапка */}
         <div className="flex items-center justify-between px-5 py-3" style={{ borderBottom: `1px solid ${border}` }}>
           <span className="text-sm font-bold" style={{ color: '#fb923c' }}>{isNew ? 'Новый персонаж' : `Персонаж — ${char.name || 'без имени'}`}</span>
-          <button onClick={onClose} className="p-1 rounded-lg hover:bg-white/10"><X size={15} style={{ color: textSecondary }} /></button>
+          <button onClick={onClose} className="p-1 rounded-lg kp-hover-icon"><X size={15} style={{ color: textSecondary }} /></button>
         </div>
 
         <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5">
@@ -2074,7 +2072,7 @@ function CharModal({ char, isNew, isSerial, episodesCount, isDark, scenes, charS
                       options={allCharacters.filter((c) => c.id !== char.id).map((c) => ({ v: c.id, l: c.name }))}
                     />
                     <button onClick={() => setRels(rels.filter((x) => x.id !== r.id))} title="Удалить связь"
-                      className="p-1.5 rounded-lg transition-all hover:bg-white/10" style={{ color: textSecondary }}>
+                      className="p-1.5 rounded-lg transition-all kp-hover-icon" style={{ color: textSecondary }}>
                       <X size={12} />
                     </button>
                   </div>
@@ -2094,7 +2092,7 @@ function CharModal({ char, isNew, isSerial, episodesCount, isDark, scenes, charS
               ))}
               <button
                 onClick={() => setRels([...rels, { id: uid(), type: 'ally', targetId: allCharacters.find((c) => c.id !== char.id)?.id ?? '' }])}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-medium"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-medium hover:brightness-110 transition-all"
                 style={{ background: 'rgba(249,115,22,0.1)', color: '#fb923c', border: '1px dashed rgba(249,115,22,0.35)' }}
               >
                 <Plus size={11} /> Добавить связь
@@ -2130,7 +2128,7 @@ function CharModal({ char, isNew, isSerial, episodesCount, isDark, scenes, charS
           {!isNew && charScenes.length > 0 && onShowScenes && (
             <button
               onClick={onShowScenes}
-              className="w-full flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-semibold transition-all"
+              className="w-full flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-semibold transition-all hover:brightness-110"
               style={{ background: 'rgba(249,115,22,0.12)', color: '#fb923c', border: '1px solid rgba(249,115,22,0.3)' }}
             >
               Показать все сцены ({charScenes.length}) →
@@ -2142,7 +2140,7 @@ function CharModal({ char, isNew, isSerial, episodesCount, isDark, scenes, charS
         <div className="flex items-center justify-between px-5 py-3" style={{ borderTop: `1px solid ${border}` }}>
           <div className="flex items-center gap-2">
             {onDelete && (
-              <button onClick={onDelete} className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs" style={{ color: '#ef4444' }}>
+              <button onClick={onDelete} className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs hover:brightness-110 transition-all" style={{ color: '#ef4444' }}>
                 <Trash2 size={11} /> Удалить
               </button>
             )}
@@ -2193,7 +2191,7 @@ function LocModal({ loc, isNew, isDark, scenes, locSceneIds, onClose, onSave, on
       >
         <div className="flex items-center justify-between px-5 py-3" style={{ borderBottom: `1px solid ${border}` }}>
           <span className="text-sm font-bold" style={{ color: '#34d399' }}>{isNew ? 'Новая локация' : `Локация — ${loc.name || 'без имени'}`}</span>
-          <button onClick={onClose} className="p-1 rounded-lg hover:bg-white/10"><X size={15} style={{ color: textSecondary }} /></button>
+          <button onClick={onClose} className="p-1 rounded-lg kp-hover-icon"><X size={15} style={{ color: textSecondary }} /></button>
         </div>
 
         <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
@@ -2242,7 +2240,7 @@ function LocModal({ loc, isNew, isDark, scenes, locSceneIds, onClose, onSave, on
           {!isNew && locScenes.length > 0 && onShowScenes && (
             <button
               onClick={onShowScenes}
-              className="w-full flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-semibold transition-all"
+              className="w-full flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-semibold transition-all hover:brightness-110"
               style={{ background: 'rgba(52,211,153,0.12)', color: '#34d399', border: '1px solid rgba(52,211,153,0.3)' }}
             >
               Показать все сцены ({locScenes.length}) →
@@ -2253,7 +2251,7 @@ function LocModal({ loc, isNew, isDark, scenes, locSceneIds, onClose, onSave, on
         <div className="flex items-center justify-between px-5 py-3" style={{ borderTop: `1px solid ${border}` }}>
           <div className="flex items-center gap-2">
             {onDelete && (
-              <button onClick={onDelete} className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs" style={{ color: '#ef4444' }}>
+              <button onClick={onDelete} className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs hover:brightness-110 transition-all" style={{ color: '#ef4444' }}>
                 <Trash2 size={11} /> Удалить
               </button>
             )}
@@ -2302,7 +2300,7 @@ function ScenesListModal({ title, color, sceneList, isDark, onClose, onSceneClic
             <span className="text-sm font-bold" style={{ color }}>Сцены — {title}</span>
             <div className="text-[10px]" style={{ color: textSecondary }}>{sceneList.length} сцен · {Math.round(durTotal / 60)} мин</div>
           </div>
-          <button onClick={onClose} className="p-1 rounded-lg hover:bg-white/10"><X size={15} style={{ color: textSecondary }} /></button>
+          <button onClick={onClose} className="p-1 rounded-lg kp-hover-icon"><X size={15} style={{ color: textSecondary }} /></button>
         </div>
         <div className="flex-1 overflow-y-auto p-3 space-y-1 flex flex-col">
           {sceneList.length === 0 && (
@@ -2317,10 +2315,8 @@ function ScenesListModal({ title, color, sceneList, isDark, onClose, onSceneClic
               <div key={s.id} className={openId === s.id ? 'flex-1 flex flex-col min-h-[400px]' : ''}>
                 <button
                   onClick={() => setOpenId(openId === s.id ? null : s.id)}
-                  className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-left transition-all"
+                  className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-left transition-all hover:brightness-110"
                   style={{ background: isDark ? 'rgba(255,255,255,0.03)' : '#f8fafc' }}
-                  onMouseEnter={(e) => (e.currentTarget.style.background = `${color}18`)}
-                  onMouseLeave={(e) => (e.currentTarget.style.background = isDark ? 'rgba(255,255,255,0.03)' : '#f8fafc')}
                 >
                   <span className="text-xs font-bold shrink-0" style={{ color }}>С{ep}-{s.number}</span>
                   <span className="flex-1 text-[11px] truncate" style={{ color: textPrimary }}>
@@ -2887,7 +2883,7 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
                           onDragStart={(e) => { setBoardDrag({ type: 'card', idx }); e.dataTransfer.effectAllowed = 'move' }}
                           onDragEnd={resetBoardDrag}
                           title="Перетащить — порядок плана задаёт порядок сцен в сценарии"
-                          className="cursor-grab active:cursor-grabbing shrink-0"
+                          className="cursor-grab active:cursor-grabbing shrink-0 kp-hover-icon transition-all"
                           style={{ color: textSecondary }}>
                           <GripVertical size={11} />
                         </button>
@@ -2909,7 +2905,7 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
                           </span>
                         )}
                         <button onClick={() => del(p)} title="Удалить пункт"
-                          className="p-0.5 rounded hover:bg-white/10 shrink-0" style={{ color: textSecondary }}>
+                          className="p-0.5 rounded kp-hover-icon shrink-0" style={{ color: textSecondary }}>
                           <X size={10} />
                         </button>
                       </div>
@@ -2935,19 +2931,19 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
                             <span key={id} className="text-[9px] font-semibold px-1.5 py-0.5 rounded-full flex items-center gap-0.5"
                               style={{ background: 'rgba(129,140,248,0.12)', color: '#818cf8', border: '1px solid rgba(129,140,248,0.3)' }}>
                               {charName(id)}
-                              <button onClick={() => upd(p.id, { charTags: (p.charTags ?? []).filter((x) => x !== id) })}>×</button>
+                              <button className="kp-hover-icon transition-all" onClick={() => upd(p.id, { charTags: (p.charTags ?? []).filter((x) => x !== id) })}>×</button>
                             </span>
                           ))}
                           {p.locTag && (
                             <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded-full flex items-center gap-0.5"
                               style={{ background: 'rgba(52,211,153,0.1)', color: '#34d399', border: '1px solid rgba(52,211,153,0.3)' }}>
                               📍 {locName(p.locTag)}
-                              <button onClick={() => upd(p.id, { locTag: undefined })}>×</button>
+                              <button className="kp-hover-icon transition-all" onClick={() => upd(p.id, { locTag: undefined })}>×</button>
                             </span>
                           )}
                           {suggestTags(p).map((s) => (
                             <button key={s.id} onClick={() => addTag(p, s.id, s.isLoc)}
-                              className="text-[9px] px-1.5 py-0.5 rounded-full hover:brightness-125"
+                              className="text-[9px] px-1.5 py-0.5 rounded-full kp-hover"
                               style={{ color: textSecondary, border: `1px dashed ${border}` }}
                               title="Добавить тег из текста">+ {s.label}</button>
                           ))}
@@ -2967,7 +2963,7 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
                 })}
                 <button
                   onClick={() => addCardToColumn(col, 'scene')}
-                  className="text-[10px] font-semibold px-2 py-1.5 rounded-lg hover:brightness-125"
+                  className="text-[10px] font-semibold px-2 py-1.5 rounded-lg kp-hover"
                   style={{ color: textSecondary, border: `1px dashed ${border}` }}
                   title="Добавить сцену в конец этой колонки">
                   + карточка
@@ -2978,19 +2974,19 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
           {/* хвостовая колонка-добавлялка границ */}
           <div className="flex flex-col gap-2 w-32 shrink-0 pt-1">
             <button onClick={() => addItem('act')}
-              className="text-[10px] font-semibold px-2 py-1.5 rounded-lg hover:brightness-125"
+              className="text-[10px] font-semibold px-2 py-1.5 rounded-lg kp-hover"
               style={{ color: PLAN_KIND_META.act.c, border: `1px dashed ${PLAN_KIND_META.act.c}55` }}
               title="Добавить границу акта в конец плана — откроет новую колонку">
               + Акт
             </button>
             <button onClick={() => addItem('sequence')}
-              className="text-[10px] font-semibold px-2 py-1.5 rounded-lg hover:brightness-125"
+              className="text-[10px] font-semibold px-2 py-1.5 rounded-lg kp-hover"
               style={{ color: PLAN_KIND_META.sequence.c, border: `1px dashed ${PLAN_KIND_META.sequence.c}55` }}
               title="Добавить секвенцию в конец плана">
               + Секвенция
             </button>
             <button onClick={() => addItem('note')}
-              className="text-[10px] font-semibold px-2 py-1.5 rounded-lg hover:brightness-125"
+              className="text-[10px] font-semibold px-2 py-1.5 rounded-lg kp-hover"
               style={{ color: PLAN_KIND_META.note.c, border: `1px dashed ${PLAN_KIND_META.note.c}55` }}
               title="Добавить заметку в конец плана">
               + Заметка
@@ -3041,7 +3037,7 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
                 onDragStart={(e) => { setDragIdx(i); e.dataTransfer.effectAllowed = 'move' }}
                 onDragEnd={() => { setDragIdx(null); setOverIdx(null); setOverPos(null) }}
                 title="Перетащить — порядок плана задаёт порядок сцен в сценарии"
-                className="cursor-grab active:cursor-grabbing"
+                className="cursor-grab active:cursor-grabbing kp-hover-icon transition-all"
                 style={{ color: textSecondary, opacity: dragIdx === i ? 0.4 : 0.7 }}>
                 <GripVertical size={12} />
               </button>
@@ -3051,7 +3047,7 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
                   onClick={() => moveItem(i, i - 1, 'before')}
                   disabled={i === 0}
                   title="Выше (Alt+↑)"
-                  className="p-0.5 rounded opacity-50 hover:opacity-100 hover:bg-white/10 disabled:opacity-20"
+                  className="p-0.5 rounded opacity-50 hover:opacity-100 kp-hover-icon disabled:opacity-20"
                   style={{ color: textSecondary }}>
                   <ChevronUp size={11} />
                 </button>
@@ -3059,7 +3055,7 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
                   onClick={() => moveItem(i, i + 1, 'after')}
                   disabled={i === plan.length - 1}
                   title="Ниже (Alt+↓)"
-                  className="p-0.5 rounded opacity-50 hover:opacity-100 hover:bg-white/10 disabled:opacity-20"
+                  className="p-0.5 rounded opacity-50 hover:opacity-100 kp-hover-icon disabled:opacity-20"
                   style={{ color: textSecondary }}>
                   <ChevronDown size={11} />
                 </button>
@@ -3071,7 +3067,7 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
               {isScene && compact && !expandedIds.has(p.id) ? (
                 <button
                   onClick={() => setExpandedIds((s) => new Set(s).add(p.id))}
-                  className="w-full flex items-center gap-2 text-left rounded-lg px-3 py-2"
+                  className="w-full flex items-center gap-2 text-left rounded-lg px-3 py-2 hover:brightness-110 transition-all"
                   style={{ background: fieldBg, border: `1px solid ${border}` }}
                   title="Раскрыть пункт">
                   <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: statusColor }} />
@@ -3159,14 +3155,14 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
                         className="flex-1 rounded-md px-2.5 py-1 text-[12px] outline-none"
                         style={{ background: 'transparent', border: `1px dashed ${border}`, color: textSecondary }} />
                       <button onClick={() => upd(p.id, { beats: (p.beats ?? []).filter((_, xi) => xi !== bi) })}
-                        className="p-0.5 rounded hover:bg-white/10" style={{ color: textSecondary }} title="Убрать бит">
+                        className="p-0.5 rounded kp-hover-icon" style={{ color: textSecondary }} title="Убрать бит">
                         <X size={11} />
                       </button>
                     </div>
                   ))}
                   <button
                     onClick={() => { upd(p.id, { beats: [...(p.beats ?? []), ''] }); focusEl(`[data-plan-beat="${p.id}-${(p.beats ?? []).length}"]`) }}
-                    className="text-[10px] font-semibold px-2 py-0.5 rounded-full hover:brightness-125"
+                    className="text-[10px] font-semibold px-2 py-0.5 rounded-full kp-hover"
                     style={{ color: textSecondary, border: `1px dashed ${border}` }}
                     title="Добавить бит — микрошаг внутри сцены (Tab в тексте сцены)">
                     + бит
@@ -3180,19 +3176,19 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
                     <span key={id} className="text-[10px] font-semibold px-2 py-0.5 rounded-full flex items-center gap-1"
                       style={{ background: 'rgba(129,140,248,0.12)', color: '#818cf8', border: '1px solid rgba(129,140,248,0.3)' }}>
                       {charName(id)}
-                      <button onClick={() => upd(p.id, { charTags: (p.charTags ?? []).filter((x) => x !== id) })} style={{ color: '#818cf8' }}>×</button>
+                      <button className="hover:brightness-110 transition-all" onClick={() => upd(p.id, { charTags: (p.charTags ?? []).filter((x) => x !== id) })} style={{ color: '#818cf8' }}>×</button>
                     </span>
                   ))}
                   {p.locTag && (
                     <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full flex items-center gap-1"
                       style={{ background: 'rgba(52,211,153,0.1)', color: '#34d399', border: '1px solid rgba(52,211,153,0.3)' }}>
                       📍 {locName(p.locTag)}
-                      <button onClick={() => upd(p.id, { locTag: undefined })} style={{ color: '#34d399' }}>×</button>
+                      <button className="hover:brightness-110 transition-all" onClick={() => upd(p.id, { locTag: undefined })} style={{ color: '#34d399' }}>×</button>
                     </span>
                   )}
                   {suggestTags(p).map((s) => (
                     <button key={s.id} onClick={() => addTag(p, s.id, s.isLoc)}
-                      className="text-[10px] px-2 py-0.5 rounded-full hover:brightness-125"
+                      className="text-[10px] px-2 py-0.5 rounded-full kp-hover"
                       style={{ color: textSecondary, border: `1px dashed ${border}` }}
                       title="Добавить тег из текста">
                       + {s.label}
@@ -3289,7 +3285,7 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
             </div>
             <div className="flex flex-col gap-0.5 pt-0.5">
               <button onClick={() => del(p)} title="Удалить пункт"
-                className="p-1.5 rounded hover:bg-white/10" style={{ color: textSecondary }}>
+                className="p-1.5 rounded kp-hover-icon" style={{ color: textSecondary }}>
                 <X size={12} />
               </button>
             </div>
@@ -3533,7 +3529,7 @@ function EpisodeEditor({ ep, stats, isDark, cardBg, border, textPrimary, textSec
 
       <div className="flex items-center justify-end pt-2" style={{ borderTop: `1px solid ${border}` }}>
         <button onClick={handleSave}
-          className="px-6 py-2.5 rounded-lg text-sm font-bold"
+          className="px-6 py-2.5 rounded-lg text-sm font-bold hover:brightness-110 transition-all"
           style={{ background: '#fb923c', color: '#fff' }}
         >
           Сохранить

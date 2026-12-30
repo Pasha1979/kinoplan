@@ -53,7 +53,7 @@ export default function SceneStatusMenu({
           </button>
         ))}
         <button
-          className="w-full text-left px-1.5 py-1 rounded text-[11px]"
+          className="w-full text-left px-1.5 py-1 rounded text-[11px] kp-hover transition-all"
           style={{ color: textSecondary }}
           onClick={() => onSelectStatus(sceneId, undefined)}>
           ✕ Без статуса
@@ -64,14 +64,14 @@ export default function SceneStatusMenu({
         {!newStatus ? (
           <>
             <button
-              className="w-full text-left px-1.5 py-1 rounded text-[11px]"
+              className="w-full text-left px-1.5 py-1 rounded text-[11px] hover:brightness-110 transition-all"
               style={{ color: '#fb923c' }}
               onClick={() => setNewStatus({ name: '', color: '#0ea5e9', weight: 70 })}>
               ＋ Свой статус…
             </button>
             {(draftStatuses?.length ?? 0) > 0 && (
               <button
-                className="w-full text-left px-1.5 py-1 rounded text-[11px]"
+                className="w-full text-left px-1.5 py-1 rounded text-[11px] kp-hover transition-all"
                 style={{ color: textSecondary }}
                 onClick={() => onOpenManager?.()}>
                 ⚙ Управление статусами
@@ -106,7 +106,7 @@ export default function SceneStatusMenu({
             </select>
             <div className="flex gap-1">
               <button
-                className="flex-1 rounded px-1.5 py-1 text-[11px] font-bold"
+                className="flex-1 rounded px-1.5 py-1 text-[11px] font-bold hover:brightness-110 transition-all"
                 style={{ background: '#fb923c', color: '#1a1a33', opacity: newStatus.name.trim() ? 1 : 0.4 }}
                 onClick={() => {
                   const name = newStatus.name.trim()
@@ -117,7 +117,7 @@ export default function SceneStatusMenu({
                 Создать
               </button>
               <button
-                className="rounded px-1.5 py-1 text-[11px]"
+                className="rounded px-1.5 py-1 text-[11px] kp-hover transition-all"
                 style={{ color: textSecondary }}
                 onClick={() => setNewStatus(null)}>
                 ✕

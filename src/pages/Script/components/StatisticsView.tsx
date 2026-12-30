@@ -155,7 +155,7 @@ const LayoutBox = ({ k, className, children }: { k: string; className?: string; 
           <button
             onPointerDown={onHandleDown('move')}
             title="Переместить блок"
-            className="absolute flex items-center justify-center rounded-md transition-colors"
+            className="absolute flex items-center justify-center rounded-md transition-colors hover:brightness-110"
             style={{
               top: 6, right: 6, width: 22, height: 22, zIndex: 30,
               background: 'rgba(249,115,22,0.9)', color: '#fff', cursor: 'grab',
@@ -167,7 +167,7 @@ const LayoutBox = ({ k, className, children }: { k: string; className?: string; 
           <button
             onPointerDown={onHandleDown('resize')}
             title="Изменить размер"
-            className="absolute flex items-center justify-center rounded-md transition-colors"
+            className="absolute flex items-center justify-center rounded-md transition-colors hover:brightness-110"
             style={{
               bottom: 6, right: 6, width: 22, height: 22, zIndex: 30,
               background: 'rgba(99,102,241,0.9)', color: '#fff', cursor: 'nwse-resize',
@@ -567,7 +567,7 @@ function StatisticsView({ isDark, scenes, blocks, precisePages, onSceneClick, is
                   <button
                     key={s}
                     onClick={() => setActiveSeries(s as number | 'all')}
-                    className="px-2.5 py-1 rounded-md text-[11px] font-medium transition-all"
+                    className="px-2.5 py-1 rounded-md text-[11px] font-medium transition-all hover:brightness-110"
                     style={{
                       background: activeSeries === s ? 'rgba(249,115,22,0.2)' : 'transparent',
                       color: activeSeries === s ? '#fb923c' : textSecondary,
@@ -584,7 +584,7 @@ function StatisticsView({ isDark, scenes, blocks, precisePages, onSceneClick, is
               <>
                 <button
                   onClick={() => { setLayout({ ...APPLIED_LAYOUT }); try { localStorage.removeItem('statsLayout_dev') } catch { /* noop */ } }}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-medium transition-all"
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-medium transition-all kp-hover"
                   style={{ color: textSecondary, border: `1px solid ${border}` }}
                   title="Вернуть стандартную раскладку"
                 >
@@ -592,7 +592,7 @@ function StatisticsView({ isDark, scenes, blocks, precisePages, onSceneClick, is
                 </button>
                 <button
                   onClick={exportLayout}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-medium transition-all"
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-medium transition-all hover:brightness-110"
                   style={{ color: '#fb923c', border: '1px solid rgba(251,146,60,0.4)' }}
                   title="Скачать текущую раскладку как JSON (для фиксации в коде)"
                 >
@@ -607,7 +607,7 @@ function StatisticsView({ isDark, scenes, blocks, precisePages, onSceneClick, is
             {import.meta.env.DEV && (
             <button
               onClick={() => setEditMode(!editMode)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-semibold transition-all"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-semibold transition-all hover:brightness-110"
               style={
                 editMode
                   ? { background: '#f97316', color: '#fff' }
@@ -790,7 +790,7 @@ function StatisticsView({ isDark, scenes, blocks, precisePages, onSceneClick, is
                 <button
                   key={v}
                   onClick={() => setCharSort(v)}
-                  className="px-1.5 py-0.5 rounded text-[9px] font-medium transition-all"
+                  className="px-1.5 py-0.5 rounded text-[9px] font-medium transition-all hover:brightness-110"
                   style={{
                     background: charSort === v ? 'rgba(249,115,22,0.2)' : 'transparent',
                     color: charSort === v ? '#fb923c' : textSecondary,

@@ -180,7 +180,7 @@ export default function DemoTour({ steps, currentTab, onTabChange, onClose, isDa
           <h3 className="text-sm font-bold" style={{ color: textPrimary }}>{step.title}</h3>
           <button
             onClick={onClose}
-            className="shrink-0 rounded-md p-1 transition-colors"
+            className="shrink-0 rounded-md p-1 transition-colors kp-hover"
             style={{ color: textSecondary }}
             title="Пропустить тур (Esc)"
           >
@@ -197,7 +197,7 @@ export default function DemoTour({ steps, currentTab, onTabChange, onClose, isDa
             {last && onExitDemo && (
               <button
                 onClick={onExitDemo}
-                className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors"
+                className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors hover:brightness-110"
                 style={{
                   color: '#f87171',
                   background: isDark ? 'rgba(248,113,113,0.12)' : '#fef2f2',
@@ -222,7 +222,7 @@ export default function DemoTour({ steps, currentTab, onTabChange, onClose, isDa
             </button>
             <button
               onClick={() => (last ? onClose() : setIdx((i) => i + 1))}
-              className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold text-white transition-colors"
+              className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold text-white transition-colors hover:brightness-110"
               style={{ background: 'linear-gradient(135deg, #f97316, #ef4444)' }}
             >
               {last ? 'Завершить' : 'Далее'} {!last && <ChevronRight size={13} />}

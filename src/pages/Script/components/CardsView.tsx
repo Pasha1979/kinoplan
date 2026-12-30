@@ -628,7 +628,7 @@ function CardsView({ isDark, scenes, blocks, isSerial, episodesCount = 8, onScen
         {/* Показать/скрыть связи между сценами */}
         <button
           onClick={() => setShowLinks((v) => !v)}
-          className="flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium transition-all"
+          className="flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium transition-all hover:brightness-110"
           style={{
             background: showLinks ? 'rgba(249,115,22,0.15)' : 'transparent',
             color: showLinks ? '#fb923c' : textSecondary,
@@ -640,14 +640,14 @@ function CardsView({ isDark, scenes, blocks, isSerial, episodesCount = 8, onScen
         {/* Зум доски */}
         <div className="flex items-center gap-0.5 ml-1 px-1 py-0.5 rounded-md"
           style={{ border: `1px solid ${border}` }}>
-          <button onClick={() => zoomBy(-0.1)} className="p-1 rounded transition-colors"
+          <button onClick={() => zoomBy(-0.1)} className="p-1 rounded transition-colors kp-hover"
             style={{ color: textSecondary }} title="Уменьшить"><ZoomOut size={13} /></button>
           <span className="text-[10px] w-9 text-center tabular-nums" style={{ color: textSecondary }}>
             {Math.round(zoom * 100)}%
           </span>
-          <button onClick={() => zoomBy(0.1)} className="p-1 rounded transition-colors"
+          <button onClick={() => zoomBy(0.1)} className="p-1 rounded transition-colors kp-hover"
             style={{ color: textSecondary }} title="Увеличить"><ZoomIn size={13} /></button>
-          <button onClick={fitBoard} className="p-1 rounded transition-colors"
+          <button onClick={fitBoard} className="p-1 rounded transition-colors kp-hover"
             style={{ color: textSecondary }} title="Вписать всю доску"><Maximize size={13} /></button>
         </div>
       </div>
@@ -1057,7 +1057,7 @@ function CardsView({ isDark, scenes, blocks, isSerial, episodesCount = 8, onScen
               >
                 {/* Контейнер группы — клик открывает доску группы */}
                 <button
-                  className="w-full flex items-center gap-2.5 px-3.5 py-3 text-left transition-all hover:brightness-110"
+                  className="w-full flex items-center gap-2.5 px-3.5 py-3 text-left transition-all kp-hover"
                   onClick={() => setGroupModal({ ep, gid: g.id })}
                   title="Открыть доску группы"
                 >
@@ -1147,10 +1147,10 @@ function CardsView({ isDark, scenes, blocks, isSerial, episodesCount = 8, onScen
               style={{ background: isDark ? 'rgba(255,255,255,0.05)' : '#f3f4f6', color: textPrimary, border: `1px solid ${border}` }}
             />
             <div className="flex gap-2 justify-end">
-              <button className="px-3 py-1.5 rounded-lg text-xs"
+              <button className="px-3 py-1.5 rounded-lg text-xs kp-hover transition-all"
                 style={{ color: textSecondary }}
                 onClick={() => { setLinkModal(null); setLinkLabel('') }}>Отмена</button>
-              <button className="px-3 py-1.5 rounded-lg text-xs font-semibold"
+              <button className="px-3 py-1.5 rounded-lg text-xs font-semibold hover:brightness-110 transition-all"
                 style={{ background: '#fb923c', color: '#1a1a2e' }}
                 onClick={createLink}>Создать</button>
             </div>
@@ -1217,7 +1217,7 @@ function CardsView({ isDark, scenes, blocks, isSerial, episodesCount = 8, onScen
                 )
               })}
               <button
-                className="w-full text-left px-1.5 py-1 rounded text-[11px]"
+                className="w-full text-left px-1.5 py-1 rounded text-[11px] hover:brightness-110 transition-all"
                 style={{ color: '#fb923c' }}
                 onClick={() => {
                   setNameModal({ ep: ctxMenu.ep, sceneIds: [ctxMenu.id] })
@@ -1228,7 +1228,7 @@ function CardsView({ isDark, scenes, blocks, isSerial, episodesCount = 8, onScen
               </button>
               {groupOf(ctxMenu.ep, ctxMenu.id) && (
                 <button
-                  className="w-full text-left px-1.5 py-1 rounded text-[11px]"
+                  className="w-full text-left px-1.5 py-1 rounded text-[11px] kp-hover transition-all"
                   style={{ color: textSecondary }}
                   onClick={() => {
                     // T-331: «убрать» = из ВСЕХ групп (точечное удаление —
@@ -1246,7 +1246,7 @@ function CardsView({ isDark, scenes, blocks, isSerial, episodesCount = 8, onScen
             <div className="text-[10px] mb-1.5 px-1" style={{ color: textSecondary }}>Связи</div>
             <div className="px-1 pb-1 space-y-0.5">
               <button
-                className="w-full text-left px-1.5 py-1 rounded text-[11px]"
+                className="w-full text-left px-1.5 py-1 rounded text-[11px] hover:brightness-110 transition-all"
                 style={{ color: '#fb923c' }}
                 onClick={() => { setLinkFrom(ctxMenu.id); setCtxMenu(null) }}>
                 ＋ Связать с…
@@ -1257,7 +1257,7 @@ function CardsView({ isDark, scenes, blocks, isSerial, episodesCount = 8, onScen
                   <div key={l.id} className="flex items-center gap-1.5 px-1.5 py-1 rounded text-[11px]"
                     style={{ color: textPrimary }}>
                     <span className="flex-1 truncate">→ {sceneNum(other)}{l.label ? ` · ${l.label}` : ''}</span>
-                    <button className="text-[10px] px-1" style={{ color: textSecondary }}
+                    <button className="text-[10px] px-1 kp-hover-icon transition-all" style={{ color: textSecondary }}
                       title="Удалить связь"
                       onClick={() => { deleteLink(l.id); setCtxMenu(null) }}>✕</button>
                   </div>
@@ -1380,7 +1380,7 @@ function CardsView({ isDark, scenes, blocks, isSerial, episodesCount = 8, onScen
           </div>
           {statusFilter.size > 0 && (
             <button
-              className="w-full text-left px-2.5 py-1 rounded text-[11px] mt-1 pt-1.5"
+              className="w-full text-left px-2.5 py-1 rounded text-[11px] mt-1 pt-1.5 kp-hover transition-all"
               style={{ color: textSecondary, borderTop: `1px solid ${border}` }}
               onClick={() => { setStatusFilter(new Set()); setStatusFilterMenu(null) }}>
               ✕ Сбросить фильтр
@@ -1414,7 +1414,7 @@ function CardsView({ isDark, scenes, blocks, isSerial, episodesCount = 8, onScen
             onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-3">
               <span className="text-sm font-bold" style={{ color: textPrimary }}>Управление статусами</span>
-              <button onClick={() => { setStatusMgr(false); setEditStatus(null); setDelStatus(null) }} style={{ color: textSecondary }}><X size={16} /></button>
+              <button className="kp-hover-icon transition-all" onClick={() => { setStatusMgr(false); setEditStatus(null); setDelStatus(null) }} style={{ color: textSecondary }}><X size={16} /></button>
             </div>
 
             {/* Список всех статусов: встроенные — только просмотр, свои — ✏️/🗑 */}
@@ -1447,7 +1447,7 @@ function CardsView({ isDark, scenes, blocks, isSerial, episodesCount = 8, onScen
                         <option value={100}>Готово · 100%</option>
                       </select>
                       <div className="flex gap-1">
-                        <button className="flex-1 rounded px-2 py-1 text-[11px] font-bold"
+                        <button className="flex-1 rounded px-2 py-1 text-[11px] font-bold hover:brightness-110 transition-all"
                           style={{ background: '#fb923c', color: '#1a1a33', opacity: editStatus.name.trim() ? 1 : 0.4 }}
                           onClick={() => {
                             const name = editStatus.name.trim()
@@ -1458,7 +1458,7 @@ function CardsView({ isDark, scenes, blocks, isSerial, episodesCount = 8, onScen
                           }}>
                           Сохранить
                         </button>
-                        <button className="rounded px-2 py-1 text-[11px]" style={{ color: textSecondary }} onClick={() => setEditStatus(null)}>✕</button>
+                        <button className="rounded px-2 py-1 text-[11px] kp-hover transition-all" style={{ color: textSecondary }} onClick={() => setEditStatus(null)}>✕</button>
                       </div>
                     </div>
                   )
@@ -1472,9 +1472,9 @@ function CardsView({ isDark, scenes, blocks, isSerial, episodesCount = 8, onScen
                     <span className="ml-auto flex items-center gap-1">
                       {custom ? (
                         <>
-                          <button className="text-[11px] px-1" style={{ color: textSecondary }} title="Править статус"
+                          <button className="text-[11px] px-1 kp-hover-icon transition-all" style={{ color: textSecondary }} title="Править статус"
                             onClick={() => { setEditStatus({ id: s.id, name: s.label, color: s.color, weight: s.weight }); setDelStatus(null) }}>✏️</button>
-                          <button className="text-[11px] px-1" style={{ color: '#ef4444' }} title="Удалить статус"
+                          <button className="text-[11px] px-1 hover:brightness-110 transition-all" style={{ color: '#ef4444' }} title="Удалить статус"
                             onClick={() => { setDelStatus(s); setDelReassign(''); setEditStatus(null) }}>🗑</button>
                         </>
                       ) : (
@@ -1508,7 +1508,7 @@ function CardsView({ isDark, scenes, blocks, isSerial, episodesCount = 8, onScen
                     </select>
                   )}
                   <div className="flex gap-2">
-                    <button className="flex-1 rounded px-2 py-1.5 text-[11px] font-bold"
+                    <button className="flex-1 rounded px-2 py-1.5 text-[11px] font-bold hover:brightness-110 transition-all"
                       style={{ background: '#ef4444', color: '#fff' }}
                       onClick={() => {
                         onDeleteDraftStatus?.(delStatus.id, delReassign || undefined)
@@ -1518,7 +1518,7 @@ function CardsView({ isDark, scenes, blocks, isSerial, episodesCount = 8, onScen
                       }}>
                       Удалить
                     </button>
-                    <button className="rounded px-3 py-1.5 text-[11px]" style={{ color: textSecondary, border: `1px solid ${border}` }}
+                    <button className="rounded px-3 py-1.5 text-[11px] kp-hover transition-all" style={{ color: textSecondary, border: `1px solid ${border}` }}
                       onClick={() => setDelStatus(null)}>Отмена</button>
                   </div>
                 </div>
@@ -1539,7 +1539,7 @@ function CardsView({ isDark, scenes, blocks, isSerial, episodesCount = 8, onScen
             boxShadow: '0 8px 24px rgba(0,0,0,0.45)',
           }}
           onClick={(e) => e.stopPropagation()}>
-          <button className="w-full text-left px-2 py-1.5 rounded text-[11px]"
+          <button className="w-full text-left px-2 py-1.5 rounded text-[11px] kp-hover transition-all"
             style={{ color: textPrimary }}
             onClick={() => {
               const g = (groupsByEpisode[groupCtx.ep] || []).find((x) => x.id === groupCtx.gid)
@@ -1560,7 +1560,7 @@ function CardsView({ isDark, scenes, blocks, isSerial, episodesCount = 8, onScen
                 }} />
             ))}
           </div>
-          <button className="w-full text-left px-2 py-1.5 rounded text-[11px]"
+          <button className="w-full text-left px-2 py-1.5 rounded text-[11px] hover:brightness-110 transition-all"
             style={{ color: '#ef4444' }}
             onClick={() => {
               updateGroups(groupCtx.ep, (gs) => gs.filter((x) => x.id !== groupCtx.gid))
@@ -1614,7 +1614,7 @@ function CardsView({ isDark, scenes, blocks, isSerial, episodesCount = 8, onScen
                   ))}
                 </div>
                 <span className="text-sm ml-2" style={{ color: textSecondary }}>{gScenes.length} сцен · {fmtDuration(gDur)}</span>
-                <button onClick={() => setGroupModal(null)} className="ml-auto" style={{ color: textSecondary }}><X size={18} /></button>
+                <button onClick={() => setGroupModal(null)} className="ml-auto kp-hover-icon transition-all" style={{ color: textSecondary }}><X size={18} /></button>
               </div>
               <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))' }}>
                 {gScenes.map((sc) => (
@@ -1683,7 +1683,7 @@ function CardsView({ isDark, scenes, blocks, isSerial, episodesCount = 8, onScen
             />
             <div className="flex gap-2 justify-end">
               <button onClick={() => setNameModal(null)}
-                className="px-4 py-1.5 rounded-lg text-xs"
+                className="px-4 py-1.5 rounded-lg text-xs kp-hover transition-all"
                 style={{ color: textSecondary }}>Отмена</button>
               <button
                 onClick={() => {
@@ -1694,7 +1694,7 @@ function CardsView({ isDark, scenes, blocks, isSerial, episodesCount = 8, onScen
                   }
                   setNameModal(null)
                 }}
-                className="px-4 py-1.5 rounded-lg text-xs font-bold"
+                className="px-4 py-1.5 rounded-lg text-xs font-bold hover:brightness-110 transition-all"
                 style={{ background: '#fb923c', color: '#fff' }}>{nameModal.editGid ? 'Сохранить' : 'Создать'}</button>
             </div>
           </div>

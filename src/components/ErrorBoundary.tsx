@@ -100,7 +100,7 @@ export class ErrorBoundary extends Component<Props, State> {
 
               <button
                 onClick={this.handleCopyError}
-                className="flex items-center gap-2 bg-white/5 hover:bg-white/10 text-gray-300 font-medium text-sm px-4 py-2.5 rounded-xl transition-all border border-white/5 active:scale-95"
+                className="flex items-center gap-2 bg-white/5 kp-hover text-gray-300 font-medium text-sm px-4 py-2.5 rounded-xl transition-all border border-white/5 active:scale-95"
               >
                 {this.state.copied ? <Check size={16} className="text-green-400" /> : <Copy size={16} />}
                 {this.state.copied ? 'Скопировано!' : 'Копировать лог'}
