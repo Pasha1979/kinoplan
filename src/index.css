@@ -658,11 +658,28 @@ body {
     @apply font-sans;
   }
 }
-/* Ховер-стандарт приложения (как на главной): фон-подложка + текст ярче.
- * !important — цвета кнопок задаются inline-стилями модулей. */
+/* Ховер-стандарт KinoPlan (карточки проектов на главной):
+ * рамка оранжевеет + фон чуть поднимается + текст → белый/тёмный +
+ * оранжевая тень; у карточек — лёгкий lift. !important — цвета
+ * кнопок задаются inline-стилями модулей. */
 .kp-hover:hover {
-  background-color: rgb(255 255 255 / 0.08) !important;
+  border-color: rgb(249 115 22 / 0.4) !important;
+  background-color: rgb(255 255 255 / 0.05) !important;
+  color: #fff !important;
+  box-shadow: 0 8px 16px -6px rgb(249 115 22 / 0.25) !important;
 }
 .kp-hover-light:hover {
-  background-color: rgb(0 0 0 / 0.06) !important;
+  border-color: #fb923c !important;
+  background-color: rgb(249 250 251) !important;
+  color: rgb(17 24 39) !important;
+}
+.kp-hover-card:hover {
+  transform: translateY(-1px);
+  border-color: rgb(249 115 22 / 0.4) !important;
+  box-shadow: 0 8px 20px -6px rgb(249 115 22 / 0.15) !important;
+}
+.kp-hover-card-light:hover {
+  transform: translateY(-1px);
+  border-color: #fb923c !important;
+  box-shadow: 0 8px 16px -6px rgb(249 115 22 / 0.12) !important;
 }

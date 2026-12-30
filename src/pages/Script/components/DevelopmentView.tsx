@@ -450,8 +450,9 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
 
   const isContentTab = tab === 'chars' || tab === 'locs'
   const panelBg = isDark ? 'rgba(255,255,255,0.03)' : '#ffffff'
-  /** Ховер-стандарт (как на главной): подложка bg, а не brightness */
+  /** Ховер-стандарт (карточки главной): оранжевая рамка+тень; у карточек — lift */
   const hovCls = isDark ? 'kp-hover' : 'kp-hover-light'
+  const hovCardCls = isDark ? 'kp-hover-card' : 'kp-hover-card-light'
 
   return (
     <div className="flex-1 flex overflow-hidden" style={{ background: isDark ? '#0f0f20' : '#f5f5f5' }}>
@@ -871,7 +872,7 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
                     <div key={n} className="group/ep relative">
                       <button
                         onClick={() => setSelectedEpisode(n)}
-                        className={`w-full text-left rounded-lg p-3 transition-all ${hovCls}`}
+                        className={`w-full text-left rounded-lg p-3 transition-all ${hovCardCls}`}
                         style={{
                           background: isSelected ? 'rgba(249,115,22,0.15)' : cardBg,
                           border: `1px solid ${isSelected ? 'rgba(249,115,22,0.4)' : border}`,
@@ -965,7 +966,7 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
               <div className="w-60 shrink-0 overflow-y-auto space-y-1.5">
                 <button
                   onClick={() => setSelectedEpisode(null)}
-                  className={`w-full text-left rounded-lg px-3 py-2 text-xs font-semibold transition-all ${hovCls}`}
+                  className={`w-full text-left rounded-lg px-3 py-2 text-xs font-semibold transition-all ${hovCardCls}`}
                   style={{
                     background: selectedEpisode == null ? 'rgba(249,115,22,0.15)' : cardBg,
                     border: `1px solid ${selectedEpisode == null ? 'rgba(249,115,22,0.4)' : border}`,
@@ -980,7 +981,7 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
                   const draft = !!dev.episodeDrafts?.[n]
                   return (
                     <button key={n} onClick={() => setSelectedEpisode(n)}
-                      className={`w-full text-left rounded-lg px-3 py-2 transition-all ${hovCls}`}
+                      className={`w-full text-left rounded-lg px-3 py-2 transition-all ${hovCardCls}`}
                       style={{
                         background: isSel ? 'rgba(249,115,22,0.15)' : cardBg,
                         border: `1px solid ${isSel ? 'rgba(249,115,22,0.4)' : border}`,
@@ -1110,7 +1111,7 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
                     return (
                       <div key={n}>
                         <button onClick={() => setSelectedEpisode(n)}
-                          className={`w-full flex items-center justify-between gap-3 text-left rounded-lg px-3 py-2 ${hovCls}`}
+                          className={`w-full flex items-center justify-between gap-3 text-left rounded-lg px-3 py-2 ${hovCardCls}`}
                           style={{ background: fieldBg, border: `1px solid ${border}` }}>
                           <span className="text-sm font-bold" style={{ color: '#fb923c' }}>
                             Серия {n}{ep.title ? ` — ${ep.title}` : ''}
@@ -2409,7 +2410,7 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
   onSyncOrder?: (episode: number | null) => void
   onSceneClick?: (sceneId: string) => void
 }) {
-  /** Ховер-стандарт (как на главной): подложка bg, а не brightness */
+  /** Ховер-стандарт (карточки главной): оранжевая рамка+тень; у карточек — lift */
   const hovCls = isDark ? 'kp-hover' : 'kp-hover-light'
   const linkedIds = new Set(plan.map((p) => p.sceneId).filter(Boolean))
   const freeScenes = scenes.filter((s) => !linkedIds.has(s.id))
