@@ -1062,7 +1062,7 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
                         </button>
                         {hasDraft && (
                           <button onClick={() => saveEpisodeMerged(n)}
-                            className="text-[10px] font-bold px-3 py-1 rounded-lg"
+                            className="text-[10px] font-bold px-3 py-1 rounded-lg transition-all hover:brightness-110"
                             style={{ background: '#fb923c', color: '#fff' }}>
                             Сохранить
                           </button>
@@ -2662,7 +2662,7 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
           </span>
           <button
             onClick={() => onSyncOrder(episode)}
-            className="text-[10px] font-semibold px-2.5 py-1 rounded-lg shrink-0"
+            className="text-[10px] font-semibold px-2.5 py-1 rounded-lg shrink-0 transition-all hover:brightness-110"
             style={{ background: 'rgba(245,158,11,0.15)', color: '#f59e0b', border: '1px solid rgba(245,158,11,0.4)' }}
             title="Переставить сцены в сценарии в порядке плана">
             Применить порядок плана
@@ -2684,7 +2684,7 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
               {([['list', 'Список', List], ['board', 'Доска', LayoutGrid]] as const).map(([v, l, Icon]) => (
                 <button key={v}
                   onClick={() => { if (boardView !== (v === 'board')) toggleView() }}
-                  className="text-[13px] px-4 py-2 flex items-center gap-2"
+                  className="text-[13px] px-4 py-2 flex items-center gap-2 transition-all hover:brightness-110"
                   style={{
                     fontWeight: boardView === (v === 'board') ? 600 : 500,
                     background: boardView === (v === 'board') ? 'rgba(249,115,22,0.12)' : 'transparent',
@@ -2698,7 +2698,7 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
             {!boardView && (
             <button
               onClick={() => { setCompact(!compact); setExpandedIds(new Set()) }}
-              className="text-[13px] font-medium px-4 py-2 rounded-lg flex items-center gap-2"
+              className="text-[13px] font-medium px-4 py-2 rounded-lg flex items-center gap-2 transition-all hover:brightness-110"
               style={{
                 background: compact ? 'rgba(249,115,22,0.12)' : 'transparent',
                 color: compact ? '#fb923c' : textSecondary,
@@ -2711,7 +2711,7 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
             {freeScenes.length > 0 && (
             <button
               onClick={importFromScript}
-              className="text-[13px] font-semibold px-4 py-2 rounded-lg flex items-center gap-2"
+              className="text-[13px] font-semibold px-4 py-2 rounded-lg flex items-center gap-2 transition-all hover:brightness-110"
               style={{ background: 'rgba(129,140,248,0.12)', color: '#818cf8', border: '1px solid rgba(129,140,248,0.4)' }}
               title="Создать пункты плана из сцен серии, не связанных с планом — сразу с привязкой и тегами по именам">
               <Download size={15} /> Из сценария ({freeScenes.length})
@@ -2725,7 +2725,7 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
                 if (!window.confirm(`Отправить ${todo.length} пунктов плана в сценарий?`)) return
                 todo.forEach((p) => onPushPlanScene(episode, p.id))
               }}
-              className="text-[13px] font-semibold px-4 py-2 rounded-lg flex items-center gap-2"
+              className="text-[13px] font-semibold px-4 py-2 rounded-lg flex items-center gap-2 transition-all hover:brightness-110"
               style={{ background: 'rgba(52,211,153,0.12)', color: '#34d399', border: '1px solid rgba(52,211,153,0.4)' }}
               title="Отправить все ненаписанные сцены плана в сценарий">
               <Send size={15} /> В сценарий все
@@ -3230,7 +3230,7 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
                   <button
                     onClick={() => onPushPlanScene(episode, p.id)}
                     disabled={!p.text.trim()}
-                    className="text-[10px] font-semibold px-2.5 py-1 rounded-lg disabled:opacity-40"
+                    className="text-[10px] font-semibold px-2.5 py-1 rounded-lg disabled:opacity-40 transition-all hover:brightness-110"
                     style={{ background: 'rgba(239,68,68,0.1)', color: '#ef4444', border: '1px solid rgba(239,68,68,0.35)' }}
                     title="Создать сцену заново — связь обновится">
                     Пересоздать
@@ -3239,7 +3239,7 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
                 {lost && onLinkPlanScene && (
                   <button
                     onClick={() => onLinkPlanScene(episode, p.id, null)}
-                    className="text-[10px] font-semibold px-2.5 py-1 rounded-lg"
+                    className="text-[10px] font-semibold px-2.5 py-1 rounded-lg transition-all hover:brightness-110"
                     style={{ background: 'rgba(156,163,175,0.1)', color: textSecondary, border: `1px solid ${border}` }}
                     title="Убрать связь с несуществующей сценой">
                     Отвязать
@@ -3248,7 +3248,7 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
                 {changed && onUpdatePlanScene && (
                   <button
                     onClick={() => onUpdatePlanScene(episode, p.id)}
-                    className="text-[10px] font-semibold px-2.5 py-1 rounded-lg"
+                    className="text-[10px] font-semibold px-2.5 py-1 rounded-lg transition-all hover:brightness-110"
                     style={{ background: 'rgba(245,158,11,0.12)', color: '#f59e0b', border: '1px solid rgba(245,158,11,0.35)' }}>
                     Обновить сцену
                   </button>
@@ -3257,7 +3257,7 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
                   <button
                     onClick={() => onPushPlanScene(episode, p.id)}
                     disabled={!p.text.trim()}
-                    className="text-[10px] font-semibold px-2.5 py-1 rounded-lg disabled:opacity-40"
+                    className="text-[10px] font-semibold px-2.5 py-1 rounded-lg disabled:opacity-40 transition-all hover:brightness-110"
                     style={{ background: 'rgba(52,211,153,0.12)', color: '#34d399', border: '1px solid rgba(52,211,153,0.35)' }}
                     title="Создать сцену в сценарии из этого пункта плана">
                     В сценарий
