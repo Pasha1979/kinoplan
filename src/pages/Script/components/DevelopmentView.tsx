@@ -2488,6 +2488,84 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
 
   const addItem = (kind: string) => onPlanChange([...plan, { id: uid(), kind: kind as DevPlannedScene['kind'], text: '' }])
 
+  /* ── T-359: ДОСКА — план колонками по границам акт/секвенция.
+   *  Порядок плана = порядок сцен в сценарии: колонки слева направо,
+   *  карточки сверху вниз — тот же линейный массив, другой вид.
+   *  Drag карточки = moveItem; drag заголовка колонки = перенос всей колонки
+   *  (граница + её пункты) целиком. Данных новых нет — board = view. */
+  const [boardView, setBoardView] = useState(() => localStorage.getItem('kinoplan-plan-view') === 'board')
+  const toggleView = () => {
+    const next = !boardView
+    setBoardView(next)
+    localStorage.setItem('kinoplan-plan-view', next ? 'board' : 'list')
+  }
+  const isBoundary = (p?: DevPlannedScene) => (p?.kind === 'act' || p?.kind === 'sequence')
+  interface BoardColumn { header?: DevPlannedScene; headerIdx?: number; items: { p: DevPlannedScene; idx: number }[] }
+  const boardColumns = useMemo(() => {
+    const cols: BoardColumn[] = [{ items: [] }]
+    plan.forEach((p, idx) => {
+      if (isBoundary(p)) cols.push({ header: p, headerIdx: idx, items: [] })
+      else cols[cols.length - 1].items.push({ p, idx })
+    })
+    return cols
+  }, [plan])
+  // drag-состояние: 'card' — пункт плана; 'col' — колонка целиком (её граница)
+  const [boardDrag, setBoardDrag] = useState<{ type: 'card' | 'col'; idx: number } | null>(null)
+  const [boardDrop, setBoardDrop] = useState<
+    | { kind: 'card'; idx: number; pos: 'before' | 'after' }
+    | { kind: 'colside'; headerIdx: number; pos: 'before' | 'after' }
+    | { kind: 'colbody'; colIdx: number }
+    | null>(null)
+  const resetBoardDrag = () => { setBoardDrag(null); setBoardDrop(null) }
+  /** Граница + её пункты — эксклюзивный конец колонки в плоском массиве */
+  const colEndIdx = (arr: DevPlannedScene[], headerIdx: number) => {
+    let e = headerIdx + 1
+    while (e < arr.length && !isBoundary(arr[e])) e++
+    return e
+  }
+  /** Колонка целиком → до/после другой колонки (targetHeaderIdx=-1 → в самое начало) */
+  const moveBoardColumn = (fromIdx: number, targetHeaderIdx: number, pos: 'before' | 'after') => {
+    if (fromIdx === targetHeaderIdx) return
+    const end = colEndIdx(plan, fromIdx)
+    const range = plan.slice(fromIdx, end)
+    const rest = [...plan.slice(0, fromIdx), ...plan.slice(end)]
+    let ins: number
+    if (targetHeaderIdx < 0) ins = 0
+    else {
+      const t = rest.findIndex((x) => x.id === plan[targetHeaderIdx].id)
+      ins = pos === 'before' ? t : colEndIdx(rest, t)
+    }
+    rest.splice(ins, 0, ...range)
+    onPlanChange(rest)
+  }
+  /** Карточка → конец колонки (или в её начало, если колонка пустая) */
+  const dropCardIntoColumn = (fromIdx: number, col: BoardColumn) => {
+    const last = col.items[col.items.length - 1]
+    if (last) { if (last.idx !== fromIdx) moveItem(fromIdx, last.idx, 'after') }
+    else if (col.headerIdx != null) moveItem(fromIdx, col.headerIdx, 'after')
+    else if (plan.length) moveItem(fromIdx, 0, 'before')
+  }
+  /** «+ карточка» внизу колонки → новая сцена в конце колонки */
+  const addCardToColumn = (col: BoardColumn, kind: DevPlannedScene['kind']) => {
+    const last = col.items[col.items.length - 1]
+    const at = last ? last.idx + 1 : col.headerIdx != null ? col.headerIdx + 1 : 0
+    const it: DevPlannedScene = { id: uid(), kind, text: '' }
+    const next = [...plan]
+    next.splice(at, 0, it)
+    onPlanChange(next)
+    focusEl(`[data-board-text="${it.id}"]`)
+  }
+  const statusOf = (p: DevPlannedScene) => {
+    const scene = p.sceneId ? scenes.find((s) => s.id === p.sceneId) : undefined
+    const actionText = p.sceneId ? actionTexts.get(p.sceneId) : undefined
+    const changed = !!p.sceneId && p.pushedText != null && (p.text !== p.pushedText || (p.note ?? '') !== (p.pushedNote ?? ''))
+    const rewritten = !!p.sceneId && !!scene && p.pushedText != null && actionText != null && actionText !== p.pushedText.trim()
+    const lost = !!p.sceneId && !scene
+    const statusColor = lost ? '#ef4444' : !p.sceneId ? '#9ca3af' : changed ? '#f59e0b' : '#34d399'
+    const statusLabel = lost ? 'потеряна' : !p.sceneId ? 'в плане' : changed ? 'план изменился' : 'в сценарии'
+    return { scene, changed, rewritten, lost, statusColor, statusLabel }
+  }
+
   /* T-358: скоростной ввод без мыши (аутлайнер): Enter — новый пункт,
    * Tab — бит, Enter на пустом бите — выход на уровень сцен,
    * Backspace на пустом бите — удалить бит. Фокус — через data-атрибуты. */
@@ -2557,13 +2635,28 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
           </button>
         </div>
       )}
-      {/* T-355: ненавязчивый прогресс + batch push; T-358: компакт-режим */}
-      {sceneItems.length > 0 && (
+      {/* T-355: ненавязчивый прогресс + batch push; T-358: компакт-режим; T-359: доска */}
+      {plan.length > 0 && (
         <div className="flex items-center justify-between">
           <span className="text-[10px]" style={{ color: textSecondary }}>
-            В сценарии: {inScript} из {sceneItems.length}
+            {sceneItems.length > 0 ? `В сценарии: ${inScript} из ${sceneItems.length}` : ''}
           </span>
           <div className="flex items-center gap-2">
+            <div className="flex rounded-lg overflow-hidden" style={{ border: `1px solid ${border}` }}>
+              {([['list', 'Список'], ['board', 'Доска']] as const).map(([v, l]) => (
+                <button key={v}
+                  onClick={() => { if (boardView !== (v === 'board')) toggleView() }}
+                  className="text-[10px] font-semibold px-2.5 py-1"
+                  style={{
+                    background: boardView === (v === 'board') ? 'rgba(129,140,248,0.15)' : 'transparent',
+                    color: boardView === (v === 'board') ? '#818cf8' : textSecondary,
+                  }}
+                  title={v === 'board' ? 'План колонками: акты и секвенции — колонки, пункты — карточки' : 'План списком'}>
+                  {l}
+                </button>
+              ))}
+            </div>
+            {!boardView && (
             <button
               onClick={() => { setCompact(!compact); setExpandedIds(new Set()) }}
               className="text-[10px] font-semibold px-2.5 py-1 rounded-lg"
@@ -2571,6 +2664,7 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
               title={compact ? 'Развернуть все пункты' : 'Свернуть в плотный список — вся серия на одном экране'}>
               {compact ? 'Развёрнуто' : 'Компактно'}
             </button>
+            )}
           {onPushPlanScene && inScript < sceneItems.length && (
             <button
               onClick={() => {
@@ -2597,7 +2691,256 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
         </div>
       )}
 
-      {plan.map((p, i) => {
+      {/* T-359: доска — колонки по границам акт/секвенция; порядок карточек = порядок сцен.
+          Карточка: drag — реордер/перенос между колонками; заголовок: drag — колонка целиком. */}
+      {boardView && (
+        <div className="flex gap-3 overflow-x-auto pb-3 items-start -mx-1 px-1" style={{ minHeight: 140 }}>
+          {boardColumns.map((col, ci) => {
+            if (!col.header && col.items.length === 0 && boardColumns.length > 1) return null
+            const hkm = col.header ? PLAN_KIND_META[col.header.kind ?? 'scene'] : null
+            const bodyOver = boardDrop?.kind === 'colbody' && boardDrop.colIdx === ci
+            return (
+              <div key={col.header?.id ?? '__start'}
+                className="flex flex-col gap-2 w-60 shrink-0 rounded-xl p-1.5"
+                style={{
+                  background: bodyOver ? 'rgba(129,140,248,0.07)' : 'transparent',
+                  border: `1px dashed ${bodyOver ? '#818cf8' : 'transparent'}`,
+                }}
+                onDragOver={(e) => {
+                  if (!boardDrag) return
+                  e.preventDefault()
+                  if (boardDrop?.kind !== 'colbody' || boardDrop.colIdx !== ci) setBoardDrop({ kind: 'colbody', colIdx: ci })
+                }}
+                onDragLeave={(e) => { if (e.currentTarget === e.target && bodyOver) setBoardDrop(null) }}
+                onDrop={(e) => {
+                  e.preventDefault(); e.stopPropagation()
+                  if (!boardDrag) return
+                  if (boardDrag.type === 'card') dropCardIntoColumn(boardDrag.idx, col)
+                  else if (col.headerIdx != null) moveBoardColumn(boardDrag.idx, col.headerIdx, 'after')
+                  resetBoardDrag()
+                }}>
+                {/* заголовок колонки = пункт-граница; сам он drag-ручка колонки целиком */}
+                {col.header && hkm ? (() => {
+                  const hi = col.headerIdx!
+                  const side = boardDrop?.kind === 'colside' && boardDrop.headerIdx === hi ? boardDrop.pos : null
+                  return (
+                    <div
+                      draggable
+                      onDragStart={(e) => { setBoardDrag({ type: 'col', idx: hi }); e.dataTransfer.effectAllowed = 'move' }}
+                      onDragEnd={resetBoardDrag}
+                      onDragOver={(e) => {
+                        if (!boardDrag) return
+                        e.preventDefault(); e.stopPropagation()
+                        if (boardDrag.type === 'col') {
+                          const r = e.currentTarget.getBoundingClientRect()
+                          const pos = e.clientX < r.left + r.width / 2 ? 'before' : 'after'
+                          if (boardDrop?.kind !== 'colside' || boardDrop.headerIdx !== hi || boardDrop.pos !== pos) setBoardDrop({ kind: 'colside', headerIdx: hi, pos })
+                        } else if (boardDrop?.kind !== 'colbody' || boardDrop.colIdx !== ci) setBoardDrop({ kind: 'colbody', colIdx: ci })
+                      }}
+                      onDrop={(e) => {
+                        e.preventDefault(); e.stopPropagation()
+                        if (!boardDrag) return
+                        if (boardDrag.type === 'col') {
+                          const r = e.currentTarget.getBoundingClientRect()
+                          moveBoardColumn(boardDrag.idx, hi, e.clientX < r.left + r.width / 2 ? 'before' : 'after')
+                        } else moveItem(boardDrag.idx, hi, 'after')
+                        resetBoardDrag()
+                      }}
+                      className="rounded-lg px-2 py-1.5 cursor-grab active:cursor-grabbing"
+                      style={{
+                        background: `${hkm.c}1f`, border: `1px solid ${hkm.c}55`,
+                        opacity: boardDrag?.type === 'col' && boardDrag.idx === hi ? 0.4 : 1,
+                        ...(side ? { boxShadow: `inset ${side === 'before' ? '' : '-'}3px 0 0 ${hkm.c}` } : {}),
+                      }}
+                      title="Перетащить — колонка переезжает целиком со всеми карточками">
+                      <div className="flex items-center gap-1.5">
+                        <GripVertical size={11} style={{ color: hkm.c }} />
+                        <span className="text-[9px] font-bold uppercase tracking-wide" style={{ color: hkm.c }}>{hkm.l}</span>
+                        <span className="flex-1" />
+                        {col.items.length > 0 && (
+                          <span className="text-[9px]" style={{ color: hkm.c }}>{col.items.length} п.</span>
+                        )}
+                      </div>
+                      <input
+                        value={col.header.text}
+                        data-plan-text={col.header.id}
+                        onChange={(e) => upd(col.header!.id, { text: e.target.value })}
+                        onBlur={() => cleanupOnBlur(col.header!.id)}
+                        placeholder={col.header.kind === 'act' ? 'Название акта…' : 'Название секвенции…'}
+                        className="w-full bg-transparent text-[12px] font-semibold outline-none mt-0.5"
+                        style={{ color: hkm.c }} />
+                    </div>
+                  )
+                })() : (
+                  <div className="px-2 py-1 rounded-lg"
+                    onDragOver={(e) => {
+                      if (!boardDrag) return
+                      e.preventDefault(); e.stopPropagation()
+                      if (boardDrag.type === 'col') {
+                        if (boardDrop?.kind !== 'colside' || boardDrop.headerIdx !== -1) setBoardDrop({ kind: 'colside', headerIdx: -1, pos: 'before' })
+                      } else if (boardDrop?.kind !== 'colbody' || boardDrop.colIdx !== ci) setBoardDrop({ kind: 'colbody', colIdx: ci })
+                    }}
+                    onDrop={(e) => {
+                      e.preventDefault(); e.stopPropagation()
+                      if (!boardDrag) return
+                      if (boardDrag.type === 'col') moveBoardColumn(boardDrag.idx, -1, 'before')
+                      else dropCardIntoColumn(boardDrag.idx, col)
+                      resetBoardDrag()
+                    }}
+                    style={boardDrop?.kind === 'colside' && boardDrop.headerIdx === -1 ? { boxShadow: 'inset 3px 0 0 #818cf8' } : {}}>
+                    <span className="text-[10px]" style={{ color: textSecondary }}>Без границ</span>
+                  </div>
+                )}
+                {/* карточки колонки */}
+                {col.items.map(({ p, idx }) => {
+                  const kind = p.kind ?? 'scene'
+                  const isScene = kind === 'scene'
+                  const st = statusOf(p)
+                  const over = boardDrop?.kind === 'card' && boardDrop.idx === idx ? boardDrop.pos : null
+                  return (
+                    <div key={p.id}
+                      onDragOver={(e) => {
+                        if (!boardDrag || boardDrag.type !== 'card') return
+                        e.preventDefault(); e.stopPropagation()
+                        const r = e.currentTarget.getBoundingClientRect()
+                        const pos = e.clientY < r.top + r.height / 2 ? 'before' : 'after'
+                        if (boardDrop?.kind !== 'card' || boardDrop.idx !== idx || boardDrop.pos !== pos) setBoardDrop({ kind: 'card', idx, pos })
+                      }}
+                      onDragLeave={(e) => { if (e.currentTarget === e.target && over) setBoardDrop(null) }}
+                      onDrop={(e) => {
+                        e.preventDefault(); e.stopPropagation()
+                        if (boardDrag?.type === 'card' && boardDrag.idx !== idx) {
+                          const r = e.currentTarget.getBoundingClientRect()
+                          moveItem(boardDrag.idx, idx, e.clientY < r.top + r.height / 2 ? 'before' : 'after')
+                        }
+                        resetBoardDrag()
+                      }}
+                      className="rounded-lg px-2 py-2 space-y-1.5"
+                      style={{
+                        background: isScene ? fieldBg : 'transparent',
+                        border: `1px ${isScene ? 'solid' : 'dashed'} ${border}`,
+                        boxShadow: over ? `inset 0 ${over === 'before' ? 2 : -2}px 0 #818cf8` : undefined,
+                        opacity: boardDrag?.type === 'card' && boardDrag.idx === idx ? 0.4 : 1,
+                      }}>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          draggable
+                          onDragStart={(e) => { setBoardDrag({ type: 'card', idx }); e.dataTransfer.effectAllowed = 'move' }}
+                          onDragEnd={resetBoardDrag}
+                          title="Перетащить — порядок плана задаёт порядок сцен в сценарии"
+                          className="cursor-grab active:cursor-grabbing shrink-0"
+                          style={{ color: textSecondary }}>
+                          <GripVertical size={11} />
+                        </button>
+                        <span className="text-[9px] font-bold w-5 text-right shrink-0" style={{ color: textSecondary }}>{idx + 1}.</span>
+                        {!isScene && (
+                          <span className="text-[8px] font-bold uppercase px-1 rounded shrink-0"
+                            style={{ color: PLAN_KIND_META[kind].c, border: `1px solid ${PLAN_KIND_META[kind].c}55` }}>
+                            {PLAN_KIND_META[kind].l}
+                          </span>
+                        )}
+                        {isScene && <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: st.statusColor }} title={st.statusLabel} />}
+                        {(p.beats?.length ?? 0) > 0 && (
+                          <span className="text-[9px] shrink-0" style={{ color: textSecondary }}>{p.beats!.length} битов</span>
+                        )}
+                        <span className="flex-1" />
+                        {isScene && (
+                          <span className="text-[9px] font-semibold shrink-0" style={{ color: st.statusColor }}>
+                            {st.lost ? 'потеряна' : !p.sceneId ? 'план' : st.changed ? 'изменён' : 'сценарий'}
+                          </span>
+                        )}
+                        <button onClick={() => del(p)} title="Удалить пункт"
+                          className="p-0.5 rounded hover:bg-white/10 shrink-0" style={{ color: textSecondary }}>
+                          <X size={10} />
+                        </button>
+                      </div>
+                      <textarea
+                        value={p.text}
+                        data-board-text={p.id}
+                        onChange={(e) => upd(p.id, { text: e.target.value })}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' && !e.shiftKey) {
+                            e.preventDefault()
+                            const it = insertAfter(idx, kind === 'note' ? 'note' : 'scene')
+                            focusEl(`[data-board-text="${it.id}"]`)
+                          }
+                        }}
+                        onBlur={() => cleanupOnBlur(p.id)}
+                        placeholder={isScene ? 'Что происходит в сцене…' : 'Заметка / референс…'}
+                        rows={2}
+                        className="w-full rounded-md px-2 py-1.5 text-[12px] resize-none outline-none leading-relaxed"
+                        style={{ background: 'transparent', border: `1px dashed ${border}`, color: isScene ? textPrimary : textSecondary }} />
+                      {isScene && ((p.charTags?.length ?? 0) > 0 || p.locTag || suggestTags(p).length > 0) && (
+                        <div className="flex items-center gap-1 flex-wrap">
+                          {(p.charTags ?? []).map((id) => (
+                            <span key={id} className="text-[9px] font-semibold px-1.5 py-0.5 rounded-full flex items-center gap-0.5"
+                              style={{ background: 'rgba(129,140,248,0.12)', color: '#818cf8', border: '1px solid rgba(129,140,248,0.3)' }}>
+                              {charName(id)}
+                              <button onClick={() => upd(p.id, { charTags: (p.charTags ?? []).filter((x) => x !== id) })}>×</button>
+                            </span>
+                          ))}
+                          {p.locTag && (
+                            <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded-full flex items-center gap-0.5"
+                              style={{ background: 'rgba(52,211,153,0.1)', color: '#34d399', border: '1px solid rgba(52,211,153,0.3)' }}>
+                              📍 {locName(p.locTag)}
+                              <button onClick={() => upd(p.id, { locTag: undefined })}>×</button>
+                            </span>
+                          )}
+                          {suggestTags(p).map((s) => (
+                            <button key={s.id} onClick={() => addTag(p, s.id, s.isLoc)}
+                              className="text-[9px] px-1.5 py-0.5 rounded-full hover:brightness-125"
+                              style={{ color: textSecondary, border: `1px dashed ${border}` }}
+                              title="Добавить тег из текста">+ {s.label}</button>
+                          ))}
+                        </div>
+                      )}
+                      {st.scene && (
+                        <button
+                          onClick={() => onSceneClick?.(st.scene!.id)}
+                          className="text-[9px] font-semibold px-1.5 py-0.5 rounded-full hover:brightness-125"
+                          style={{ background: 'rgba(129,140,248,0.12)', color: '#818cf8', border: '1px solid rgba(129,140,248,0.3)' }}
+                          title="Перейти к сцене в сценарии">
+                          сцена {st.scene.number}{st.scene.location ? ` · ${st.scene.location}` : ''}
+                        </button>
+                      )}
+                    </div>
+                  )
+                })}
+                <button
+                  onClick={() => addCardToColumn(col, 'scene')}
+                  className="text-[10px] font-semibold px-2 py-1.5 rounded-lg hover:brightness-125"
+                  style={{ color: textSecondary, border: `1px dashed ${border}` }}
+                  title="Добавить сцену в конец этой колонки">
+                  + карточка
+                </button>
+              </div>
+            )
+          })}
+          {/* хвостовая колонка-добавлялка границ */}
+          <div className="flex flex-col gap-2 w-32 shrink-0 pt-1">
+            <button onClick={() => addItem('act')}
+              className="text-[10px] font-semibold px-2 py-1.5 rounded-lg hover:brightness-125"
+              style={{ color: PLAN_KIND_META.act.c, border: `1px dashed ${PLAN_KIND_META.act.c}55` }}
+              title="Добавить границу акта в конец плана — откроет новую колонку">
+              + Акт
+            </button>
+            <button onClick={() => addItem('sequence')}
+              className="text-[10px] font-semibold px-2 py-1.5 rounded-lg hover:brightness-125"
+              style={{ color: PLAN_KIND_META.sequence.c, border: `1px dashed ${PLAN_KIND_META.sequence.c}55` }}
+              title="Добавить секвенцию в конец плана">
+              + Секвенция
+            </button>
+            <button onClick={() => addItem('note')}
+              className="text-[10px] font-semibold px-2 py-1.5 rounded-lg hover:brightness-125"
+              style={{ color: PLAN_KIND_META.note.c, border: `1px dashed ${PLAN_KIND_META.note.c}55` }}
+              title="Добавить заметку в конец плана">
+              + Заметка
+            </button>
+          </div>
+        </div>
+      )}
+
+      {!boardView && plan.map((p, i) => {
         const kind = p.kind ?? 'scene'
         const isScene = kind === 'scene'
         const scene = p.sceneId ? scenes.find((s) => s.id === p.sceneId) : undefined
@@ -2895,6 +3238,7 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
         )
       })}
       {/* T-355: добавление пунктов разных типов */}
+      {!boardView && (
       <DevSelect
         value=""
         onChange={(v) => v && addItem(v)}
@@ -2907,6 +3251,7 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
           { v: 'note', l: '+ Заметка / референс' },
         ]}
       />
+      )}
     </div>
   )
 }
