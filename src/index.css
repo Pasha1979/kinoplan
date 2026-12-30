@@ -658,3 +658,11 @@ body {
     @apply font-sans;
   }
 }
+/* Ховер-стандарт приложения (как на главной): фон-подложка + текст ярче.
+ * !important — цвета кнопок задаются inline-стилями модулей. */
+.kp-hover:hover {
+  background-color: rgb(255 255 255 / 0.08) !important;
+}
+.kp-hover-light:hover {
+  background-color: rgb(0 0 0 / 0.06) !important;
+}

@@ -450,6 +450,8 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
 
   const isContentTab = tab === 'chars' || tab === 'locs'
   const panelBg = isDark ? 'rgba(255,255,255,0.03)' : '#ffffff'
+  /** Ховер-стандарт (как на главной): подложка bg, а не brightness */
+  const hovCls = isDark ? 'kp-hover' : 'kp-hover-light'
 
   return (
     <div className="flex-1 flex overflow-hidden" style={{ background: isDark ? '#0f0f20' : '#f5f5f5' }}>
@@ -869,7 +871,7 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
                     <div key={n} className="group/ep relative">
                       <button
                         onClick={() => setSelectedEpisode(n)}
-                        className="w-full text-left rounded-lg p-3 transition-all hover:brightness-110"
+                        className={`w-full text-left rounded-lg p-3 transition-all ${hovCls}`}
                         style={{
                           background: isSelected ? 'rgba(249,115,22,0.15)' : cardBg,
                           border: `1px solid ${isSelected ? 'rgba(249,115,22,0.4)' : border}`,
@@ -920,7 +922,7 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
                   </div>
                 ))}
                 <button onClick={() => setSelectedEpisode((episodeNumbers[episodeNumbers.length - 1] ?? 0) + 1)}
-                  className="w-full flex items-center justify-center gap-1.5 py-2 rounded-lg font-semibold transition-all hover:brightness-110"
+                  className={`w-full flex items-center justify-center gap-1.5 py-2 rounded-lg font-semibold transition-all ${hovCls}`}
                   style={{ gap: 6, fontSize: 12, background: 'rgba(249,115,22,0.12)', color: '#fb923c', border: '1px dashed rgba(249,115,22,0.4)' }}>
                   <Plus size={13} /> Следующая серия
                 </button>
@@ -963,7 +965,7 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
               <div className="w-60 shrink-0 overflow-y-auto space-y-1.5">
                 <button
                   onClick={() => setSelectedEpisode(null)}
-                  className="w-full text-left rounded-lg px-3 py-2 text-xs font-semibold transition-all hover:brightness-110"
+                  className={`w-full text-left rounded-lg px-3 py-2 text-xs font-semibold transition-all ${hovCls}`}
                   style={{
                     background: selectedEpisode == null ? 'rgba(249,115,22,0.15)' : cardBg,
                     border: `1px solid ${selectedEpisode == null ? 'rgba(249,115,22,0.4)' : border}`,
@@ -978,7 +980,7 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
                   const draft = !!dev.episodeDrafts?.[n]
                   return (
                     <button key={n} onClick={() => setSelectedEpisode(n)}
-                      className="w-full text-left rounded-lg px-3 py-2 transition-all hover:brightness-110"
+                      className={`w-full text-left rounded-lg px-3 py-2 transition-all ${hovCls}`}
                       style={{
                         background: isSel ? 'rgba(249,115,22,0.15)' : cardBg,
                         border: `1px solid ${isSel ? 'rgba(249,115,22,0.4)' : border}`,
@@ -999,7 +1001,7 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
                 })}
                 {/* T-358: новая серия прямо из Поэпизодника */}
                 <button onClick={() => setSelectedEpisode((episodeNumbers[episodeNumbers.length - 1] ?? 0) + 1)}
-                  className="w-full flex items-center justify-center gap-1.5 py-1.5 rounded-lg font-semibold transition-all hover:brightness-110"
+                  className={`w-full flex items-center justify-center gap-1.5 py-1.5 rounded-lg font-semibold transition-all ${hovCls}`}
                   style={{ gap: 6, fontSize: 11, background: 'rgba(249,115,22,0.12)', color: '#fb923c', border: '1px dashed rgba(249,115,22,0.4)' }}>
                   <Plus size={12} /> Серия {(episodeNumbers[episodeNumbers.length - 1] ?? 0) + 1}
                 </button>
@@ -1108,7 +1110,7 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
                     return (
                       <div key={n}>
                         <button onClick={() => setSelectedEpisode(n)}
-                          className="w-full flex items-center justify-between gap-3 text-left rounded-lg px-3 py-2 hover:brightness-110"
+                          className={`w-full flex items-center justify-between gap-3 text-left rounded-lg px-3 py-2 ${hovCls}`}
                           style={{ background: fieldBg, border: `1px solid ${border}` }}>
                           <span className="text-sm font-bold" style={{ color: '#fb923c' }}>
                             Серия {n}{ep.title ? ` — ${ep.title}` : ''}
@@ -2407,6 +2409,8 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
   onSyncOrder?: (episode: number | null) => void
   onSceneClick?: (sceneId: string) => void
 }) {
+  /** Ховер-стандарт (как на главной): подложка bg, а не brightness */
+  const hovCls = isDark ? 'kp-hover' : 'kp-hover-light'
   const linkedIds = new Set(plan.map((p) => p.sceneId).filter(Boolean))
   const freeScenes = scenes.filter((s) => !linkedIds.has(s.id))
   const upd = (id: string, patch: Partial<DevPlannedScene>) =>
@@ -2684,7 +2688,7 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
               {([['list', 'Список', List], ['board', 'Доска', LayoutGrid]] as const).map(([v, l, Icon]) => (
                 <button key={v}
                   onClick={() => { if (boardView !== (v === 'board')) toggleView() }}
-                  className="text-[13px] px-4 py-2 flex items-center gap-2 transition-all hover:brightness-110"
+                  className={`text-[13px] px-4 py-2 flex items-center gap-2 transition-all ${hovCls}`}
                   style={{
                     fontWeight: boardView === (v === 'board') ? 600 : 500,
                     background: boardView === (v === 'board') ? 'rgba(249,115,22,0.12)' : 'transparent',
@@ -2698,7 +2702,7 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
             {!boardView && (
             <button
               onClick={() => { setCompact(!compact); setExpandedIds(new Set()) }}
-              className="text-[13px] font-medium px-4 py-2 rounded-lg flex items-center gap-2 transition-all hover:brightness-110"
+              className={`text-[13px] font-medium px-4 py-2 rounded-lg flex items-center gap-2 transition-all ${hovCls}`}
               style={{
                 background: compact ? 'rgba(249,115,22,0.12)' : 'transparent',
                 color: compact ? '#fb923c' : textSecondary,
@@ -3239,7 +3243,7 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
                 {lost && onLinkPlanScene && (
                   <button
                     onClick={() => onLinkPlanScene(episode, p.id, null)}
-                    className="text-[10px] font-semibold px-2.5 py-1 rounded-lg transition-all hover:brightness-110"
+                    className={`text-[10px] font-semibold px-2.5 py-1 rounded-lg transition-all ${hovCls}`}
                     style={{ background: 'rgba(156,163,175,0.1)', color: textSecondary, border: `1px solid ${border}` }}
                     title="Убрать связь с несуществующей сценой">
                     Отвязать
