@@ -2675,40 +2675,46 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
         style={{ background: cardBg ?? 'transparent' }}>
       {(plan.length > 0 || freeScenes.length > 0) && (
         <div className="flex items-center justify-between gap-2 flex-wrap">
-          <span className="text-[11px]" style={{ color: textSecondary }}>
+          <span className="text-[12px]" style={{ color: textSecondary }}>
             {sceneItems.length > 0 ? `В сценарии: ${inScript} из ${sceneItems.length}` : ''}
           </span>
           <div className="flex items-center gap-2">
+            {/* переключатель вида — в стиле под-табов Разработки (акцент #fb923c) */}
             <div className="flex rounded-lg overflow-hidden" style={{ border: `1px solid ${border}` }}>
               {([['list', 'Список', List], ['board', 'Доска', LayoutGrid]] as const).map(([v, l, Icon]) => (
                 <button key={v}
                   onClick={() => { if (boardView !== (v === 'board')) toggleView() }}
-                  className="text-[11px] font-semibold px-3 py-1.5 flex items-center gap-1.5"
+                  className="text-[13px] px-4 py-2 flex items-center gap-2"
                   style={{
-                    background: boardView === (v === 'board') ? 'rgba(129,140,248,0.18)' : 'transparent',
-                    color: boardView === (v === 'board') ? '#818cf8' : textSecondary,
+                    fontWeight: boardView === (v === 'board') ? 600 : 500,
+                    background: boardView === (v === 'board') ? 'rgba(249,115,22,0.12)' : 'transparent',
+                    color: boardView === (v === 'board') ? '#fb923c' : textSecondary,
                   }}
                   title={v === 'board' ? 'План колонками: акты и секвенции — колонки, пункты — карточки' : 'План списком'}>
-                  <Icon size={13} /> {l}
+                  <Icon size={15} /> {l}
                 </button>
               ))}
             </div>
             {!boardView && (
             <button
               onClick={() => { setCompact(!compact); setExpandedIds(new Set()) }}
-              className="text-[11px] font-semibold px-3 py-1.5 rounded-lg flex items-center gap-1.5"
-              style={{ background: 'transparent', color: textSecondary, border: `1px dashed ${border}` }}
+              className="text-[13px] font-medium px-4 py-2 rounded-lg flex items-center gap-2"
+              style={{
+                background: compact ? 'rgba(249,115,22,0.12)' : 'transparent',
+                color: compact ? '#fb923c' : textSecondary,
+                border: `1px ${compact ? 'solid' : 'dashed'} ${compact ? 'rgba(249,115,22,0.4)' : border}`,
+              }}
               title={compact ? 'Развернуть все пункты' : 'Свернуть в плотный список — вся серия на одном экране'}>
-              <Rows3 size={13} /> {compact ? 'Развёрнуто' : 'Компактно'}
+              <Rows3 size={15} /> {compact ? 'Развёрнуто' : 'Компактно'}
             </button>
             )}
             {freeScenes.length > 0 && (
             <button
               onClick={importFromScript}
-              className="text-[11px] font-semibold px-3 py-1.5 rounded-lg flex items-center gap-1.5"
+              className="text-[13px] font-semibold px-4 py-2 rounded-lg flex items-center gap-2"
               style={{ background: 'rgba(129,140,248,0.12)', color: '#818cf8', border: '1px solid rgba(129,140,248,0.4)' }}
               title="Создать пункты плана из сцен серии, не связанных с планом — сразу с привязкой и тегами по именам">
-              <Download size={13} /> Из сценария ({freeScenes.length})
+              <Download size={15} /> Из сценария ({freeScenes.length})
             </button>
             )}
           {onPushPlanScene && inScript < sceneItems.length && (
@@ -2719,10 +2725,10 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
                 if (!window.confirm(`Отправить ${todo.length} пунктов плана в сценарий?`)) return
                 todo.forEach((p) => onPushPlanScene(episode, p.id))
               }}
-              className="text-[11px] font-semibold px-3 py-1.5 rounded-lg flex items-center gap-1.5"
+              className="text-[13px] font-semibold px-4 py-2 rounded-lg flex items-center gap-2"
               style={{ background: 'rgba(52,211,153,0.12)', color: '#34d399', border: '1px solid rgba(52,211,153,0.4)' }}
               title="Отправить все ненаписанные сцены плана в сценарий">
-              <Send size={13} /> В сценарий все
+              <Send size={15} /> В сценарий все
             </button>
           )}
           </div>
@@ -2731,7 +2737,7 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
 
       {/* T-355/P2: покрытие тегов — имена, не упомянутые ни в тегах, ни в тексте плана */}
       {(coverageMiss.chars.length > 0 || coverageMiss.locs.length > 0) && (
-        <div className="text-[11px] leading-relaxed" style={{ color: textSecondary }}>
+        <div className="text-[12px] leading-relaxed" style={{ color: textSecondary }}>
           Не упомянуты в плане:{' '}
           {[...coverageMiss.chars, ...coverageMiss.locs].map((n) => n.toUpperCase()).join(', ')}
         </div>
@@ -3287,7 +3293,7 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
       {/* T-355: добавление пунктов разных типов — видимые чипы, а не скрытое меню */}
       {!boardView && (
       <div className="flex items-center gap-2 flex-wrap pt-1">
-        <span className="text-[11px]" style={{ color: textSecondary }}>Добавить:</span>
+        <span className="text-[12px]" style={{ color: textSecondary }}>Добавить:</span>
         {([
           ['scene', '+ Сцена', 'Сцена — пишется в сценарий'],
           ['sequence', '+ Секвенция', 'Разделитель — группа сцен'],
@@ -3296,7 +3302,7 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
         ] as const).map(([kind, l, hint]) => (
           <button key={kind}
             onClick={() => addItem(kind)}
-            className="text-[11px] font-semibold px-3 py-1.5 rounded-lg flex items-center gap-1 hover:brightness-125"
+            className="text-[12px] font-semibold px-3.5 py-2 rounded-lg flex items-center gap-1.5 hover:brightness-125"
             style={{ color: PLAN_KIND_META[kind].c, border: `1px dashed ${PLAN_KIND_META[kind].c}66`, background: `${PLAN_KIND_META[kind].c}0d` }}
             title={hint}>
             {l}
