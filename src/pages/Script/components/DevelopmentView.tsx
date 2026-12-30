@@ -2555,6 +2555,29 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
     onPlanChange(next)
     focusEl(`[data-board-text="${it.id}"]`)
   }
+  /** I-213: «Из сценария» — план задним числом: пункты-сцены из свободных
+   *  сцен серии (не связанных ни с одним пунктом). Сразу с sceneId — статус
+   *  «в сценарии»; теги — по именам cast/location. Идемпотентно. */
+  const importFromScript = () => {
+    const norm = (s: string) => s.trim().toLowerCase()
+    const newItems: DevPlannedScene[] = freeScenes.map((s) => {
+      const firstLine = (s.autoSynopsis ?? actionTexts.get(s.id) ?? '').split(/\n/)[0].trim()
+      const charTags = [...new Set(
+        [...(s.cast ?? []), ...(s.dialogCharacters ?? [])]
+          .map((nm) => characters.find((c) => c.name?.trim() && norm(c.name) === norm(nm))?.id)
+          .filter((x): x is string => !!x))]
+      const locTag = locations.find((l) =>
+        l.name?.trim() && s.location && norm(s.location).includes(norm(l.name)))?.id
+      return {
+        id: uid(), kind: 'scene' as const,
+        text: firstLine.slice(0, 140) || s.location || `Сцена ${s.number}`,
+        sceneId: s.id,
+        ...(charTags.length ? { charTags } : {}),
+        ...(locTag ? { locTag } : {}),
+      }
+    })
+    if (newItems.length) onPlanChange([...plan, ...newItems])
+  }
   const statusOf = (p: DevPlannedScene) => {
     const scene = p.sceneId ? scenes.find((s) => s.id === p.sceneId) : undefined
     const actionText = p.sceneId ? actionTexts.get(p.sceneId) : undefined
@@ -2636,7 +2659,7 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
         </div>
       )}
       {/* T-355: ненавязчивый прогресс + batch push; T-358: компакт-режим; T-359: доска */}
-      {plan.length > 0 && (
+      {(plan.length > 0 || freeScenes.length > 0) && (
         <div className="flex items-center justify-between">
           <span className="text-[10px]" style={{ color: textSecondary }}>
             {sceneItems.length > 0 ? `В сценарии: ${inScript} из ${sceneItems.length}` : ''}
@@ -2663,6 +2686,15 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
               style={{ background: 'transparent', color: textSecondary, border: `1px dashed ${border}` }}
               title={compact ? 'Развернуть все пункты' : 'Свернуть в плотный список — вся серия на одном экране'}>
               {compact ? 'Развёрнуто' : 'Компактно'}
+            </button>
+            )}
+            {freeScenes.length > 0 && (
+            <button
+              onClick={importFromScript}
+              className="text-[10px] font-semibold px-2.5 py-1 rounded-lg"
+              style={{ background: 'rgba(129,140,248,0.1)', color: '#818cf8', border: '1px solid rgba(129,140,248,0.3)' }}
+              title="Создать пункты плана из сцен серии, не связанных с планом — сразу с привязкой и тегами по именам">
+              Из сценария ({freeScenes.length})
             </button>
             )}
           {onPushPlanScene && inScript < sceneItems.length && (
