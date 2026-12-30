@@ -1027,7 +1027,10 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
                  * ломал «В сценарий все»: saveEpisodeMerged в цикле читал устаревший
                  * dev из замыкания и затирал sceneId только что запушенных пунктов. */
                 return (
-                  <div className="flex-1 overflow-y-auto rounded-xl p-5" style={{ background: cardBg, border: `1px solid ${border}` }}>
+                  /* Шапка серии (статус, Сохранить, статистика, хинты) — pinned;
+                   * скроллится только список пунктов плана */
+                  <div className="flex-1 flex flex-col rounded-xl overflow-hidden" style={{ background: cardBg, border: `1px solid ${border}` }}>
+                    <div className="shrink-0 px-5 pt-5">
                     <div className="flex items-center justify-between gap-3 pb-3 mb-4" style={{ borderBottom: `1px solid ${border}` }}>
                       <span className="text-base font-bold flex items-center gap-2" style={{ color: '#fb923c' }}>
                         Серия {n}{ep.title ? ` — ${ep.title}` : ''}
@@ -1069,6 +1072,8 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
                     <p className="text-[11px] mb-3" style={{ color: textSecondary }}>
                       Enter — новая сцена · Tab — бит · Enter на пустом бите — обратно к сценам
                     </p>
+                    </div>
+                    <div className="flex-1 overflow-y-auto px-5 pb-5">
                     <PlanSceneList
                       plan={items}
                       onPlanChange={(p) => setEpDraft(n, { scenePlan: p })}
@@ -1089,6 +1094,7 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
                       characters={dev.characters}
                       locations={dev.locations}
                     />
+                    </div>
                   </div>
                 )
               })() : (
@@ -2664,10 +2670,11 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
         </div>
       )}
       {/* T-355: ненавязчивый прогресс + batch push; T-358: компакт-режим; T-359: доска.
-          Тулбар: 11px + иконки — кнопки должны читаться и находиться сразу */}
+          Тулбар + покрытие — единый sticky-блок: при скролле плана не уезжают */}
+      <div className="sticky top-0 z-10 -mx-1 px-1 pt-2 pb-2 space-y-2"
+        style={{ background: cardBg ?? 'transparent' }}>
       {(plan.length > 0 || freeScenes.length > 0) && (
-        <div className="sticky top-0 z-10 flex items-center justify-between gap-2 flex-wrap -mx-1 px-1 pt-2 pb-2"
-          style={{ background: cardBg ?? 'transparent' }}>
+        <div className="flex items-center justify-between gap-2 flex-wrap">
           <span className="text-[11px]" style={{ color: textSecondary }}>
             {sceneItems.length > 0 ? `В сценарии: ${inScript} из ${sceneItems.length}` : ''}
           </span>
@@ -2729,6 +2736,7 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
           {[...coverageMiss.chars, ...coverageMiss.locs].map((n) => n.toUpperCase()).join(', ')}
         </div>
       )}
+      </div>
 
       {/* T-359: доска — колонки по границам акт/секвенция; порядок карточек = порядок сцен.
           Карточка: drag — реордер/перенос между колонками; заголовок: drag — колонка целиком. */}
