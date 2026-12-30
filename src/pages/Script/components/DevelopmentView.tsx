@@ -2685,15 +2685,16 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
           </span>
           <div className="flex items-center gap-2">
             {/* переключатель вида — в стиле под-табов Разработки (акцент #fb923c) */}
-            <div className="flex rounded-lg overflow-hidden" style={{ border: `1px solid ${border}` }}>
+            <div className="flex rounded-lg p-0.5 gap-0.5" style={{ border: `1px solid ${border}` }}>
               {([['list', 'Список', List], ['board', 'Доска', LayoutGrid]] as const).map(([v, l, Icon]) => (
                 <button key={v}
                   onClick={() => { if (boardView !== (v === 'board')) toggleView() }}
-                  className={`text-[13px] px-4 py-2 flex items-center gap-2 transition-all ${hovCls}`}
+                  className={`text-[13px] px-4 py-2 rounded-md flex items-center gap-2 transition-all ${hovCls}`}
                   style={{
                     fontWeight: boardView === (v === 'board') ? 600 : 500,
                     background: boardView === (v === 'board') ? 'rgba(249,115,22,0.12)' : 'transparent',
                     color: boardView === (v === 'board') ? '#fb923c' : textSecondary,
+                    border: '1px solid transparent',
                   }}
                   title={v === 'board' ? 'План колонками: акты и секвенции — колонки, пункты — карточки' : 'План списком'}>
                   <Icon size={15} /> {l}
