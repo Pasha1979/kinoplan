@@ -2,6 +2,7 @@ import { memo, useMemo, useState } from 'react'
 import {
   Users, MapPin, FileText, ListTree, Plus, Trash2, Sparkles, X,
   Search, FolderPlus, Folder, ArrowUpDown, ChevronDown, ChevronUp, Type, GripVertical,
+  List, LayoutGrid, Rows3, Download, Send,
 } from 'lucide-react'
 import type { Scene } from '../../../types/scene'
 import type {
@@ -2658,43 +2659,44 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
           </button>
         </div>
       )}
-      {/* T-355: ненавязчивый прогресс + batch push; T-358: компакт-режим; T-359: доска */}
+      {/* T-355: ненавязчивый прогресс + batch push; T-358: компакт-режим; T-359: доска.
+          Тулбар: 11px + иконки — кнопки должны читаться и находиться сразу */}
       {(plan.length > 0 || freeScenes.length > 0) && (
-        <div className="flex items-center justify-between">
-          <span className="text-[10px]" style={{ color: textSecondary }}>
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <span className="text-[11px]" style={{ color: textSecondary }}>
             {sceneItems.length > 0 ? `В сценарии: ${inScript} из ${sceneItems.length}` : ''}
           </span>
           <div className="flex items-center gap-2">
             <div className="flex rounded-lg overflow-hidden" style={{ border: `1px solid ${border}` }}>
-              {([['list', 'Список'], ['board', 'Доска']] as const).map(([v, l]) => (
+              {([['list', 'Список', List], ['board', 'Доска', LayoutGrid]] as const).map(([v, l, Icon]) => (
                 <button key={v}
                   onClick={() => { if (boardView !== (v === 'board')) toggleView() }}
-                  className="text-[10px] font-semibold px-2.5 py-1"
+                  className="text-[11px] font-semibold px-3 py-1.5 flex items-center gap-1.5"
                   style={{
-                    background: boardView === (v === 'board') ? 'rgba(129,140,248,0.15)' : 'transparent',
+                    background: boardView === (v === 'board') ? 'rgba(129,140,248,0.18)' : 'transparent',
                     color: boardView === (v === 'board') ? '#818cf8' : textSecondary,
                   }}
                   title={v === 'board' ? 'План колонками: акты и секвенции — колонки, пункты — карточки' : 'План списком'}>
-                  {l}
+                  <Icon size={13} /> {l}
                 </button>
               ))}
             </div>
             {!boardView && (
             <button
               onClick={() => { setCompact(!compact); setExpandedIds(new Set()) }}
-              className="text-[10px] font-semibold px-2.5 py-1 rounded-lg"
+              className="text-[11px] font-semibold px-3 py-1.5 rounded-lg flex items-center gap-1.5"
               style={{ background: 'transparent', color: textSecondary, border: `1px dashed ${border}` }}
               title={compact ? 'Развернуть все пункты' : 'Свернуть в плотный список — вся серия на одном экране'}>
-              {compact ? 'Развёрнуто' : 'Компактно'}
+              <Rows3 size={13} /> {compact ? 'Развёрнуто' : 'Компактно'}
             </button>
             )}
             {freeScenes.length > 0 && (
             <button
               onClick={importFromScript}
-              className="text-[10px] font-semibold px-2.5 py-1 rounded-lg"
-              style={{ background: 'rgba(129,140,248,0.1)', color: '#818cf8', border: '1px solid rgba(129,140,248,0.3)' }}
+              className="text-[11px] font-semibold px-3 py-1.5 rounded-lg flex items-center gap-1.5"
+              style={{ background: 'rgba(129,140,248,0.12)', color: '#818cf8', border: '1px solid rgba(129,140,248,0.4)' }}
               title="Создать пункты плана из сцен серии, не связанных с планом — сразу с привязкой и тегами по именам">
-              Из сценария ({freeScenes.length})
+              <Download size={13} /> Из сценария ({freeScenes.length})
             </button>
             )}
           {onPushPlanScene && inScript < sceneItems.length && (
@@ -2705,10 +2707,10 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
                 if (!window.confirm(`Отправить ${todo.length} пунктов плана в сценарий?`)) return
                 todo.forEach((p) => onPushPlanScene(episode, p.id))
               }}
-              className="text-[10px] font-semibold px-2.5 py-1 rounded-lg"
-              style={{ background: 'rgba(52,211,153,0.1)', color: '#34d399', border: '1px solid rgba(52,211,153,0.3)' }}
+              className="text-[11px] font-semibold px-3 py-1.5 rounded-lg flex items-center gap-1.5"
+              style={{ background: 'rgba(52,211,153,0.12)', color: '#34d399', border: '1px solid rgba(52,211,153,0.4)' }}
               title="Отправить все ненаписанные сцены плана в сценарий">
-              В сценарий все
+              <Send size={13} /> В сценарий все
             </button>
           )}
           </div>
@@ -2717,7 +2719,7 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
 
       {/* T-355/P2: покрытие тегов — имена, не упомянутые ни в тегах, ни в тексте плана */}
       {(coverageMiss.chars.length > 0 || coverageMiss.locs.length > 0) && (
-        <div className="text-[10px] leading-relaxed" style={{ color: textSecondary }}>
+        <div className="text-[11px] leading-relaxed" style={{ color: textSecondary }}>
           Не упомянуты в плане:{' '}
           {[...coverageMiss.chars, ...coverageMiss.locs].map((n) => n.toUpperCase()).join(', ')}
         </div>
@@ -3269,20 +3271,25 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
           </div>
         )
       })}
-      {/* T-355: добавление пунктов разных типов */}
+      {/* T-355: добавление пунктов разных типов — видимые чипы, а не скрытое меню */}
       {!boardView && (
-      <DevSelect
-        value=""
-        onChange={(v) => v && addItem(v)}
-        isDark={isDark}
-        placeholder="+ пункт плана…"
-        options={[
-          { v: 'scene', l: '+ Сцена (пишется в сценарий)' },
-          { v: 'sequence', l: '+ Секвенция (разделитель)' },
-          { v: 'act', l: '+ Акт (граница)' },
-          { v: 'note', l: '+ Заметка / референс' },
-        ]}
-      />
+      <div className="flex items-center gap-2 flex-wrap pt-1">
+        <span className="text-[11px]" style={{ color: textSecondary }}>Добавить:</span>
+        {([
+          ['scene', '+ Сцена', 'Сцена — пишется в сценарий'],
+          ['sequence', '+ Секвенция', 'Разделитель — группа сцен'],
+          ['act', '+ Акт', 'Граница акта'],
+          ['note', '+ Заметка', 'Заметка / референс — не пишется'],
+        ] as const).map(([kind, l, hint]) => (
+          <button key={kind}
+            onClick={() => addItem(kind)}
+            className="text-[11px] font-semibold px-3 py-1.5 rounded-lg flex items-center gap-1 hover:brightness-125"
+            style={{ color: PLAN_KIND_META[kind].c, border: `1px dashed ${PLAN_KIND_META[kind].c}66`, background: `${PLAN_KIND_META[kind].c}0d` }}
+            title={hint}>
+            {l}
+          </button>
+        ))}
+      </div>
       )}
     </div>
   )
