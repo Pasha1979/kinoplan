@@ -2763,19 +2763,19 @@ function GapInsert({ onPick, isDark, textSecondary, border }: {
       <button
         onClick={() => setOpen(!open)}
         className={`relative rounded-full transition-opacity ${open ? 'opacity-100' : 'opacity-0 group-hover/gap:opacity-100'}`}
-        style={{ marginLeft: 44, color: '#a78bfa', background: isDark ? '#151528' : '#fff', border: '1px solid rgba(167,139,250,0.55)', padding: 1 }}
+        style={{ marginLeft: 44, color: '#a78bfa', background: isDark ? '#151528' : '#fff', border: '1.5px solid rgba(167,139,250,0.55)', padding: 4 }}
         title="Вставить пункт здесь — сцену или границу: тизер, акт, секвенция, заметка">
-        <Plus size={11} />
+        <Plus size={16} />
       </button>
       {open && (
         <>
           <div className="fixed inset-0 z-[80]" onClick={() => setOpen(false)} />
-          <div className="absolute z-[85] flex items-center gap-1 rounded-lg"
-            style={{ left: 44, top: '100%', marginTop: 2, background: isDark ? '#1b1b30' : '#fff', border: `1px solid ${border}`, boxShadow: '0 8px 24px rgba(0,0,0,0.4)', padding: '4px 6px' }}>
+          <div className="absolute z-[85] flex items-center gap-1.5 rounded-lg"
+            style={{ left: 44, top: '100%', marginTop: 4, background: isDark ? '#1b1b30' : '#fff', border: `1px solid ${border}`, boxShadow: '0 8px 24px rgba(0,0,0,0.4)', padding: '6px 8px' }}>
             {KINDS.map((k) => (
               <button key={k} onClick={() => { onPick(k); setOpen(false) }}
-                className="text-[10px] font-semibold rounded-md hover:brightness-110 whitespace-nowrap"
-                style={{ color: PLAN_KIND_META[k].c, border: `1px solid ${PLAN_KIND_META[k].c}55`, padding: '3px 8px' }}
+                className="text-[13px] font-semibold rounded-lg hover:brightness-110 whitespace-nowrap"
+                style={{ color: PLAN_KIND_META[k].c, border: `1px solid ${PLAN_KIND_META[k].c}55`, background: `${PLAN_KIND_META[k].c}0d`, padding: '7px 12px' }}
                 title={`Вставить сюда: ${PLAN_KIND_META[k].l}`}>
                 + {PLAN_KIND_META[k].l}
               </button>
