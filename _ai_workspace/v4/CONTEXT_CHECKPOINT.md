@@ -1,4 +1,4 @@
-# CONTEXT_CHECKPOINT (автоген) · 2026-12-31 13:34 · `main` · 81c6310 fix(script): аудит модуля — deep-link в По
+# CONTEXT_CHECKPOINT (автоген) · 2026-12-31 14:05 · `main` · 2722a04 Revert "fix(css): глобальный *-сброс глуши
 > Страховка внутри сессии. Перед ответвлением/сменой модуля/потерей нити: npm run brain:checkpoint
 
 ## Текущая задача
