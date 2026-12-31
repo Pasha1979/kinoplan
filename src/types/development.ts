@@ -141,6 +141,11 @@ export interface DevPlannedScene {
   /** T-360: ручная оценка хронометража пункта (сек) — перекрывает авто-оценку
    *  по битам в «Ленте минут». */
   estSec?: number
+  /** T-361: сюжетные линии пункта — id из dev.storylines. Несколько линий допустимы */
+  lineTags?: string[]
+  /** T-361: линии на уровне битов — beatLines[i] = id линий бита beats[i]
+   *  (параллельный массив; держать синхронно с beats при вставке/удалении) */
+  beatLines?: (string[] | undefined)[]
 }
 
 /** Серия в плане посерийника — «заявка» проекта, пишется ДО сценария.
@@ -167,10 +172,21 @@ export interface DevEpisode {
   scenePlan?: DevPlannedScene[]
 }
 
+/** T-361: сюжетная линия — именованная нить истории (цвет для чипов/матрицы) */
+export interface DevStoryline {
+  id: string
+  name: string
+  color: string
+  /** о чём линия: точка входа, что раскрывает, чем закрывается */
+  description?: string
+}
+
 export interface ProjectDevelopment {
   characters: DevCharacter[]
   locations: DevLocation[]
   synopsis: DevSynopsis
+  /** T-361: сюжетные линии проекта — тегируются на пунктах и битах плана */
+  storylines?: DevStoryline[]
   /** Папки персонажей и локаций */
   folders?: DevFolder[]
   /** План серий посерийника — карточки с синопсисами, не привязаны к тексту */

@@ -2,11 +2,11 @@ import { memo, useMemo, useState } from 'react'
 import {
   Users, MapPin, FileText, ListTree, Plus, Trash2, Sparkles, X,
   Search, FolderPlus, Folder, ArrowUpDown, ChevronDown, ChevronUp, Type, GripVertical,
-  List, LayoutGrid, Rows3, Download, Send,
+  List, LayoutGrid, Rows3, Download, Send, Spline,
 } from 'lucide-react'
 import type { Scene } from '../../../types/scene'
 import type {
-  DevCharacter, DevCharacterType, DevEpisode, DevEpisodeStatus, DevFolder, DevLocation, DevPlannedScene, DevRelationship, DevRelationType, DevSynopsis, ProjectDevelopment,
+  DevCharacter, DevCharacterType, DevEpisode, DevEpisodeStatus, DevFolder, DevLocation, DevPlannedScene, DevRelationship, DevRelationType, DevStoryline, DevSynopsis, ProjectDevelopment,
 } from '../../../types/development'
 import { extractSceneHtml } from './sceneHtmlOps'
 import { orderedSceneIds, sceneActionTexts } from './planPush'
@@ -19,6 +19,10 @@ import { SECONDS_PER_BEAT } from '../../../constants/scriptConstants'
 import { findLocDuplicates, type LocDupPair } from './locMerge'
 import { countDialogues } from './devDelete'
 import { remapPlanTags } from './planTags'
+import {
+  LINE_COLORS, LINE_GAP_THRESHOLD, gapRuns, itemHasLine, itemLines,
+  lineCountInPlan, lineStripGradient, nextLineColor, stripLineFromPlan,
+} from '../../../utils/storylines'
 import ContextMenu from '../../Home/ContextMenu'
 import { useUiStore } from '../../../store/uiStore'
 
@@ -116,7 +120,7 @@ function DevSubTab({ active, onClick, icon, label, color, panelBg, border }: {
 }
 
 function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development, onDevelopmentChange, onSceneClick, contentsByEpisode = {}, scriptFormat = 'russian', onSaveSceneHtml, onMergeCharacters, onMergeLocations, onRenameCharacter, onRenameLocation, onDeleteCharacter, onDeleteLocation, onPushPlanScene, onUpdatePlanScene, onLinkPlanScene, onPlanOrderSync, devFocus, targetMinutes }: DevelopmentViewProps) {
-  const [tab, setTab] = useState<'chars' | 'locs' | 'synopsis' | 'episodes' | 'plan'>('chars')
+  const [tab, setTab] = useState<'chars' | 'locs' | 'synopsis' | 'episodes' | 'plan' | 'lines'>('chars')
   const [editChar, setEditChar] = useState<DevCharacter | 'new' | null>(null)
   const [selectedEpisode, setSelectedEpisode] = useState<number | null>(null)
   const [editLoc, setEditLoc] = useState<DevLocation | 'new' | null>(null)
@@ -309,12 +313,17 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
     return draft ? ({ ...saved, ...draft, number: n } as DevEpisode) : saved
   }
   const cleanScenePlan = (p: DevPlannedScene[]) =>
-    p.filter((x) => x.text.trim()).map((x) => ({
-      ...x,
-      text: x.text.trim(),
-      note: x.note?.trim() || undefined,
-      beats: (x.beats ?? []).map((b) => b.trim()).filter(Boolean),
-    }))
+    p.filter((x) => x.text.trim()).map((x) => {
+      // чистим beats и beatLines ПАРАЛЛЕЛЬНО — beatLines[i] описывает beats[i]
+      const kept = (x.beats ?? []).map((b, i) => ({ b, i })).filter((o) => o.b.trim())
+      return {
+        ...x,
+        text: x.text.trim(),
+        note: x.note?.trim() || undefined,
+        beats: kept.map((o) => o.b.trim()),
+        ...(x.beatLines ? { beatLines: kept.map((o) => x.beatLines![o.i]) } : {}),
+      }
+    })
   /* Сохранить серию из Поэпизодника: merged-данные + чистка плана */
   const saveEpisodeMerged = (n: number) => {
     const ep = mergedEpisode(n)
@@ -326,6 +335,43 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
     setDev((cur) => ({
       episodeDrafts: { ...(cur.episodeDrafts ?? {}), [n]: { ...(cur.episodeDrafts?.[n] ?? {}), ...patch } },
     }))
+  }
+
+  /* T-361: сюжетные линии — общие для всего проекта; фильтр живёт здесь,
+   * чтобы матрица «Линии» могла открыть серию сразу с фильтром */
+  const storylines = dev.storylines ?? []
+  const [lineFilter, setLineFilter] = useState<Set<string>>(new Set())
+  const addStoryline = (name: string): DevStoryline => {
+    const line: DevStoryline = { id: uid(), name: name.trim(), color: nextLineColor(storylines.length) }
+    setDev((cur) => ({ storylines: [...(cur.storylines ?? []), line] }))
+    return line
+  }
+  const updateStoryline = (id: string, patch: Partial<DevStoryline>) =>
+    setDev((cur) => ({ storylines: (cur.storylines ?? []).map((l) => l.id === id ? { ...l, ...patch } : l) }))
+  const moveStoryline = (id: string, dir: -1 | 1) =>
+    setDev((cur) => {
+      const arr = [...(cur.storylines ?? [])]
+      const i = arr.findIndex((l) => l.id === id)
+      const j = i + dir
+      if (i < 0 || j < 0 || j >= arr.length) return {}
+      const [l] = arr.splice(i, 1)
+      arr.splice(j, 0, l)
+      return { storylines: arr }
+    })
+  /* Удаление линии: теги снимаются со всех планов — фильм, серии и черновики */
+  const removeStoryline = (id: string) => {
+    const l = storylines.find((x) => x.id === id)
+    if (!l) return
+    if (!window.confirm(`Удалить линию «${l.name}»? Теги снимутся со всех пунктов и битов.`)) return
+    setDev((cur) => ({
+      storylines: (cur.storylines ?? []).filter((x) => x.id !== id),
+      scenePlan: stripLineFromPlan(cur.scenePlan, id),
+      episodes: cur.episodes?.map((e) => ({ ...e, scenePlan: stripLineFromPlan(e.scenePlan, id) })),
+      episodeDrafts: cur.episodeDrafts
+        ? Object.fromEntries(Object.entries(cur.episodeDrafts).map(([n, d]) => [n, { ...d, scenePlan: stripLineFromPlan(d.scenePlan, id) }]))
+        : cur.episodeDrafts,
+    }))
+    setLineFilter((s) => new Set([...s].filter((x) => x !== id)))
   }
   /* T-356: удаление серии — только задел; сценарий/сцены серии не трогаем.
    *  Запрет при сценах/тексте — сначала очистить сценарий серии. Дырки в номерах допустимы. */
@@ -499,6 +545,7 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
               <DevSubTab active={tab === 'episodes'} onClick={() => selectTab('episodes')} icon={<ListTree size={15} />} label="Посерийник" color={textSecondary} panelBg={panelBg} border={border} />
             )}
             <DevSubTab active={tab === 'plan'} onClick={() => selectTab('plan')} icon={<ListTree size={15} />} label="Поэпизодник" color={textSecondary} panelBg={panelBg} border={border} />
+            <DevSubTab active={tab === 'lines'} onClick={() => selectTab('lines')} icon={<Spline size={15} />} label="Линии" color={textSecondary} panelBg={panelBg} border={border} />
           </div>
           <div className="rounded-b-xl rounded-tr-xl p-4 space-y-5"
             style={{ background: panelBg, border: `1px solid ${border}` }}>
@@ -1132,6 +1179,10 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
                       contentsByEpisode={contentsByEpisode}
                       characters={dev.characters}
                       locations={dev.locations}
+                      storylines={storylines}
+                      onCreateLine={addStoryline}
+                      lineFilter={lineFilter}
+                      onLineFilterChange={setLineFilter}
                     />
                     </div>
                   </div>
@@ -1222,8 +1273,34 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
                 contentsByEpisode={contentsByEpisode}
                 characters={dev.characters}
                 locations={dev.locations}
+                storylines={storylines}
+                onCreateLine={addStoryline}
+                lineFilter={lineFilter}
+                onLineFilterChange={setLineFilter}
               />
             </div>
+          )}
+
+          {/* ── T-361: Сюжетные линии — список/редактор + матрица присутствия ── */}
+          {tab === 'lines' && (
+            <StorylinesPanel
+              lines={storylines}
+              isSerial={!!isSerial}
+              episodes={isSerial ? episodeNumbers.map((n) => ({ n, title: mergedEpisode(n).title, items: mergedEpisode(n).scenePlan ?? [] })) : []}
+              plan={dev.scenePlan ?? []}
+              isDark={isDark}
+              cardBg={cardBg}
+              border={border}
+              fieldBg={fieldBg}
+              textPrimary={textPrimary}
+              textSecondary={textSecondary}
+              onAdd={addStoryline}
+              onUpdate={updateStoryline}
+              onRemove={removeStoryline}
+              onMove={moveStoryline}
+              onOpenEpisode={(n, lineId) => { setSelectedEpisode(n); setLineFilter(new Set([lineId])); selectTab('plan') }}
+              onOpenPlan={(lineId) => { setLineFilter(new Set([lineId])); selectTab('plan') }}
+            />
           )}
           </div>
         </div>
@@ -2508,8 +2585,82 @@ const PlanTimingBar = memo(function PlanTimingBar({ items, scenes, targetMinutes
   )
 })
 
+/* ── T-361: выбор линий на пункте/бите — поповер с чек-листом + «Новая линия» ── */
+function LineTagPicker({ lines, value, onChange, onCreateLine, isDark, textPrimary, textSecondary, fieldBg, border, mini }: {
+  lines: DevStoryline[]
+  value: string[]
+  onChange: (v: string[]) => void
+  onCreateLine?: (name: string) => DevStoryline
+  isDark: boolean
+  textPrimary: string
+  textSecondary: string
+  fieldBg: string
+  border: string
+  /** компактная кнопка «+» — для строки бита */
+  mini?: boolean
+}) {
+  const [open, setOpen] = useState(false)
+  const [newName, setNewName] = useState('')
+  const toggle = (id: string) => onChange(value.includes(id) ? value.filter((x) => x !== id) : [...value, id])
+  const create = () => {
+    if (!newName.trim() || !onCreateLine) return
+    onChange([...value, onCreateLine(newName).id])
+    setNewName('')
+  }
+  return (
+    <div className="relative shrink-0">
+      <button onClick={() => setOpen(!open)}
+        className={`${mini ? 'text-[9px]' : 'text-[10px]'} font-semibold rounded-full kp-hover`}
+        style={{ color: textSecondary, border: `1px dashed ${border}`, padding: mini ? '1px 6px' : '2px 8px' }}
+        title="Отметить сюжетные линии — нити истории, за которыми следит вкладка «Линии»">
+        + линия
+      </button>
+      {open && (
+        <>
+          <div className="fixed inset-0 z-[80]" onClick={() => setOpen(false)} />
+          <div className="absolute z-[85] mt-1 w-56 rounded-xl overflow-hidden"
+            style={{
+              background: isDark ? '#1b1b30' : '#fff',
+              border: `1px solid ${isDark ? 'rgba(251,146,60,0.3)' : 'rgba(234,88,12,0.25)'}`,
+              boxShadow: '0 12px 32px rgba(0,0,0,0.45)',
+              maxHeight: 260, overflowY: 'auto',
+            }}>
+            {lines.length === 0 && !onCreateLine && (
+              <div className="px-3 py-2 text-[11px]" style={{ color: textSecondary }}>Линий пока нет</div>
+            )}
+            {lines.map((l) => {
+              const on = value.includes(l.id)
+              return (
+                <button key={l.id} onClick={() => toggle(l.id)}
+                  className="w-full flex items-center gap-2 px-3 text-left transition-all hover:brightness-110"
+                  style={{ padding: '7px 12px', background: on ? `${l.color}14` : 'transparent' }}>
+                  <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: l.color }} />
+                  <span className="flex-1 truncate text-[11px]" style={{ color: on ? l.color : textPrimary }}>{l.name}</span>
+                  {on && <span className="text-[10px]" style={{ color: l.color }}>✓</span>}
+                </button>
+              )
+            })}
+            {onCreateLine && (
+              <div className="flex items-center gap-1.5 px-2" style={{ borderTop: `1px solid ${border}`, padding: '6px 8px' }}>
+                <input value={newName} onChange={(e) => setNewName(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && create()}
+                  placeholder="Новая линия…" autoFocus
+                  className="flex-1 min-w-0 text-[11px] outline-none"
+                  style={{ background: fieldBg, border: `1px solid ${border}`, color: textPrimary, borderRadius: 6, padding: '4px 8px' }} />
+                <button onClick={create} className="text-[10px] font-bold shrink-0" style={{ color: '#34d399' }}
+                  title="Создать линию и отметить ей пункт">+ создать</button>
+              </div>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  )
+}
+
 function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, textPrimary, textSecondary, fieldBg, cardBg,
   contentsByEpisode, characters = [], locations = [],
+  storylines = [], onCreateLine, lineFilter, onLineFilterChange,
   onPushPlanScene, onUpdatePlanScene, onLinkPlanScene, onSyncOrder, onSceneClick }: {
   plan: DevPlannedScene[]
   onPlanChange: (p: DevPlannedScene[]) => void
@@ -2528,6 +2679,11 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
   contentsByEpisode?: Record<number, string>
   characters?: DevCharacter[]
   locations?: DevLocation[]
+  /** T-361: сюжетные линии проекта + фильтр (приглушает несовпадающие пункты) */
+  storylines?: DevStoryline[]
+  onCreateLine?: (name: string) => DevStoryline
+  lineFilter?: Set<string>
+  onLineFilterChange?: (s: Set<string>) => void
   onPushPlanScene?: (episode: number | null, itemId: string) => void
   onUpdatePlanScene?: (episode: number | null, itemId: string) => void
   onLinkPlanScene?: (episode: number | null, itemId: string, sceneId: string | null) => void
@@ -2540,6 +2696,24 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
   const freeScenes = scenes.filter((s) => !linkedIds.has(s.id))
   const upd = (id: string, patch: Partial<DevPlannedScene>) =>
     onPlanChange(plan.map((x) => x.id === id ? { ...x, ...patch } : x))
+  /* T-361: мутации битов держат beatLines параллельным beats (beatLines[i] = линии beats[i]) */
+  const beatsSplice = (p: DevPlannedScene, at: number, remove: number, ...items: string[]) => {
+    const nb = [...(p.beats ?? [])]
+    nb.splice(at, remove, ...items)
+    const nl = [...(p.beatLines ?? [])]
+    while (nl.length < (p.beats ?? []).length) nl.push(undefined)
+    nl.splice(at, remove, ...items.map(() => undefined as string[] | undefined))
+    upd(p.id, { beats: nb, beatLines: nl })
+  }
+  const setBeatLines = (p: DevPlannedScene, bi: number, v: string[]) => {
+    const nl = [...(p.beatLines ?? [])]
+    while (nl.length <= bi) nl.push(undefined)
+    nl[bi] = v.length ? v : undefined
+    upd(p.id, { beatLines: nl })
+  }
+  /* T-361: фильтр линий — несовпадающие пункты приглушаются (не скрываются) */
+  const dimmed = (p: DevPlannedScene) =>
+    !!lineFilter?.size && !((p.kind ?? 'scene') === 'scene' && [...lineFilter].some((id) => itemHasLine(p, id)))
   const del = (p: DevPlannedScene) => {
     if (p.sceneId && !window.confirm('Сцена останется в сценарии — будет удалён только пункт плана. Продолжить?')) return
     onPlanChange(plan.filter((x) => x.id !== p.id))
@@ -2875,6 +3049,42 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
           {[...coverageMiss.chars, ...coverageMiss.locs].map((n) => n.toUpperCase()).join(', ')}
         </div>
       )}
+      {/* T-361: фильтр по сюжетным линиям — приглушает пункты без выбранных линий */}
+      {storylines.length > 0 && (
+        <div className="flex items-center gap-1.5 flex-wrap"
+          title="Фильтр по сюжетным линиям — пункты без выбранных линий приглушаются. Управление линиями — вкладка «Линии»">
+          <span className="text-[10px] uppercase tracking-wide shrink-0" style={{ color: textSecondary, opacity: 0.55 }}>линии:</span>
+          {storylines.map((l) => {
+            const on = lineFilter?.has(l.id)
+            return (
+              <button key={l.id}
+                onClick={() => {
+                  const s = new Set(lineFilter)
+                  if (s.has(l.id)) s.delete(l.id); else s.add(l.id)
+                  onLineFilterChange?.(s)
+                }}
+                className="text-[11px] font-semibold rounded-full flex items-center gap-1.5 transition-all"
+                style={{
+                  padding: '3px 10px',
+                  background: on ? `${l.color}26` : 'transparent',
+                  color: on ? l.color : textSecondary,
+                  border: `1px ${on ? 'solid' : 'dashed'} ${on ? l.color : border}`,
+                }}
+                title={on ? 'Снять фильтр по этой линии' : 'Показать только пункты этой линии'}>
+                <span className="w-2 h-2 rounded-full shrink-0" style={{ background: l.color }} />
+                {l.name}
+                <span style={{ opacity: 0.6 }}>{lineCountInPlan(plan, l.id)}</span>
+              </button>
+            )
+          })}
+          {(lineFilter?.size ?? 0) > 0 && (
+            <button onClick={() => onLineFilterChange?.(new Set())}
+              className="text-[10px] rounded-full kp-hover"
+              style={{ color: textSecondary, padding: '3px 8px' }}
+              title="Снять фильтр">× сброс</button>
+          )}
+        </div>
+      )}
       </div>
 
       {/* T-359: доска — секции по границам акт/секвенция во всю ширину; карточки — сеткой рядами.
@@ -3008,14 +3218,18 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
                         }
                         resetBoardDrag()
                       }}
-                      className="rounded-lg flex flex-col gap-1.5"
+                      className="rounded-lg flex flex-col gap-1.5 relative overflow-hidden"
                       style={{
                         background: isScene ? fieldBg : 'transparent',
                         border: `1px ${isScene ? 'solid' : 'dashed'} ${border}`,
                         boxShadow: over ? `inset ${over === 'before' ? '' : '-'}3px 0 0 #818cf8` : undefined,
-                        opacity: boardDrag?.type === 'card' && boardDrag.idx === idx ? 0.4 : 1,
+                        opacity: boardDrag?.type === 'card' && boardDrag.idx === idx ? 0.4 : dimmed(p) ? (isScene ? 0.3 : 0.5) : 1,
                         padding: '8px 10px',
                       }}>
+                      {/* T-361: полоска линий слева карточки — стек цветов */}
+                      {isScene && lineStripGradient(storylines, itemLines(p)) && (
+                        <div className="absolute top-0 bottom-0 left-0" style={{ width: 4, background: lineStripGradient(storylines, itemLines(p)) }} />
+                      )}
                       {/* зона 1 — шапка: порядок, тип, статус, удаление */}
                       <div className="flex items-center gap-1.5">
                         <button
@@ -3103,6 +3317,29 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
                           ))}
                         </div>
                       )}
+                      {/* зона 3.5 — сюжетные линии (T-361) */}
+                      {isScene && (
+                        <div className="flex items-center gap-1 flex-wrap"
+                          title="Сюжетные линии — матрица присутствия на вкладке «Линии»">
+                          <span className="text-[9px] uppercase tracking-wide shrink-0" style={{ color: textSecondary, opacity: 0.55 }}>линии:</span>
+                          {(p.lineTags ?? []).map((id) => {
+                            const l = storylines.find((x) => x.id === id)
+                            if (!l) return null
+                            return (
+                              <span key={id} className="text-[10px] font-semibold rounded-full flex items-center gap-0.5"
+                                style={{ background: `${l.color}1f`, color: l.color, border: `1px solid ${l.color}55`, padding: '1px 7px' }}>
+                                {l.name}
+                                <button className="kp-hover-icon" onClick={() => upd(p.id, { lineTags: (p.lineTags ?? []).filter((x) => x !== id) })}>×</button>
+                              </span>
+                            )
+                          })}
+                          <LineTagPicker mini
+                            lines={storylines} value={p.lineTags ?? []}
+                            onChange={(v) => upd(p.id, { lineTags: v })}
+                            onCreateLine={onCreateLine}
+                            isDark={isDark} textPrimary={textPrimary} textSecondary={textSecondary} fieldBg={fieldBg} border={border} />
+                        </div>
+                      )}
                       {/* зона 4 — связь со сценарем */}
                       {st.scene && (
                         <div className="flex items-center gap-1.5" title="Связанная сцена сценария">
@@ -3183,7 +3420,7 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
                 else moveItem(i, i + 1, 'after')
               }
             }}
-            className="group flex items-start gap-3 rounded-lg transition-shadow"
+            className="group flex items-start gap-3 rounded-lg transition-all"
             style={{
               ...(overIdx === i && dragIdx !== i && overPos
                 ? { boxShadow: `inset 0 ${overPos === 'before' ? 2 : -2}px 0 ${km.c}` }
@@ -3191,6 +3428,8 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
               paddingLeft: (indents[i] ?? 0) * 18,
               /* визуальная граница между пунктами — иначе список идёт сплошной лентой */
               ...(i > 0 ? { borderTop: `1px solid ${border}`, paddingTop: 14 } : {}),
+              /* T-361: фильтр линий — несовпадающее приглушаем, не прячем */
+              opacity: dimmed(p) ? (isScene ? 0.25 : 0.4) : 1,
             }}>
             <div className="flex flex-col items-center pt-2 shrink-0">
               <button
@@ -3223,6 +3462,8 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
               </div>
             </div>
             <span className="text-xs font-bold pt-2.5 w-8 text-right shrink-0" style={{ color: textSecondary }}>{i + 1}.</span>
+            {/* T-361: полоска линий — стек всех тегов пункта+битов, по 2px на линию визуально */}
+            <div className="self-stretch rounded-full shrink-0" style={{ width: 4, background: lineStripGradient(storylines, itemLines(p)) ?? 'transparent' }} />
             <div className="flex-1 flex flex-col gap-2 min-w-0 items-start">
               {/* T-358: компакт-режим — сцена одной строкой, клик раскрывает */}
               {isScene && compact && !expandedIds.has(p.id) ? (
@@ -3259,7 +3500,7 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
                     focusEl(`[data-plan-text="${it.id}"]`)
                   } else if (e.key === 'Tab' && isScene) {
                     e.preventDefault()
-                    if (!(p.beats ?? []).length) upd(p.id, { beats: [''] })
+                    if (!(p.beats ?? []).length) upd(p.id, { beats: [''], beatLines: [undefined] })
                     focusEl(`[data-plan-beat="${p.id}-0"]`)
                   }
                 }}
@@ -3293,23 +3534,20 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
                         data-plan-beat={`${p.id}-${bi}`}
                         onChange={(e) => upd(p.id, { beats: (p.beats ?? []).map((x, xi) => xi === bi ? e.target.value : x) })}
                         onKeyDown={(e) => {
-                          const beats = p.beats ?? []
                           if (e.key === 'Enter') {
                             e.preventDefault()
                             if (b.trim()) {
-                              const nb = [...beats]
-                              nb.splice(bi + 1, 0, '')
-                              upd(p.id, { beats: nb })
+                              beatsSplice(p, bi + 1, 0, '')
                               focusEl(`[data-plan-beat="${p.id}-${bi + 1}"]`)
                             } else {
                               // пустой бит + Enter → выход на уровень сцен
-                              upd(p.id, { beats: beats.filter((_, xi) => xi !== bi) })
+                              beatsSplice(p, bi, 1)
                               const it = insertAfter(i, 'scene')
                               focusEl(`[data-plan-text="${it.id}"]`)
                             }
                           } else if (e.key === 'Backspace' && !b) {
                             e.preventDefault()
-                            upd(p.id, { beats: beats.filter((_, xi) => xi !== bi) })
+                            beatsSplice(p, bi, 1)
                             focusEl(bi > 0 ? `[data-plan-beat="${p.id}-${bi - 1}"]` : `[data-plan-text="${p.id}"]`)
                           }
                         }}
@@ -3317,14 +3555,24 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
                         className="flex-1 rounded-md text-[13px] outline-none"
                         /* px/py-утилиты под глобальным *-сбросом не работают — паддинг inline */
                         style={{ background: 'transparent', border: `1px dashed ${border}`, color: textSecondary, padding: '6px 10px' }} />
-                      <button onClick={() => upd(p.id, { beats: (p.beats ?? []).filter((_, xi) => xi !== bi) })}
+                      {/* T-361: линии бита — точки цветом + мини-пикер */}
+                      {(p.beatLines?.[bi] ?? []).map((id) => {
+                        const l = storylines.find((x) => x.id === id)
+                        return l ? <span key={id} className="w-2 h-2 rounded-full shrink-0" style={{ background: l.color }} title={l.name} /> : null
+                      })}
+                      <LineTagPicker mini
+                        lines={storylines} value={p.beatLines?.[bi] ?? []}
+                        onChange={(v) => setBeatLines(p, bi, v)}
+                        onCreateLine={onCreateLine}
+                        isDark={isDark} textPrimary={textPrimary} textSecondary={textSecondary} fieldBg={fieldBg} border={border} />
+                      <button onClick={() => beatsSplice(p, bi, 1)}
                         className="rounded kp-hover-icon" style={{ color: textSecondary, padding: 4 }} title="Убрать бит">
                         <X size={13} />
                       </button>
                     </div>
                   ))}
                   <button
-                    onClick={() => { upd(p.id, { beats: [...(p.beats ?? []), ''] }); focusEl(`[data-plan-beat="${p.id}-${(p.beats ?? []).length}"]`) }}
+                    onClick={() => { beatsSplice(p, (p.beats ?? []).length, 0, ''); focusEl(`[data-plan-beat="${p.id}-${(p.beats ?? []).length}"]`) }}
                     className="text-[13px] font-semibold rounded-lg kp-hover self-start"
                     style={{ color: textSecondary, border: `1px dashed ${border}`, padding: '7px 16px' }}
                     title="Добавить бит — микрошаг внутри сцены (Tab в тексте сцены)">
@@ -3368,6 +3616,30 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
                       + {s.label}
                     </button>
                   ))}
+                </div>
+              )}
+              {/* T-361: сюжетные линии пункта — чипы цветом линии + «+ линия» */}
+              {isScene && (
+                <div className="flex items-center gap-1.5 flex-wrap self-stretch"
+                  title="Сюжетные линии — нити истории. Матрица присутствия — вкладка «Линии»">
+                  <span className="text-[10px] uppercase tracking-wide shrink-0" style={{ color: textSecondary, opacity: 0.55 }}>линии:</span>
+                  {(p.lineTags ?? []).map((id) => {
+                    const l = storylines.find((x) => x.id === id)
+                    if (!l) return null
+                    return (
+                      <span key={id} className="text-[11px] font-semibold rounded-full flex items-center gap-1"
+                        style={{ background: `${l.color}1f`, color: l.color, border: `1px solid ${l.color}55`, padding: '3px 10px' }}
+                        title={`Сюжетная линия «${l.name}»`}>
+                        {l.name}
+                        <button className="kp-hover-icon transition-all" onClick={() => upd(p.id, { lineTags: (p.lineTags ?? []).filter((x) => x !== id) })}>×</button>
+                      </span>
+                    )
+                  })}
+                  <LineTagPicker
+                    lines={storylines} value={p.lineTags ?? []}
+                    onChange={(v) => upd(p.id, { lineTags: v })}
+                    onCreateLine={onCreateLine}
+                    isDark={isDark} textPrimary={textPrimary} textSecondary={textSecondary} fieldBg={fieldBg} border={border} />
                 </div>
               )}
               {/* T-354/355: строка «статус | действия» — слева информация, после черты — контролы */}
@@ -3545,7 +3817,11 @@ function EpisodeEditor({ ep, stats, isDark, cardBg, border, textPrimary, textSec
   const buildEp = (): DevEpisode => {
     const cleaned = plan
       .filter((p) => p.text.trim())
-      .map((p) => ({ ...p, text: p.text.trim(), note: p.note?.trim() || undefined, beats: (p.beats ?? []).map((b) => b.trim()).filter(Boolean) }))
+      .map((p) => {
+        // beats и beatLines чистим параллельно — beatLines[i] описывает beats[i]
+        const kept = (p.beats ?? []).map((b, i) => ({ b, i })).filter((o) => o.b.trim())
+        return { ...p, text: p.text.trim(), note: p.note?.trim() || undefined, beats: kept.map((o) => o.b.trim()), ...(p.beatLines ? { beatLines: kept.map((o) => p.beatLines![o.i]) } : {}) }
+      })
     return {
       ...ep,
       title: title.trim() || undefined,
@@ -3717,6 +3993,185 @@ function EpisodeEditor({ ep, stats, isDark, cardBg, border, textPrimary, textSec
         >
           Сохранить
         </button>
+      </div>
+    </div>
+  )
+}
+
+/* ── T-361: Панель «Сюжетные линии» — список+редактор слева, матрица справа.
+   Сериал: матрица «линии × серии» (число пунктов; пусто = дыра, красная).
+   Фильм: матрица «линии × сцены» (точка присутствия; прогон пустых ≥ LINE_GAP_THRESHOLD = дыра). ── */
+function StorylinesPanel({ lines, isSerial, episodes, plan, isDark, cardBg, border, fieldBg, textPrimary, textSecondary,
+  onAdd, onUpdate, onRemove, onMove, onOpenEpisode, onOpenPlan }: {
+  lines: DevStoryline[]
+  isSerial: boolean
+  /** сериал: {номер, название, пункты плана} */
+  episodes: { n: number; title?: string; items: DevPlannedScene[] }[]
+  /** фильм: пункты проектного плана */
+  plan: DevPlannedScene[]
+  isDark: boolean
+  cardBg: string
+  border: string
+  fieldBg: string
+  textPrimary: string
+  textSecondary: string
+  onAdd: (name: string) => DevStoryline
+  onUpdate: (id: string, patch: Partial<DevStoryline>) => void
+  onRemove: (id: string) => void
+  onMove: (id: string, dir: -1 | 1) => void
+  onOpenEpisode: (n: number, lineId: string) => void
+  onOpenPlan: (lineId: string) => void
+}) {
+  const [sel, setSel] = useState<string | null>(null)
+  const [newName, setNewName] = useState('')
+  const selLine = lines.find((l) => l.id === sel) ?? null
+  const totalCount = (id: string) => isSerial
+    ? episodes.reduce((a, e) => a + lineCountInPlan(e.items, id), 0)
+    : lineCountInPlan(plan, id)
+  /* фильм: присутствие линии по сценам + дыры (для матрицы) */
+  const filmPresence = (id: string) => plan.filter((p) => (p.kind ?? 'scene') === 'scene').map((p) => itemHasLine(p, id))
+  const create = () => {
+    if (!newName.trim()) return
+    setSel(onAdd(newName).id)
+    setNewName('')
+  }
+  const hovCls = isDark ? 'kp-hover' : 'kp-hover-light'
+  return (
+    <div className="flex gap-5 items-start">
+      {/* левая колонка — список линий и редактор выбранной */}
+      <div className="w-80 shrink-0 flex flex-col gap-2">
+        <div className="flex items-center gap-1.5">
+          <input value={newName} onChange={(e) => setNewName(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && create()}
+            placeholder="Новая линия — «Марк+Елена», «поиск финала»…" autoFocus={!lines.length}
+            className="flex-1 min-w-0 rounded-lg text-[13px] outline-none"
+            style={{ background: fieldBg, border: `1px solid ${border}`, color: textPrimary, padding: '7px 12px' }} />
+          <button onClick={create}
+            className="rounded-lg text-[12px] font-bold shrink-0 transition-all hover:brightness-110"
+            style={{ background: '#fb923c', color: '#fff', padding: '7px 12px' }}
+            title="Создать сюжетную линию">+</button>
+        </div>
+        {lines.length === 0 && (
+          <p className="text-[11px] leading-relaxed" style={{ color: textSecondary }}>
+            Линии — нити истории. Тегируй ими пункты плана («линии: + линия» на пункте или бите) —
+            матрица справа покажет, где линия провисла.
+          </p>
+        )}
+        {lines.map((l, li) => (
+          <div key={l.id} onClick={() => setSel(l.id)} role="button" tabIndex={0}
+            onKeyDown={(e) => e.key === 'Enter' && setSel(l.id)}
+            className={`w-full flex items-center gap-2 rounded-lg text-left transition-all cursor-pointer ${hovCls}`}
+            style={{
+              padding: '8px 10px',
+              background: sel === l.id ? `${l.color}1a` : fieldBg,
+              border: `1px solid ${sel === l.id ? l.color : border}`,
+            }}>
+            <span className="w-3 h-3 rounded-full shrink-0" style={{ background: l.color }} />
+            <span className="flex-1 min-w-0">
+              <span className="block text-[13px] font-semibold truncate" style={{ color: sel === l.id ? l.color : textPrimary }}>{l.name}</span>
+              <span className="block text-[10px]" style={{ color: textSecondary }}>{totalCount(l.id)} сцен</span>
+            </span>
+            <button onClick={(e) => { e.stopPropagation(); onMove(l.id, -1) }} disabled={li === 0}
+              className="rounded kp-hover-icon disabled:opacity-20" style={{ color: textSecondary, padding: 2 }} title="Выше">
+              <ChevronUp size={12} />
+            </button>
+            <button onClick={(e) => { e.stopPropagation(); onMove(l.id, 1) }} disabled={li === lines.length - 1}
+              className="rounded kp-hover-icon disabled:opacity-20" style={{ color: textSecondary, padding: 2 }} title="Ниже">
+              <ChevronDown size={12} />
+            </button>
+          </div>
+        ))}
+        {selLine && (
+          <div className="rounded-lg flex flex-col gap-2" style={{ background: fieldBg, border: `1px solid ${selLine.color}66`, padding: '10px 12px' }}>
+            <input value={selLine.name} onChange={(e) => onUpdate(selLine.id, { name: e.target.value })}
+              className="w-full rounded-md text-[13px] font-semibold outline-none"
+              style={{ background: cardBg, border: `1px solid ${border}`, color: textPrimary, padding: '6px 10px' }} />
+            <div className="flex items-center gap-1.5 flex-wrap">
+              {LINE_COLORS.map((c) => (
+                <button key={c} onClick={() => onUpdate(selLine.id, { color: c })}
+                  className="w-5 h-5 rounded-full transition-all hover:scale-110"
+                  style={{ background: c, border: selLine.color === c ? `2px solid ${textPrimary}` : '2px solid transparent' }}
+                  title={c} />
+              ))}
+            </div>
+            <textarea value={selLine.description ?? ''} onChange={(e) => onUpdate(selLine.id, { description: e.target.value || undefined })}
+              rows={3} placeholder="О чём линия: вход, что раскрывает, чем закрывается…"
+              className="w-full rounded-md text-[12px] resize-none outline-none leading-relaxed"
+              style={{ background: cardBg, border: `1px dashed ${border}`, color: textSecondary, padding: '6px 10px' }} />
+            <button onClick={() => { onRemove(selLine.id); setSel(null) }}
+              className="self-start text-[11px] font-semibold rounded-lg transition-all hover:brightness-110"
+              style={{ color: '#ef4444', border: '1px solid rgba(239,68,68,0.4)', padding: '4px 10px' }}
+              title="Удалить линию — теги снимутся со всех пунктов">
+              Удалить линию
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* правая часть — матрица присутствия */}
+      <div className="flex-1 min-w-0 rounded-xl overflow-x-auto" style={{ background: cardBg, border: `1px solid ${border}`, padding: '14px 16px' }}>
+        {lines.length === 0 ? (
+          <p className="text-[12px]" style={{ color: textSecondary }}>Создай первую линию слева — здесь появится карта присутствия.</p>
+        ) : isSerial ? (
+          <div className="flex flex-col gap-1">
+            <div className="flex items-center gap-1 text-[10px] font-bold" style={{ color: textSecondary }}>
+              <span style={{ width: 140 }} />
+              {episodes.map((e) => <span key={e.n} className="w-9 text-center shrink-0" title={e.title ? `Серия ${e.n} — ${e.title}` : `Серия ${e.n}`}>С{e.n}</span>)}
+            </div>
+            {lines.map((l) => (
+              <div key={l.id} className="flex items-center gap-1">
+                <span className="text-[11px] font-semibold truncate shrink-0 flex items-center gap-1.5" style={{ width: 140, color: l.color }}>
+                  <span className="w-2 h-2 rounded-full shrink-0" style={{ background: l.color }} />{l.name}
+                </span>
+                {episodes.map((e) => {
+                  const cnt = lineCountInPlan(e.items, l.id)
+                  return (
+                    <button key={e.n} onClick={() => onOpenEpisode(e.n, l.id)}
+                      className={`w-9 h-7 rounded-md text-[10px] font-bold shrink-0 transition-all ${hovCls}`}
+                      style={{
+                        background: cnt ? `${l.color}2e` : 'rgba(239,68,68,0.12)',
+                        color: cnt ? l.color : '#ef4444',
+                        border: `1px solid ${cnt ? l.color + '55' : 'rgba(239,68,68,0.35)'}`,
+                      }}
+                      title={cnt ? `Серия ${e.n}: ${cnt} сцен линии — открыть с фильтром` : `Серия ${e.n}: линии нет — дыра!`}>
+                      {cnt || '·'}
+                    </button>
+                  )
+                })}
+              </div>
+            ))}
+            <p className="text-[10px]" style={{ color: textSecondary, marginTop: 6 }}>
+              Ячейка — число пунктов линии в серии. Красное «·» — линия отсутствует. Клик — серия с фильтром линии.
+            </p>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-1">
+            {lines.map((l) => {
+              const pres = filmPresence(l.id)
+              const gaps = gapRuns(pres, LINE_GAP_THRESHOLD)
+              return (
+                <div key={l.id} className="flex items-center gap-1">
+                  <span className="text-[11px] font-semibold truncate shrink-0 flex items-center gap-1.5" style={{ width: 140, color: l.color }}>
+                    <span className="w-2 h-2 rounded-full shrink-0" style={{ background: l.color }} />{l.name}
+                  </span>
+                  {pres.map((ok, i) => (
+                    <button key={i} onClick={() => onOpenPlan(l.id)}
+                      className={`w-5 h-5 rounded shrink-0 transition-all ${hovCls}`}
+                      style={{
+                        background: ok ? l.color : gaps.has(i) ? 'rgba(239,68,68,0.35)' : 'transparent',
+                        border: `1px solid ${ok ? l.color : gaps.has(i) ? '#ef4444' : border}`,
+                      }}
+                      title={ok ? `Сцена ${i + 1} — линия присутствует` : gaps.has(i) ? `Сцена ${i + 1} — провисание (${LINE_GAP_THRESHOLD}+ подряд)` : `Сцена ${i + 1}`} />
+                  ))}
+                  {pres.length === 0 && <span className="text-[10px]" style={{ color: textSecondary }}>план пуст</span>}
+                </div>
+              )
+            })}
+            <p className="text-[10px]" style={{ color: textSecondary, marginTop: 6 }}>
+              Клетка = сцена плана. Заливка — линия присутствует. Красное — провисание {LINE_GAP_THRESHOLD}+ сцен подряд. Клик — план с фильтром линии.
+            </p>
+          </div>
+        )}
       </div>
     </div>
   )
