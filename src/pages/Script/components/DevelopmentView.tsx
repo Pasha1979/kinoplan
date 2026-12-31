@@ -533,7 +533,7 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
     <div className="flex-1 flex overflow-hidden" style={{ background: isDark ? '#0f0f20' : '#f5f5f5' }}>
       {/* ── Основной контент ── */}
       <div className="flex-1 overflow-y-auto p-6">
-        <div className={tab === 'episodes' || (tab === 'plan' && isSerial) ? 'space-y-5' : 'max-w-5xl mx-auto space-y-5'}>
+        <div className={tab === 'episodes' || tab === 'lines' || (tab === 'plan' && isSerial) ? 'space-y-5' : 'max-w-5xl mx-auto space-y-5'}>
           <h2 className="text-lg font-bold" style={{ color: textPrimary }}>Разработка</h2>
 
           {/* Закладки — язычки картотеки, активная срастается с панелью */}
