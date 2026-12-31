@@ -34,18 +34,11 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* Сброс margin/padding делает Tailwind-preflight (@layer base) — он внутри
+   слоёв, поэтому px/py/mx-утилиты его переопределяют. Ручной *-сброс был вне
+   слоёв и глушил ВСЕ margin/padding-утилиты во всём приложении (B-5). */
 * {
   box-sizing: border-box;
-  margin: 0;
-  padding: 0;
-}
-
-/* ТОЛЬКО для HomePage: восстанавливаем работу margin/padding утилит Tailwind.
-   Глобальный *{margin:0;padding:0} выше побеждает @layer-утилиты (Tailwind v4),
-   revert-layer откатывает к слою утилит — остальные страницы не затрагиваются. */
-.home-root * {
-  margin: revert-layer;
-  padding: revert-layer;
 }
 
 html, body, #root {

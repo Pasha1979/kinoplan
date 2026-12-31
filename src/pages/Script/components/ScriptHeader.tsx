@@ -104,10 +104,10 @@ function ScriptHeader({
         <span style={{ color: isDark ? 'rgba(255,255,255,0.12)' : '#e5e7eb' }}>|</span>
 
         {/* Информация о выбранной сцене */}
-        <div>
+        <div className="min-w-0">
           {selectedScene ? (
             <>
-              <p className="text-sm font-bold" style={{ color: textPrimary }}>
+              <p className="text-sm font-bold whitespace-nowrap truncate min-w-0" style={{ color: textPrimary }}>
                 Сц. {selectedScene.number} · {selectedScene.type}. {selectedScene.location} — {selectedScene.time}
               </p>
               <div className="flex items-center gap-3 mt-0.5">
@@ -131,7 +131,7 @@ function ScriptHeader({
               </div>
             </>
           ) : (
-            <p className="text-sm font-bold" style={{ color: textPrimary }}>
+            <p className="text-sm font-bold whitespace-nowrap truncate min-w-0" style={{ color: textPrimary }}>
               {currentScript?.title || 'Сценарий'}
             </p>
           )}
