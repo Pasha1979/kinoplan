@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { persist, createJSONStorage } from 'zustand/middleware'
 import { pouchStorage, saveScriptContent, loadScriptContent, removeScriptContent } from '../services/storageService'
+import { refreshSceneCastFromHtml } from '../utils/sceneCastSync'
 import type {
   ScriptFormat,
   TimingSystem,
@@ -379,9 +380,13 @@ export const useScriptStore = create<ScriptStore>()(
           const { [scriptId]: _cleared, ...restErrors } = state.contentErrors
           return {
             contentErrors: restErrors,
-            scripts: state.scripts.map((x) =>
-              x.id === scriptId ? { ...x, content: html ?? '' } : x
-            ),
+            scripts: state.scripts.map((x) => {
+              if (x.id !== scriptId) return x
+              // B-4: составы сцен из контента — иначе для серий, не открывавшихся
+              // в редакторе, cast/dialogCharacters остаются пустыми
+              const healed = refreshSceneCastFromHtml(html ?? '', x.scenes ?? [])
+              return { ...x, content: html ?? '', ...(healed ? { scenes: healed } : {}) }
+            }),
           }
         })
       },

@@ -70,6 +70,9 @@ interface DevelopmentViewProps {
   onPushPlanScene?: (episode: number | null, itemId: string) => void
   onUpdatePlanScene?: (episode: number | null, itemId: string) => void
   onLinkPlanScene?: (episode: number | null, itemId: string, sceneId: string | null) => void
+  /** B-1: внешний фокус — открыть закладку «Поэпизодник» на нужной серии
+   *  (кнопка «Открыть в Разработке» в план-доке редактора); seq — триггер эффекта */
+  devFocus?: { episode: number | null; seq: number } | null
   /** T-355/P1: ручная синхронизация порядка сцен сценария с планом */
   onPlanOrderSync?: (episode: number | null) => void
 }
@@ -107,7 +110,7 @@ function DevSubTab({ active, onClick, icon, label, color, panelBg, border }: {
   )
 }
 
-function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development, onDevelopmentChange, onSceneClick, contentsByEpisode = {}, scriptFormat = 'russian', onSaveSceneHtml, onMergeCharacters, onMergeLocations, onRenameCharacter, onRenameLocation, onDeleteCharacter, onDeleteLocation, onPushPlanScene, onUpdatePlanScene, onLinkPlanScene, onPlanOrderSync }: DevelopmentViewProps) {
+function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development, onDevelopmentChange, onSceneClick, contentsByEpisode = {}, scriptFormat = 'russian', onSaveSceneHtml, onMergeCharacters, onMergeLocations, onRenameCharacter, onRenameLocation, onDeleteCharacter, onDeleteLocation, onPushPlanScene, onUpdatePlanScene, onLinkPlanScene, onPlanOrderSync, devFocus }: DevelopmentViewProps) {
   const [tab, setTab] = useState<'chars' | 'locs' | 'synopsis' | 'episodes' | 'plan'>('chars')
   const [editChar, setEditChar] = useState<DevCharacter | 'new' | null>(null)
   const [selectedEpisode, setSelectedEpisode] = useState<number | null>(null)
@@ -193,8 +196,13 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
   }, [scenes])
   const durOf = (ids: string[]) => ids.reduce((a, id) => a + (sceneDur.get(id) ?? 0), 0)
 
-  const charSceneIds = (c: DevCharacter) => c.sceneIds ?? charNamesInText.get(norm(c.name)) ?? []
-  const locSceneIds = (l: DevLocation) => l.sceneIds ?? locNamesInText.get(norm(l.name)) ?? []
+  const liveSceneIds = useMemo(() => new Set(scenes.map((s) => s.id)), [scenes])
+  // B-4: живая карта по тексту — источник истины; stored sceneIds — фолбэк,
+  // фильтруем по существующим сценам (могли устареть/указывать на удалённые)
+  const charSceneIds = (c: DevCharacter) =>
+    charNamesInText.get(norm(c.name)) ?? (c.sceneIds ?? []).filter((id) => liveSceneIds.has(id))
+  const locSceneIds = (l: DevLocation) =>
+    locNamesInText.get(norm(l.name)) ?? (l.sceneIds ?? []).filter((id) => liveSceneIds.has(id))
   const charSceneCount = (c: DevCharacter) => charSceneIds(c).length
   const locSceneCount = (l: DevLocation) => locSceneIds(l).length
 
@@ -447,6 +455,16 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
 
   // T-350: выбор вкладки — единый обработчик для DevSubTab
   const selectTab = (k: typeof tab) => { setTab(k); setFolderFilter('all'); setMergeSource(null); setMergeConfirm(null) }
+
+  // B-1: внешний фокус — «Открыть в Разработке» из план-дока редактора.
+  // Render-phase корректировка (идиома React вместо эффекта): при новом seq
+  // переключаем закладку на Поэпизодник и выбираем серию
+  const [appliedFocusSeq, setAppliedFocusSeq] = useState(0)
+  if (devFocus && devFocus.seq !== appliedFocusSeq) {
+    setAppliedFocusSeq(devFocus.seq)
+    setTab('plan'); setFolderFilter('all'); setMergeSource(null); setMergeConfirm(null)
+    if (isSerial && devFocus.episode != null) setSelectedEpisode(devFocus.episode)
+  }
 
   const isContentTab = tab === 'chars' || tab === 'locs'
   const panelBg = isDark ? 'rgba(255,255,255,0.03)' : '#ffffff'

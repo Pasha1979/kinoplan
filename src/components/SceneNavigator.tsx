@@ -422,7 +422,13 @@ function SceneCard({
               className="flex items-center gap-1 px-1 py-0.5 rounded ml-auto shrink-0 transition-all kp-hover-icon"
               style={{ color: ds ? ds.color : textSecondary }}
               title={ds ? `Статус: ${ds.label}` : 'Выбрать редакционный статус'}
-              onClick={(e) => { e.stopPropagation(); setStMenu({ x: e.clientX, y: e.clientY }) }}
+              onClick={(e) => {
+                e.stopPropagation()
+                // B-3: синтетический клик (клавиатура/programmatic) даёт 0,0 —
+                // тогда меню открываем у самой кнопки, а не в углу экрана
+                const r = e.currentTarget.getBoundingClientRect()
+                setStMenu({ x: e.clientX || r.left, y: e.clientY || r.bottom })
+              }}
               onPointerDown={(e) => e.stopPropagation()}
             >
               <span className="w-2 h-2 rounded-full shrink-0"

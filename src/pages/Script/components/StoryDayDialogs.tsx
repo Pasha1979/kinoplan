@@ -135,7 +135,7 @@ export function RenumberDialog({
               <span className="w-16 shrink-0 font-semibold" style={{
                 color: isSpecial ? '#a78bfa' : willChange ? '#34d399' : textSecondary,
               }}>
-                {isSpecial ? r.from : r.missing ? `Д${r.to}?` : r.to != null ? `День ${r.to}` : '—'}
+                {isSpecial ? r.from : r.missing ? (r.to != null ? `Д${r.to}?` : '—') : r.to != null ? `День ${r.to}` : '—'}
               </span>
             </div>
           )

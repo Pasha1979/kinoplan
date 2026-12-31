@@ -209,6 +209,8 @@ export default function ScriptPage() {
   // T-354: правая панель «План серии/фильма» в редакторе (свёрнута по умолчанию)
   const [planDockOpen, setPlanDockOpen] = useState(false)
   const [planDockExpanded, setPlanDockExpanded] = useState<string | null>(null)
+  // B-1: «Открыть в Разработке» → Поэпизодник конкретной серии (seq — триггер эффекта)
+  const [devFocus, setDevFocus] = useState<{ episode: number | null; seq: number } | null>(null)
   // T-314: серийность из типа проекта для операций со сценами в навигаторе
   const sceneOpsCtxNav = { isSerial: project?.type === 'serial', episode: currentScript?.episodeNumber ?? currentSeries }
   // I-150: ввод имени закладки
@@ -1621,6 +1623,7 @@ export default function ScriptPage() {
             onUpdatePlanScene={handleUpdatePlanScene}
             onLinkPlanScene={handleLinkPlanScene}
             onPlanOrderSync={handleApplyPlanOrder}
+            devFocus={devFocus}
           />
         ) : activeTab === 'breakdown' ? (
           <ScriptBreakdown
@@ -2100,7 +2103,11 @@ export default function ScriptPage() {
                       })}
                     </div>
                     <button
-                      onClick={() => { setPlanDockOpen(false); setActiveTab('development') }}
+                      onClick={() => {
+                        setPlanDockOpen(false)
+                        setActiveTab('development')
+                        setDevFocus({ episode: planDock?.epNum ?? null, seq: Date.now() })
+                      }}
                       className="shrink-0 px-3 py-2 text-[11px] font-semibold text-center hover:brightness-110 transition-all"
                       style={{ color: '#fb923c', borderTop: `1px solid ${isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)'}` }}
                     >
