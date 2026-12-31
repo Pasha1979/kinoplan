@@ -1105,6 +1105,7 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
                       items={items}
                       scenes={scenes.filter((s) => s._episode === n)}
                       targetMinutes={targetMinutes}
+                      isDark={isDark}
                       border={border}
                       textSecondary={textSecondary} />
                     <p className="text-xs mb-3" style={{ color: textSecondary }}>
@@ -1195,6 +1196,7 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
                 items={dev.scenePlan ?? []}
                 scenes={scenes}
                 targetMinutes={targetMinutes}
+                isDark={isDark}
                 border={border}
                 textSecondary={textSecondary} />
               <PlanSceneList
@@ -2430,10 +2432,11 @@ function planNameHit(tokens: string[], name: string): boolean {
  *    SECONDS_PER_BEAT (пустой пункт считаем за 1 бит-эквивалент).
  * Цель — project.episodeDuration (сериал) / totalDuration (фильм);
  * переполнение цели — оранжевая зона + «+N:NN сверх». */
-const PlanTimingBar = memo(function PlanTimingBar({ items, scenes, targetMinutes, border, textSecondary }: {
+const PlanTimingBar = memo(function PlanTimingBar({ items, scenes, targetMinutes, isDark, border, textSecondary }: {
   items: DevPlannedScene[]
   scenes: Array<Scene & { _episode?: number }>
   targetMinutes?: number
+  isDark: boolean
   border: string
   textSecondary: string
 }) {
@@ -2485,17 +2488,20 @@ const PlanTimingBar = memo(function PlanTimingBar({ items, scenes, targetMinutes
             title={`Переполнение цели: +${formatDuration(over)}`} />
         )}
       </div>
-      <div className="flex items-center gap-2 text-[11px] flex-wrap" style={{ color: textSecondary, paddingTop: 5 }}>
-        <span><b style={{ color: '#34d399', fontWeight: 600 }}>Сценарий</b> {formatDuration(factSec)}</span>
-        <span style={{ opacity: 0.5 }}>·</span>
-        <span><b style={{ color: '#818cf8', fontWeight: 600 }}>в плане ≈</b> {formatDuration(estSec)}</span>
-        <span style={{ opacity: 0.5 }}>·</span>
-        <span>всего ≈ {formatDuration(total)}{targetSec > 0 ? ` из ${formatDuration(targetSec)}` : ''}</span>
+      <div className="flex items-center gap-2 text-[13px] flex-wrap" style={{ paddingTop: 6 }}>
+        <span style={{ color: textSecondary }}><b style={{ color: '#34d399', fontWeight: 700 }}>Сценарий</b> {formatDuration(factSec)}</span>
+        <span style={{ color: textSecondary, opacity: 0.6 }}>·</span>
+        <span style={{ color: textSecondary }}><b style={{ color: '#818cf8', fontWeight: 700 }}>в плане ≈</b> {formatDuration(estSec)}</span>
+        <span style={{ color: textSecondary, opacity: 0.6 }}>·</span>
+        <span style={{ color: isDark ? '#e2e8f0' : '#1f2937', fontWeight: 600 }}>всего ≈ {formatDuration(total)}{targetSec > 0 ? ` из ${formatDuration(targetSec)}` : ''}</span>
         {over > 0 && targetSec > 0 && (
-          <span className="font-semibold" style={{ color: '#fb923c' }}>+{formatDuration(over)} сверх цели</span>
+          <span className="font-bold rounded-full"
+            style={{ color: '#fb923c', background: 'rgba(249,115,22,0.14)', border: '1px solid rgba(249,115,22,0.4)', padding: '1px 8px' }}>
+            +{formatDuration(over)} сверх цели
+          </span>
         )}
         {!targetSec && (
-          <span style={{ opacity: 0.55 }}>· цель не задана (в карточке проекта)</span>
+          <span style={{ color: textSecondary, opacity: 0.7 }}>· цель не задана (в карточке проекта)</span>
         )}
       </div>
     </div>
