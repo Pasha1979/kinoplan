@@ -1087,10 +1087,10 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
                         )}
                         {sc.length} сцен · {inScript} в сценарии · {beatsN} битов
                         <button onClick={() => selectTab('episodes')}
-                          className="text-[12px] font-semibold px-3 py-1.5 rounded-lg kp-hover"
-                          style={{ background: 'transparent', color: textSecondary, border: `1px dashed ${border}` }}
+                          className="text-[12px] font-semibold rounded-lg flex items-center gap-1.5 kp-hover"
+                          style={{ background: fieldBg, color: textPrimary, border: `1px solid ${border}`, padding: '6px 12px' }}
                           title="Задел серии: логлайн, синопсис, герой·цель·арка">
-                          ← Задел
+                          ← Задел серии
                         </button>
                         {hasDraft && (
                           <button onClick={() => saveEpisodeMerged(n)}
