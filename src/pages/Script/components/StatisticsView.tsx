@@ -7,6 +7,7 @@ import {
 } from 'lucide-react'
 import { useScriptStats, type ScriptStatsAlert, type SceneTimingStat } from '../../../hooks/useScriptStats'
 import { useScriptStore } from '../../../store/scriptStore'
+import { sceneCastNames } from '../../../utils/sceneCastSync'
 import type { Scene } from '../../../types/scene'
 
 interface StatisticsViewProps {
@@ -517,7 +518,7 @@ function StatisticsView({ isDark, scenes, blocks, precisePages, onSceneClick, is
       if (!loc) return
       const sub = (sc.sublocation || '').trim()
       const keys = sub ? [loc, `${loc}.${sub}`] : [loc]
-      ;(sc.cast || []).forEach((c) => {
+      sceneCastNames(sc).forEach((c) => {
         const k = c.toUpperCase().trim()
         if (!k) return
         keys.forEach((key) => {
@@ -538,7 +539,7 @@ function StatisticsView({ isDark, scenes, blocks, precisePages, onSceneClick, is
       if (!loc) return
       const sub = (sc.sublocation || '').trim()
       const key = sub ? `${loc}.${sub}` : loc
-      ;(sc.cast || []).forEach((c) => {
+      sceneCastNames(sc).forEach((c) => {
         const k = c.toUpperCase().trim()
         if (!k) return
         if (!map.has(k)) map.set(k, new Map())
@@ -931,7 +932,7 @@ function StatisticsView({ isDark, scenes, blocks, precisePages, onSceneClick, is
                     {ch.name}
                   </div>
                   {filteredScenes.map((sc) => {
-                    const inScene = (sc.cast || []).some((c) => normCastName(c) === ch.name)
+                    const inScene = sceneCastNames(sc).some((c) => normCastName(c) === ch.name)
                     const speaks = inScene && (sc.dialogCharacters || []).some((c) => normCastName(c) === ch.name)
                     return (
                       <div

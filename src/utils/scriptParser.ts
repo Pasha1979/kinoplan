@@ -258,28 +258,32 @@ export function parseScript(blocks: Block[]): ParsedScene[] {
       }
     }
     
-    // Персонаж
-    if (block.type === 'character' && currentScene) {
-      const character = parseCharacter(block.content)
-      if (character) {
+    // Персонаж (говорящий) и блок «Действующие» (присутствующие без реплик —
+    // имена через запятую/точку с запятой, как у экстрактора сцен)
+    if ((block.type === 'character' || block.type === 'cast') && currentScene) {
+      const sc = currentScene
+      const names = block.type === 'cast'
+        ? block.content.split(/[,;]+/).map((s) => parseCharacter(s)).filter((n): n is string => !!n)
+        : [parseCharacter(block.content)].filter((n): n is string => !!n)
+      names.forEach((character) => {
         const charKey = `cast_${character}`
         if (!elementsMap.has(charKey)) {
           const charElement: ParsedElement = {
             id: charKey,
             category: 'cast',
             name: character,
-            sceneIds: [currentScene.id],
-            occurrences: [{ sceneId: currentScene.id, blockId: block.id, context: block.content }]
+            sceneIds: [sc.id],
+            occurrences: [{ sceneId: sc.id, blockId: block.id, context: block.content }]
           }
           elementsMap.set(charKey, charElement)
         } else {
           const existing = elementsMap.get(charKey)!
-          if (!existing.sceneIds.includes(currentScene.id)) {
-            existing.sceneIds.push(currentScene.id)
+          if (!existing.sceneIds.includes(sc.id)) {
+            existing.sceneIds.push(sc.id)
           }
-          existing.occurrences.push({ sceneId: currentScene.id, blockId: block.id, context: block.content })
+          existing.occurrences.push({ sceneId: sc.id, blockId: block.id, context: block.content })
         }
-      }
+      })
     }
     
     // Action — ищем реквизит

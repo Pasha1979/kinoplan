@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import type { Scene } from '../types/scene'
+import { sceneCastNames } from '../utils/sceneCastSync'
 
 export interface ScriptStatsAlert {
   id: string
@@ -232,7 +233,7 @@ export function useScriptStats(
     scenes.forEach((sc) => {
       const dur = sc.manualDuration ?? sc.duration ?? 0
       const seen = new Set<string>()
-      ;(sc.cast || []).forEach((name) => {
+      sceneCastNames(sc).forEach((name) => {
         const key = normName(name)
         if (!key || seen.has(key)) return
         seen.add(key)
@@ -400,7 +401,7 @@ export function useScriptStats(
       const sceneIndices = scenes
         // T-298: та же normName, что и при построении charMap —
         // «ИВАН (З/К)» в cast = «ИВАН»
-        .map((sc, i) => ((sc.cast || []).some((c) => normName(c) === ch.name) ? i : -1))
+        .map((sc, i) => (sceneCastNames(sc).some((c) => normName(c) === ch.name) ? i : -1))
         .filter((i) => i >= 0)
       for (let i = 1; i < sceneIndices.length; i++) {
         const gap = sceneIndices[i] - sceneIndices[i - 1] - 1

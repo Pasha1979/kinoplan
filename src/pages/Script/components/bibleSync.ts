@@ -6,6 +6,7 @@
  * и сливается вручную через «Объединить с…».
  */
 import { norm } from './charMerge'
+import { sceneCastNames } from '../../../utils/sceneCastSync'
 import type { DevCharacter, DevLocation, ProjectDevelopment } from '../../../types/development'
 import type { Scene } from '../../../types/scene'
 
@@ -21,7 +22,7 @@ const sameIds = (a?: string[], b?: string[]) =>
 
 export function syncBibleWithScenes(
   dev: ProjectDevelopment | undefined,
-  scenes: Pick<Scene, 'id' | 'location' | 'sublocation' | 'cast' | 'dialogCharacters'>[],
+  scenes: Pick<Scene, 'id' | 'location' | 'sublocation' | 'cast' | 'dialogCharacters' | 'breakdownElements'>[],
 ): BibleSyncResult {
   const locNames = new Map<string, string[]>()
   const charNames = new Map<string, string[]>()
@@ -38,7 +39,8 @@ export function syncBibleWithScenes(
       push(locNames, loc, sc.id) // родитель — все сцены включая подлокации
       if (sub) push(locNames, `${loc}.${sub}`, sc.id) // полный путь — только свои
     }
-    ;[...(sc.cast || []), ...(sc.dialogCharacters || [])].forEach((n) => {
+    // B-4: присутствие = состав/реплики + теги Разбивки — единое определение
+    sceneCastNames(sc).forEach((n) => {
       const k = norm(n)
       if (k) push(charNames, k, sc.id)
     })

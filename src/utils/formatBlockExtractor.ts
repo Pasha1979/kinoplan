@@ -59,17 +59,21 @@ export function extractBlocksFromHtml(html: string): FormatBlock[] {
 
   // Fallback для Node-окружений (тесты без jsdom)
   const blocks: FormatBlock[] = []
-  const regex = /<[^>]+data-type="([^"]+)"[^>]*>([^<]*)<\/[^>]+>/g
+  const regex = /<([^>]+data-type="[^"]+"[^>]*)>([^<]*)<\/[^>]+>/g
+  const attrOf = (attrs: string, name: string) =>
+    attrs.match(new RegExp(`${name}="([^"]*)"`))?.[1]
   let match
   let index = 0
   while ((match = regex.exec(html)) !== null) {
-    const dataType = match[1]
+    const dataType = attrOf(match[1], 'data-type') || ''
+    const sceneId = attrOf(match[1], 'data-scene-id')
     const content = match[2]
     const type = TYPE_MAP[dataType] || dataType
     blocks.push({
-      id: `${type}-${index}`,
+      id: sceneId ? `${type}-${sceneId}` : `${type}-${index}`,
       type,
       content,
+      sceneId: sceneId ?? undefined,
     })
     index++
   }

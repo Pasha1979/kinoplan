@@ -173,6 +173,20 @@ describe('scriptParser', () => {
       expect(dom.sceneIds).toEqual(['u1'])
     })
 
+    it('блок «Действующие» (cast) тоже даёт элементы cast — присутствие без реплик', () => {
+      const withCast = [
+        { id: 'h1', type: 'scene_header', content: '1. ИНТ. КАФЕ — ДЕНЬ', sceneId: 'u1' },
+        { id: 'cs1', type: 'cast', content: 'ИВАН, ПЁТР' },
+        { id: 'a1', type: 'action', content: 'Борис звонит Диме.' },
+      ]
+      const elements = getUniqueElements(parseScript(withCast))
+      const names = elements.filter((e) => e.category === 'cast').map((e) => e.name)
+      expect(names).toEqual(expect.arrayContaining(['ИВАН', 'ПЁТР']))
+      // упоминание в action НЕ считается присутствием — Борис/Дима не попадают
+      expect(names).not.toContain('БОРИС')
+      expect(names).not.toContain('ДИМА')
+    })
+
     it('без sceneId — fallback на id блока (легаси)', () => {
       const legacy = [{ id: 'h1', type: 'scene_header', content: '3. ИНТ. САД — ДЕНЬ' }]
       expect(parseScript(legacy)[0].id).toBe('h1')

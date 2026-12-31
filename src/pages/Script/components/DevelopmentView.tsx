@@ -13,6 +13,7 @@ import { orderedSceneIds, sceneActionTexts } from './planPush'
 import { SceneTextEditor } from './SceneDetailModal'
 import { findCharDuplicates, norm, type DupPair } from './charMerge'
 import { mergeImportedNames } from './devImport'
+import { sceneCastNames } from '../../../utils/sceneCastSync'
 import { findLocDuplicates, type LocDupPair } from './locMerge'
 import { countDialogues } from './devDelete'
 import { remapPlanTags } from './planTags'
@@ -156,11 +157,13 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
   const fieldBg = isDark ? 'rgba(255,255,255,0.05)' : '#f5f5f5'
 
   /* ── Карты из текста: имя → сцены (ключи — norm(), как в charMerge/авто-синке) ── */
+  // B-4: присутствие = состав/реплики (cast+dialogCharacters) ИЛИ ручной тег
+  // в Разбивке (breakdownElements категории cast/locations). Упоминание в
+  // тексте действия сознательно НЕ считается («Борис звонит Диме» — Димы нет)
   const charNamesInText = useMemo(() => {
     const map = new Map<string, string[]>()
     scenes.forEach((sc) => {
-      const names = [...(sc.cast || []), ...(sc.dialogCharacters || [])]
-      names.forEach((n) => {
+      sceneCastNames(sc).forEach((n) => {
         const key = norm(n)
         if (!key) return
         const cur = map.get(key) ?? []
@@ -181,9 +184,13 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
     scenes.forEach((sc) => {
       const loc = norm(sc.location || '')
       const sub = norm(sc.sublocation || '')
-      if (!loc) return
-      add(loc, sc.id) // родитель — все сцены с подлокациями
-      if (sub) add(`${loc}.${sub}`, sc.id) // полный путь — только свои
+      if (loc) {
+        add(loc, sc.id) // родитель — все сцены с подлокациями
+        if (sub) add(`${loc}.${sub}`, sc.id) // полный путь — только свои
+      }
+      ;(sc.breakdownElements || [])
+        .filter((e) => e.category === 'locations')
+        .forEach((e) => { const n = norm(e.name); if (n) add(n, sc.id) })
     })
     return map
   }, [scenes])

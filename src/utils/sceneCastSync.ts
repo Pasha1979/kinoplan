@@ -24,6 +24,23 @@ interface CastInfo {
 }
 
 /**
+ * Все имена «присутствующих в сцене»: состав+говорящие (cast/dialogCharacters)
+ * плюс ручные теги Разбивки категории cast. Единое определение присутствия —
+ * используй везде, где нужен «кто в сцене» (Разработка, Статистика).
+ * Упоминание в тексте действия сознательно НЕ входит («Борис звонит Диме» —
+ * Димы в сцене нет): присутствие = пометка или реплика.
+ */
+export function sceneCastNames(sc: Pick<Scene, 'cast' | 'dialogCharacters' | 'breakdownElements'>): string[] {
+  const names = [...(sc.cast || []), ...(sc.dialogCharacters || [])]
+  ;(sc.breakdownElements || [])
+    .filter((e) => e.category === 'cast')
+    .forEach((e) => {
+      if (!names.some((n) => n.toUpperCase() === e.name.toUpperCase())) names.push(e.name)
+    })
+  return names
+}
+
+/**
  * Составы сцен из HTML контента серии. Возвращает новый массив сцен,
  * если хоть один состав отличался от хранимого, иначе null (нет записей).
  * Сцены, которых нет в контенте, не трогает.
