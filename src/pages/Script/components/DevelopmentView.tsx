@@ -3149,8 +3149,8 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
               {isScene && ((p.beats?.length ?? 0) > 0 || p.text.trim()) && (
                 <div className="space-y-1.5 pl-3" style={{ borderLeft: `2px solid ${border}` }}>
                   {(p.beats ?? []).map((b, bi) => (
-                    <div key={bi} className="flex items-center gap-2">
-                      <span className="text-[11px] w-9 shrink-0" style={{ color: textSecondary }}>бит {bi + 1}</span>
+                    <div key={bi} className="flex items-center gap-1.5">
+                      <span className="text-[10px] w-8 shrink-0" style={{ color: textSecondary }}>бит {bi + 1}</span>
                       <input
                         value={b}
                         data-plan-beat={`${p.id}-${bi}`}
@@ -3177,17 +3177,17 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
                           }
                         }}
                         placeholder="что происходит/раскрывается в бите…"
-                        className="flex-1 rounded-md px-2.5 py-1.5 text-[13px] outline-none"
+                        className="flex-1 rounded-md px-2.5 py-1 text-[12px] outline-none"
                         style={{ background: 'transparent', border: `1px dashed ${border}`, color: textSecondary }} />
                       <button onClick={() => upd(p.id, { beats: (p.beats ?? []).filter((_, xi) => xi !== bi) })}
-                        className="p-1 rounded kp-hover-icon" style={{ color: textSecondary }} title="Убрать бит">
-                        <X size={13} />
+                        className="p-0.5 rounded kp-hover-icon" style={{ color: textSecondary }} title="Убрать бит">
+                        <X size={11} />
                       </button>
                     </div>
                   ))}
                   <button
                     onClick={() => { upd(p.id, { beats: [...(p.beats ?? []), ''] }); focusEl(`[data-plan-beat="${p.id}-${(p.beats ?? []).length}"]`) }}
-                    className="text-[11px] font-semibold px-2.5 py-1 rounded-full kp-hover"
+                    className="text-[10px] font-semibold px-2 py-0.5 rounded-full kp-hover"
                     style={{ color: textSecondary, border: `1px dashed ${border}` }}
                     title="Добавить бит — микрошаг внутри сцены (Tab в тексте сцены)">
                     + бит

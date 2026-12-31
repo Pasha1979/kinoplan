@@ -20,7 +20,7 @@ export const TABS: { id: ScriptTab; label: string; icon: typeof FileText }[] = [
 
 export default function ScriptTabs({ isDark, border, activeTab, onTabChange }: ScriptTabsProps) {
   return (
-    <div className="shrink-0 px-6 py-3 border-b overflow-x-auto" data-tour="tabs-bar"
+    <div className="shrink-0 px-6 py-3 border-b" data-tour="tabs-bar"
       style={{ background: isDark ? 'rgba(15,15,26,0.8)' : 'rgba(248,250,252,0.9)', borderColor: border }}>
       <div className="flex items-center gap-1 p-1 rounded-xl"
         style={{
@@ -37,7 +37,7 @@ export default function ScriptTabs({ isDark, border, activeTab, onTabChange }: S
               key={tab.id}
               data-tour={`tab-${tab.id}`}
               onClick={() => onTabChange(tab.id)}
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all duration-200 relative hover:brightness-110 whitespace-nowrap shrink-0"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all duration-200 relative hover:brightness-110"
               style={{
                 background: isActive
                   ? (isDark ? 'rgba(99,102,241,0.9)' : 'rgba(99,102,241,0.95)')
