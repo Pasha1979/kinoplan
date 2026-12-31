@@ -342,7 +342,10 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
   const storylines = dev.storylines ?? []
   const [lineFilter, setLineFilter] = useState<Set<string>>(new Set())
   const addStoryline = (name: string): DevStoryline => {
-    const line: DevStoryline = { id: uid(), name: name.trim(), color: nextLineColor(storylines.length) }
+    // первый свободный цвет палитры — иначе после удаления линии новый цвет может совпасть с существующим
+    const used = new Set(storylines.map((l) => l.color))
+    const color = LINE_COLORS.find((c) => !used.has(c)) ?? nextLineColor(storylines.length)
+    const line: DevStoryline = { id: uid(), name: name.trim(), color }
     setDev((cur) => ({ storylines: [...(cur.storylines ?? []), line] }))
     return line
   }
@@ -1219,6 +1222,11 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
                                 <span className="w-5 text-right shrink-0 text-[10px]" style={{ color: textSecondary }}>{i + 1}</span>
                                 <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: kind === 'scene' ? (p.sceneId ? '#34d399' : '#9ca3af') : km.c }} />
                                 {kind !== 'scene' && <span className="text-[9px] font-bold uppercase shrink-0" style={{ color: km.c }}>{km.l}</span>}
+                                {/* T-361: точки линий — мини-стек цветов */}
+                                {itemLines(p).slice(0, 4).map((lid) => {
+                                  const l = storylines.find((x) => x.id === lid)
+                                  return l ? <span key={lid} className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: l.color }} title={l.name} /> : null
+                                })}
                                 <span className="truncate">{p.text || '…'}</span>
                                 {(p.beats?.length ?? 0) > 0 && (
                                   <span className="text-[9px] shrink-0" style={{ color: textSecondary }}>{p.beats!.length} битов</span>
@@ -2618,7 +2626,7 @@ function LineTagPicker({ lines, value, onChange, onCreateLine, isDark, textPrima
       {open && (
         <>
           <div className="fixed inset-0 z-[80]" onClick={() => setOpen(false)} />
-          <div className="absolute z-[85] mt-1 w-56 rounded-xl overflow-hidden"
+          <div className={`absolute z-[85] mt-1 w-56 rounded-xl overflow-hidden ${mini ? 'right-0' : 'left-0'}`}
             style={{
               background: isDark ? '#1b1b30' : '#fff',
               border: `1px solid ${isDark ? 'rgba(251,146,60,0.3)' : 'rgba(234,88,12,0.25)'}`,
@@ -3078,10 +3086,17 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
             )
           })}
           {(lineFilter?.size ?? 0) > 0 && (
-            <button onClick={() => onLineFilterChange?.(new Set())}
-              className="text-[10px] rounded-full kp-hover"
-              style={{ color: textSecondary, padding: '3px 8px' }}
-              title="Снять фильтр">× сброс</button>
+            <>
+              <button onClick={() => onLineFilterChange?.(new Set())}
+                className="text-[10px] rounded-full kp-hover"
+                style={{ color: textSecondary, padding: '3px 8px' }}
+                title="Снять фильтр">× сброс</button>
+              {!plan.some((p) => (p.kind ?? 'scene') === 'scene' && [...lineFilter].some((id) => itemHasLine(p, id))) && (
+                <span className="text-[10px] italic" style={{ color: textSecondary, opacity: 0.7 }}>
+                  — в этом плане сцен с этими линиями нет
+                </span>
+              )}
+            </>
           )}
         </div>
       )}
@@ -3218,7 +3233,7 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
                         }
                         resetBoardDrag()
                       }}
-                      className="rounded-lg flex flex-col gap-1.5 relative overflow-hidden"
+                      className="rounded-lg flex flex-col gap-1.5 relative"
                       style={{
                         background: isScene ? fieldBg : 'transparent',
                         border: `1px ${isScene ? 'solid' : 'dashed'} ${border}`,
@@ -3226,9 +3241,10 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
                         opacity: boardDrag?.type === 'card' && boardDrag.idx === idx ? 0.4 : dimmed(p) ? (isScene ? 0.3 : 0.5) : 1,
                         padding: '8px 10px',
                       }}>
-                      {/* T-361: полоска линий слева карточки — стек цветов */}
+                      {/* T-361: полоска линий слева карточки — стек цветов (радиус = углу карточки,
+                          overflow-hidden не ставим — обрежет поповер «+ линия») */}
                       {isScene && lineStripGradient(storylines, itemLines(p)) && (
-                        <div className="absolute top-0 bottom-0 left-0" style={{ width: 4, background: lineStripGradient(storylines, itemLines(p)) }} />
+                        <div className="absolute top-0 bottom-0 left-0" style={{ width: 4, borderRadius: '8px 0 0 8px', background: lineStripGradient(storylines, itemLines(p)) }} />
                       )}
                       {/* зона 1 — шапка: порядок, тип, статус, удаление */}
                       <div className="flex items-center gap-1.5">
