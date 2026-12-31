@@ -2775,20 +2775,22 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
       )}
       </div>
 
-      {/* T-359: доска — колонки по границам акт/секвенция; порядок карточек = порядок сцен.
-          Карточка: drag — реордер/перенос между колонками; заголовок: drag — колонка целиком. */}
+      {/* T-359: доска — секции по границам акт/секвенция во всю ширину; карточки — сеткой рядами.
+          Порядок карточек = порядок сцен. Карточка: drag — реордер/перенос между секциями;
+          заголовок: drag — секция целиком (вверх/вниз). */}
       {boardView && (
-        <div className="flex gap-3 overflow-x-auto pb-3 items-start -mx-1 px-1" style={{ minHeight: 140 }}>
+        <div className="flex flex-col gap-3" style={{ minHeight: 140 }}>
           {boardColumns.map((col, ci) => {
             if (!col.header && col.items.length === 0 && boardColumns.length > 1) return null
             const hkm = col.header ? PLAN_KIND_META[col.header.kind ?? 'scene'] : null
             const bodyOver = boardDrop?.kind === 'colbody' && boardDrop.colIdx === ci
             return (
               <div key={col.header?.id ?? '__start'}
-                className="flex flex-col gap-2 w-60 shrink-0 rounded-xl p-1.5"
+                className="flex flex-col gap-2 rounded-xl"
                 style={{
                   background: bodyOver ? 'rgba(129,140,248,0.07)' : 'transparent',
                   border: `1px dashed ${bodyOver ? '#818cf8' : 'transparent'}`,
+                  padding: 6,
                 }}
                 onDragOver={(e) => {
                   if (!boardDrag) return
@@ -2817,7 +2819,7 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
                         e.preventDefault(); e.stopPropagation()
                         if (boardDrag.type === 'col') {
                           const r = e.currentTarget.getBoundingClientRect()
-                          const pos = e.clientX < r.left + r.width / 2 ? 'before' : 'after'
+                          const pos = e.clientY < r.top + r.height / 2 ? 'before' : 'after'
                           if (boardDrop?.kind !== 'colside' || boardDrop.headerIdx !== hi || boardDrop.pos !== pos) setBoardDrop({ kind: 'colside', headerIdx: hi, pos })
                         } else if (boardDrop?.kind !== 'colbody' || boardDrop.colIdx !== ci) setBoardDrop({ kind: 'colbody', colIdx: ci })
                       }}
@@ -2826,17 +2828,18 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
                         if (!boardDrag) return
                         if (boardDrag.type === 'col') {
                           const r = e.currentTarget.getBoundingClientRect()
-                          moveBoardColumn(boardDrag.idx, hi, e.clientX < r.left + r.width / 2 ? 'before' : 'after')
+                          moveBoardColumn(boardDrag.idx, hi, e.clientY < r.top + r.height / 2 ? 'before' : 'after')
                         } else moveItem(boardDrag.idx, hi, 'after')
                         resetBoardDrag()
                       }}
-                      className="rounded-lg px-2 py-1.5 cursor-grab active:cursor-grabbing"
+                      className="rounded-lg cursor-grab active:cursor-grabbing"
                       style={{
                         background: `${hkm.c}1f`, border: `1px solid ${hkm.c}55`,
                         opacity: boardDrag?.type === 'col' && boardDrag.idx === hi ? 0.4 : 1,
-                        ...(side ? { boxShadow: `inset ${side === 'before' ? '' : '-'}3px 0 0 ${hkm.c}` } : {}),
+                        padding: '6px 10px',
+                        ...(side ? { boxShadow: `inset 0 ${side === 'before' ? 3 : -3}px 0 ${hkm.c}` } : {}),
                       }}
-                      title="Перетащить — колонка переезжает целиком со всеми карточками">
+                      title="Перетащить — секция переезжает целиком со всеми карточками (вверх/вниз)">
                       <div className="flex items-center gap-1.5">
                         <GripVertical size={11} style={{ color: hkm.c }} />
                         <span className="text-[9px] font-bold uppercase tracking-wide" style={{ color: hkm.c }}>{hkm.l}</span>
@@ -2856,7 +2859,11 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
                     </div>
                   )
                 })() : (
-                  <div className="px-2 py-1 rounded-lg"
+                  <div className="rounded-lg"
+                    style={{
+                      padding: '6px 10px',
+                      ...(boardDrop?.kind === 'colside' && boardDrop.headerIdx === -1 ? { boxShadow: 'inset 0 3px 0 #818cf8' } : {}),
+                    }}
                     onDragOver={(e) => {
                       if (!boardDrag) return
                       e.preventDefault(); e.stopPropagation()
@@ -2870,12 +2877,12 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
                       if (boardDrag.type === 'col') moveBoardColumn(boardDrag.idx, -1, 'before')
                       else dropCardIntoColumn(boardDrag.idx, col)
                       resetBoardDrag()
-                    }}
-                    style={boardDrop?.kind === 'colside' && boardDrop.headerIdx === -1 ? { boxShadow: 'inset 3px 0 0 #818cf8' } : {}}>
+                    }}>
                     <span className="text-[10px]" style={{ color: textSecondary }}>Без границ</span>
                   </div>
                 )}
-                {/* карточки колонки */}
+                {/* карточки секции — сеткой рядами, не одной колонкой вниз */}
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: 10, alignItems: 'start' }}>
                 {col.items.map(({ p, idx }) => {
                   const kind = p.kind ?? 'scene'
                   const isScene = kind === 'scene'
@@ -2887,7 +2894,7 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
                         if (!boardDrag || boardDrag.type !== 'card') return
                         e.preventDefault(); e.stopPropagation()
                         const r = e.currentTarget.getBoundingClientRect()
-                        const pos = e.clientY < r.top + r.height / 2 ? 'before' : 'after'
+                        const pos = e.clientX < r.left + r.width / 2 ? 'before' : 'after'
                         if (boardDrop?.kind !== 'card' || boardDrop.idx !== idx || boardDrop.pos !== pos) setBoardDrop({ kind: 'card', idx, pos })
                       }}
                       onDragLeave={(e) => { if (e.currentTarget === e.target && over) setBoardDrop(null) }}
@@ -2895,17 +2902,19 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
                         e.preventDefault(); e.stopPropagation()
                         if (boardDrag?.type === 'card' && boardDrag.idx !== idx) {
                           const r = e.currentTarget.getBoundingClientRect()
-                          moveItem(boardDrag.idx, idx, e.clientY < r.top + r.height / 2 ? 'before' : 'after')
+                          moveItem(boardDrag.idx, idx, e.clientX < r.left + r.width / 2 ? 'before' : 'after')
                         }
                         resetBoardDrag()
                       }}
-                      className="rounded-lg px-2 py-2 space-y-1.5"
+                      className="rounded-lg flex flex-col gap-1.5"
                       style={{
                         background: isScene ? fieldBg : 'transparent',
                         border: `1px ${isScene ? 'solid' : 'dashed'} ${border}`,
-                        boxShadow: over ? `inset 0 ${over === 'before' ? 2 : -2}px 0 #818cf8` : undefined,
+                        boxShadow: over ? `inset ${over === 'before' ? '' : '-'}3px 0 0 #818cf8` : undefined,
                         opacity: boardDrag?.type === 'card' && boardDrag.idx === idx ? 0.4 : 1,
+                        padding: '8px 10px',
                       }}>
+                      {/* зона 1 — шапка: порядок, тип, статус, удаление */}
                       <div className="flex items-center gap-1.5">
                         <button
                           draggable
@@ -2916,28 +2925,30 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
                           style={{ color: textSecondary }}>
                           <GripVertical size={11} />
                         </button>
-                        <span className="text-[9px] font-bold w-5 text-right shrink-0" style={{ color: textSecondary }}>{idx + 1}.</span>
+                        <span className="text-[10px] font-bold w-5 text-right shrink-0" style={{ color: textSecondary }}>{idx + 1}.</span>
                         {!isScene && (
-                          <span className="text-[8px] font-bold uppercase px-1 rounded shrink-0"
-                            style={{ color: PLAN_KIND_META[kind].c, border: `1px solid ${PLAN_KIND_META[kind].c}55` }}>
+                          <span className="text-[9px] font-bold uppercase rounded shrink-0"
+                            style={{ color: PLAN_KIND_META[kind].c, border: `1px solid ${PLAN_KIND_META[kind].c}55`, padding: '1px 6px' }}>
                             {PLAN_KIND_META[kind].l}
                           </span>
                         )}
-                        {isScene && <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: st.statusColor }} title={st.statusLabel} />}
                         {(p.beats?.length ?? 0) > 0 && (
-                          <span className="text-[9px] shrink-0" style={{ color: textSecondary }}>{p.beats!.length} битов</span>
+                          <span className="text-[10px] shrink-0" style={{ color: textSecondary }} title="Битов в пункте">{p.beats!.length} бит.</span>
                         )}
                         <span className="flex-1" />
                         {isScene && (
-                          <span className="text-[9px] font-semibold shrink-0" style={{ color: st.statusColor }}>
-                            {st.lost ? 'потеряна' : !p.sceneId ? 'план' : st.changed ? 'изменён' : 'сценарий'}
+                          <span className="text-[10px] font-semibold rounded-full shrink-0"
+                            style={{ color: st.statusColor, background: `${st.statusColor}18`, border: `1px solid ${st.statusColor}44`, padding: '1px 8px' }}
+                            title={`Статус: ${st.statusLabel}`}>
+                            {st.lost ? 'потеряна' : !p.sceneId ? 'в плане' : st.changed ? 'изменён' : 'в сценарии'}
                           </span>
                         )}
                         <button onClick={() => del(p)} title="Удалить пункт"
-                          className="p-0.5 rounded kp-hover-icon shrink-0" style={{ color: textSecondary }}>
-                          <X size={10} />
+                          className="rounded kp-hover-icon shrink-0" style={{ color: textSecondary, padding: 3 }}>
+                          <X size={11} />
                         </button>
                       </div>
+                      {/* зона 2 — текст сцены */}
                       <textarea
                         value={p.text}
                         data-board-text={p.id}
@@ -2952,71 +2963,88 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
                         onBlur={() => cleanupOnBlur(p.id)}
                         placeholder={isScene ? 'Что происходит в сцене…' : 'Заметка / референс…'}
                         rows={2}
-                        className="w-full rounded-md px-2 py-1.5 text-[12px] resize-none outline-none leading-relaxed"
-                        style={{ background: 'transparent', border: `1px dashed ${border}`, color: isScene ? textPrimary : textSecondary }} />
+                        className="w-full rounded-md text-[12px] resize-none outline-none leading-relaxed"
+                        style={{ background: 'transparent', border: `1px dashed ${border}`, color: isScene ? textPrimary : textSecondary, padding: '6px 8px' }} />
+                      {/* зона 3 — теги: кто и где в сцене */}
                       {isScene && ((p.charTags?.length ?? 0) > 0 || p.locTag || suggestTags(p).length > 0) && (
-                        <div className="flex items-center gap-1 flex-wrap">
+                        <div className="flex items-center gap-1 flex-wrap"
+                          title="Кто и где в сцене — учитывается в Разработке и Разбивке. «+ …» — теги, найденные в тексте">
+                          {((p.charTags?.length ?? 0) > 0 || p.locTag) && (
+                            <span className="text-[9px] uppercase tracking-wide shrink-0" style={{ color: textSecondary, opacity: 0.55 }}>теги:</span>
+                          )}
                           {(p.charTags ?? []).map((id) => (
-                            <span key={id} className="text-[9px] font-semibold px-1.5 py-0.5 rounded-full flex items-center gap-0.5"
-                              style={{ background: 'rgba(129,140,248,0.12)', color: '#818cf8', border: '1px solid rgba(129,140,248,0.3)' }}>
+                            <span key={id} className="text-[10px] font-semibold rounded-full flex items-center gap-0.5"
+                              style={{ background: 'rgba(129,140,248,0.12)', color: '#818cf8', border: '1px solid rgba(129,140,248,0.3)', padding: '2px 8px' }}
+                              title="Персонаж — в сцене">
                               {charName(id)}
                               <button className="kp-hover-icon transition-all" onClick={() => upd(p.id, { charTags: (p.charTags ?? []).filter((x) => x !== id) })}>×</button>
                             </span>
                           ))}
                           {p.locTag && (
-                            <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded-full flex items-center gap-0.5"
-                              style={{ background: 'rgba(52,211,153,0.1)', color: '#34d399', border: '1px solid rgba(52,211,153,0.3)' }}>
+                            <span className="text-[10px] font-semibold rounded-full flex items-center gap-0.5"
+                              style={{ background: 'rgba(52,211,153,0.1)', color: '#34d399', border: '1px solid rgba(52,211,153,0.3)', padding: '2px 8px' }}
+                              title="Локация сцены">
                               📍 {locName(p.locTag)}
                               <button className="kp-hover-icon transition-all" onClick={() => upd(p.id, { locTag: undefined })}>×</button>
                             </span>
                           )}
+                          {suggestTags(p).length > 0 && (
+                            <span className="text-[9px] shrink-0" style={{ color: textSecondary, opacity: 0.55 }}>
+                              {(p.charTags?.length ?? 0) > 0 || p.locTag ? '· найдено:' : 'найдено в тексте:'}
+                            </span>
+                          )}
                           {suggestTags(p).map((s) => (
                             <button key={s.id} onClick={() => addTag(p, s.id, s.isLoc)}
-                              className="text-[9px] px-1.5 py-0.5 rounded-full kp-hover"
-                              style={{ color: textSecondary, border: `1px dashed ${border}` }}
-                              title="Добавить тег из текста">+ {s.label}</button>
+                              className="text-[10px] rounded-full kp-hover"
+                              style={{ color: textSecondary, border: `1px dashed ${border}`, padding: '2px 8px' }}
+                              title="Нажми — добавить тег из текста пункта">+ {s.label}</button>
                           ))}
                         </div>
                       )}
+                      {/* зона 4 — связь со сценарем */}
                       {st.scene && (
-                        <button
-                          onClick={() => onSceneClick?.(st.scene!.id)}
-                          className="text-[9px] font-semibold px-1.5 py-0.5 rounded-full hover:brightness-125"
-                          style={{ background: 'rgba(129,140,248,0.12)', color: '#818cf8', border: '1px solid rgba(129,140,248,0.3)' }}
-                          title="Перейти к сцене в сценарии">
-                          сцена {st.scene.number}{st.scene.location ? ` · ${st.scene.location}` : ''}
-                        </button>
+                        <div className="flex items-center gap-1.5" title="Связанная сцена сценария">
+                          <button
+                            onClick={() => onSceneClick?.(st.scene!.id)}
+                            className="text-[10px] font-semibold rounded-full hover:brightness-125"
+                            style={{ background: 'rgba(129,140,248,0.12)', color: '#818cf8', border: '1px solid rgba(129,140,248,0.3)', padding: '2px 8px' }}
+                            title="Перейти к сцене в сценарии">
+                            → сцена {st.scene.number}{st.scene.location ? ` · ${st.scene.location}` : ''}
+                          </button>
+                        </div>
                       )}
                     </div>
                   )
                 })}
                 <button
                   onClick={() => addCardToColumn(col, 'scene')}
-                  className="text-[10px] font-semibold px-2 py-1.5 rounded-lg kp-hover"
-                  style={{ color: textSecondary, border: `1px dashed ${border}` }}
-                  title="Добавить сцену в конец этой колонки">
+                  className="text-[11px] font-semibold rounded-lg kp-hover"
+                  style={{ color: textSecondary, border: `1px dashed ${border}`, padding: '8px 10px', minHeight: 40 }}
+                  title="Добавить сцену в конец этой секции">
                   + карточка
                 </button>
+                </div>
               </div>
             )
           })}
-          {/* хвостовая колонка-добавлялка границ */}
-          <div className="flex flex-col gap-2 w-32 shrink-0 pt-1">
+          {/* добавление разделителей и заметок — в конец плана */}
+          <div className="flex items-center gap-2 flex-wrap" style={{ paddingTop: 4 }}>
+            <span className="text-[11px]" style={{ color: textSecondary }}>Добавить:</span>
             <button onClick={() => addItem('act')}
-              className="text-[10px] font-semibold px-2 py-1.5 rounded-lg kp-hover"
-              style={{ color: PLAN_KIND_META.act.c, border: `1px dashed ${PLAN_KIND_META.act.c}55` }}
-              title="Добавить границу акта в конец плана — откроет новую колонку">
+              className="text-[11px] font-semibold rounded-lg kp-hover"
+              style={{ color: PLAN_KIND_META.act.c, border: `1px dashed ${PLAN_KIND_META.act.c}55`, padding: '6px 12px' }}
+              title="Добавить границу акта в конец плана — откроет новую секцию">
               + Акт
             </button>
             <button onClick={() => addItem('sequence')}
-              className="text-[10px] font-semibold px-2 py-1.5 rounded-lg kp-hover"
-              style={{ color: PLAN_KIND_META.sequence.c, border: `1px dashed ${PLAN_KIND_META.sequence.c}55` }}
+              className="text-[11px] font-semibold rounded-lg kp-hover"
+              style={{ color: PLAN_KIND_META.sequence.c, border: `1px dashed ${PLAN_KIND_META.sequence.c}55`, padding: '6px 12px' }}
               title="Добавить секвенцию в конец плана">
               + Секвенция
             </button>
             <button onClick={() => addItem('note')}
-              className="text-[10px] font-semibold px-2 py-1.5 rounded-lg kp-hover"
-              style={{ color: PLAN_KIND_META.note.c, border: `1px dashed ${PLAN_KIND_META.note.c}55` }}
+              className="text-[11px] font-semibold rounded-lg kp-hover"
+              style={{ color: PLAN_KIND_META.note.c, border: `1px dashed ${PLAN_KIND_META.note.c}55`, padding: '6px 12px' }}
               title="Добавить заметку в конец плана">
               + Заметка
             </button>
