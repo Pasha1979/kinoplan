@@ -3091,7 +3091,7 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
                 className="text-[10px] rounded-full kp-hover"
                 style={{ color: textSecondary, padding: '3px 8px' }}
                 title="Снять фильтр">× сброс</button>
-              {!plan.some((p) => (p.kind ?? 'scene') === 'scene' && [...lineFilter].some((id) => itemHasLine(p, id))) && (
+              {!plan.some((p) => (p.kind ?? 'scene') === 'scene' && [...(lineFilter ?? [])].some((id) => itemHasLine(p, id))) && (
                 <span className="text-[10px] italic" style={{ color: textSecondary, opacity: 0.7 }}>
                   — в этом плане сцен с этими линиями нет
                 </span>
