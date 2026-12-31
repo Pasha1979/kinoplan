@@ -121,7 +121,7 @@ export type DevEpisodeStatus = 'idea' | 'planned' | 'drafting' | 'done'
 export interface DevPlannedScene {
   id: string
   /** T-355: тип пункта — scene (пушится) / sequence (разделитель) / act (граница акта) / note (референс). undefined = 'scene' */
-  kind?: 'scene' | 'sequence' | 'act' | 'note'
+  kind?: 'scene' | 'sequence' | 'act' | 'note' | 'teaser'
   text: string
   note?: string
   /** T-355: теги — id персонажей (dev.characters) и локаций (dev.locations) */

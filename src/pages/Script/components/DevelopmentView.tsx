@@ -23,6 +23,9 @@ import {
   LINE_COLORS, LINE_GAP_THRESHOLD, gapRuns, itemHasLine, itemLines,
   lineCountInPlan, lineStripGradient, nextLineColor, stripLineFromPlan,
 } from '../../../utils/storylines'
+import {
+  SKELETON_TEMPLATES, buildSkeleton, parseScheme, skeletonFromPlan, type SkeletonKind,
+} from '../../../utils/planSkeleton'
 import ContextMenu from '../../Home/ContextMenu'
 import { useUiStore } from '../../../store/uiStore'
 
@@ -376,6 +379,14 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
     }))
     setLineFilter((s) => new Set([...s].filter((x) => x !== id)))
   }
+
+  /* T-362: серии-доноры для «Как в серии N» — все кроме текущей, с границами в плане */
+  const skeletonEpisodes = isSerial && selectedEpisode != null
+    ? episodeNumbers
+        .filter((m) => m !== selectedEpisode)
+        .map((m) => ({ n: m, title: mergedEpisode(m).title, items: mergedEpisode(m).scenePlan ?? [] }))
+        .filter((e) => e.items.some((p) => (p.kind ?? 'scene') !== 'scene'))
+    : undefined
   /* T-356: удаление серии — только задел; сценарий/сцены серии не трогаем.
    *  Запрет при сценах/тексте — сначала очистить сценарий серии. Дырки в номерах допустимы. */
   const episodeHasContent = (n: number) => {
@@ -1186,6 +1197,7 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
                       onCreateLine={addStoryline}
                       lineFilter={lineFilter}
                       onLineFilterChange={setLineFilter}
+                      skeletonEpisodes={skeletonEpisodes}
                     />
                     </div>
                   </div>
@@ -2493,6 +2505,7 @@ const PLAN_KIND_META: Record<string, { l: string; c: string }> = {
   scene: { l: 'сцена', c: '#34d399' },
   sequence: { l: 'секвенция', c: '#818cf8' },
   act: { l: 'акт', c: '#f59e0b' },
+  teaser: { l: 'тизер', c: '#f472b6' },
   note: { l: 'заметка', c: '#9ca3af' },
 }
 
@@ -2593,6 +2606,145 @@ const PlanTimingBar = memo(function PlanTimingBar({ items, scenes, targetMinutes
   )
 })
 
+/* ── T-362: «Костяк» — вставка структурного каркаса: шаблоны, N актов/секвенций,
+   своя схема (строка + конструктор), каркас из серии-донора. Сцены не создаются ── */
+function SkeletonMenu({ episodes, onInsert, isDark, textPrimary, textSecondary, fieldBg, border }: {
+  /** сериал: серии-доноры с планом (для «Как в серии N»); у фильма не передаётся */
+  episodes?: { n: number; title?: string; items: DevPlannedScene[] }[]
+  onInsert: (items: DevPlannedScene[]) => void
+  isDark: boolean
+  textPrimary: string
+  textSecondary: string
+  fieldBg: string
+  border: string
+}) {
+  const [open, setOpen] = useState(false)
+  const [nActs, setNActs] = useState('4')
+  const [nSeqs, setNSeqs] = useState('8')
+  const [custom, setCustom] = useState<SkeletonKind[]>([])
+  const [schemeText, setSchemeText] = useState('')
+  const mk = () => uid()
+  const KIND_LETTER: Record<SkeletonKind, string> = { teaser: 'Т', act: 'А', sequence: 'С', note: 'З' }
+  const KIND_BTN: [SkeletonKind, string][] = [['teaser', '+ Тизер'], ['act', '+ Акт'], ['sequence', '+ Секвенция'], ['note', '+ Заметка']]
+  const insert = (scheme: SkeletonKind[]) => {
+    if (!scheme.length) return
+    onInsert(buildSkeleton(scheme, mk))
+    setOpen(false); setCustom([]); setSchemeText('')
+  }
+  const parseAndSet = (text: string) => {
+    setSchemeText(text)
+    const parsed = parseScheme(text)
+    if (parsed) setCustom(parsed)
+  }
+  const addKind = (k: SkeletonKind) => {
+    const next = [...custom, k]
+    setCustom(next)
+    setSchemeText(next.map((x) => KIND_LETTER[x]).join(' '))
+  }
+  return (
+    <div className="relative shrink-0">
+      <button onClick={() => setOpen(!open)}
+        className="text-[12px] font-semibold rounded-lg kp-hover flex items-center gap-1.5"
+        style={{ color: '#a78bfa', border: '1px dashed rgba(167,139,250,0.5)', padding: '8px 14px' }}
+        title="Вставить каркас — только границы (акты/секвенции/тизер/заметки), без сцен">
+        <Spline size={13} /> Костяк
+      </button>
+      {open && (
+        <>
+          <div className="fixed inset-0 z-[80]" onClick={() => setOpen(false)} />
+          <div className="absolute z-[85] mt-1 left-0 w-72 rounded-xl"
+            style={{
+              background: isDark ? '#1b1b30' : '#fff',
+              border: `1px solid ${isDark ? 'rgba(167,139,250,0.35)' : 'rgba(124,58,237,0.3)'}`,
+              boxShadow: '0 12px 32px rgba(0,0,0,0.45)',
+              padding: '8px 0', maxHeight: 420, overflowY: 'auto',
+            }}>
+            <div className="px-3 text-[9px] font-bold uppercase tracking-wider" style={{ color: textSecondary, paddingBottom: 4 }}>Шаблоны</div>
+            {SKELETON_TEMPLATES.map((t) => (
+              <button key={t.id} onClick={() => insert(t.scheme)}
+                className="w-full flex items-center gap-2 px-3 text-left transition-all hover:brightness-110"
+                style={{ padding: '7px 12px' }}>
+                <span className="flex-1 text-[12px] font-semibold" style={{ color: textPrimary }}>{t.label}</span>
+                <span className="flex gap-0.5">
+                  {t.scheme.map((k, i) => (
+                    <span key={i} className="text-[8px] font-bold w-4 h-4 rounded flex items-center justify-center"
+                      style={{ color: PLAN_KIND_META[k].c, border: `1px solid ${PLAN_KIND_META[k].c}55` }}>{KIND_LETTER[k]}</span>
+                  ))}
+                </span>
+              </button>
+            ))}
+            {([['Актов', nActs, setNActs, 'act'], ['Секвенций', nSeqs, setNSeqs, 'sequence']] as const).map(([label, v, setV, k]) => (
+              <div key={k} className="flex items-center gap-2 px-3" style={{ padding: '4px 12px' }}>
+                <span className="flex-1 text-[12px]" style={{ color: textPrimary }}>{label}:</span>
+                <input value={v} onChange={(e) => setV(e.target.value.replace(/\D/g, '').slice(0, 2))}
+                  onKeyDown={(e) => e.key === 'Enter' && +v > 0 && insert(Array(+v).fill(k))}
+                  className="w-10 text-center rounded-md text-[12px] outline-none"
+                  style={{ background: fieldBg, border: `1px solid ${border}`, color: textPrimary, padding: '4px 0' }} />
+                <button onClick={() => +v > 0 && insert(Array(+v).fill(k))}
+                  className="text-[10px] font-semibold rounded-md hover:brightness-110"
+                  style={{ color: PLAN_KIND_META[k].c, border: `1px solid ${PLAN_KIND_META[k].c}55`, padding: '3px 8px' }}>
+                  вставить
+                </button>
+              </div>
+            ))}
+            <div className="px-3 text-[9px] font-bold uppercase tracking-wider" style={{ color: textSecondary, paddingTop: 8, paddingBottom: 4 }}>Своя схема</div>
+            <div className="px-3 flex flex-col gap-1.5">
+              <input value={schemeText} onChange={(e) => parseAndSet(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && insert(custom)}
+                placeholder="Схема буквами: т, а, с, с, з…"
+                className="w-full rounded-md text-[12px] outline-none"
+                style={{ background: fieldBg, border: `1px solid ${border}`, color: textPrimary, padding: '6px 10px' }} />
+              <div className="flex items-center gap-1 flex-wrap">
+                {KIND_BTN.map(([k, l]) => (
+                  <button key={k} onClick={() => addKind(k)}
+                    className="text-[10px] font-semibold rounded-md kp-hover"
+                    style={{ color: PLAN_KIND_META[k].c, border: `1px dashed ${PLAN_KIND_META[k].c}55`, padding: '3px 8px' }}
+                    title={`${PLAN_KIND_META[k].l} — добавить в схему`}>{l}</button>
+                ))}
+                <button onClick={() => { setCustom([]); setSchemeText('') }}
+                  className="text-[10px] rounded-md kp-hover" style={{ color: textSecondary, padding: '3px 6px' }}
+                  title="Очистить схему">⌫</button>
+              </div>
+              {custom.length > 0 && (
+                <div className="flex items-center gap-1 flex-wrap">
+                  {custom.map((k, i) => (
+                    <span key={i} className="text-[9px] font-bold w-5 h-5 rounded flex items-center justify-center"
+                      style={{ color: PLAN_KIND_META[k].c, border: `1px solid ${PLAN_KIND_META[k].c}55` }}
+                      title={PLAN_KIND_META[k].l}>{KIND_LETTER[k]}</span>
+                  ))}
+                  <button onClick={() => insert(custom)}
+                    className="text-[11px] font-bold rounded-md hover:brightness-110"
+                    style={{ background: 'rgba(52,211,153,0.12)', color: '#34d399', border: '1px solid rgba(52,211,153,0.4)', padding: '3px 10px', marginLeft: 'auto' }}>
+                    Создать ({custom.length})
+                  </button>
+                </div>
+              )}
+            </div>
+            {(episodes ?? []).length > 0 && (
+              <>
+                <div className="px-3 text-[9px] font-bold uppercase tracking-wider" style={{ color: textSecondary, paddingTop: 8, paddingBottom: 4 }}>Как в серии</div>
+                {episodes!.map((e) => {
+                  const sk = skeletonFromPlan(e.items, mk)
+                  return (
+                    <button key={e.n} onClick={() => { if (sk.length) { onInsert(sk); setOpen(false) } }}
+                      disabled={!sk.length}
+                      className="w-full flex items-center gap-2 px-3 text-left transition-all hover:brightness-110 disabled:opacity-40"
+                      style={{ padding: '7px 12px' }}
+                      title={sk.length ? `Взять каркас из серии ${e.n} — только границы и заметки` : `У серии ${e.n} нет границ`}>
+                      <span className="flex-1 text-[12px]" style={{ color: textPrimary }}>Серия {e.n}{e.title ? ` — ${e.title}` : ''}</span>
+                      <span className="text-[9px]" style={{ color: textSecondary }}>{sk.length} границ</span>
+                    </button>
+                  )
+                })}
+              </>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  )
+}
+
 /* ── T-361: выбор линий на пункте/бите — поповер с чек-листом + «Новая линия» ── */
 function LineTagPicker({ lines, value, onChange, onCreateLine, isDark, textPrimary, textSecondary, fieldBg, border, mini }: {
   lines: DevStoryline[]
@@ -2668,7 +2820,7 @@ function LineTagPicker({ lines, value, onChange, onCreateLine, isDark, textPrima
 
 function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, textPrimary, textSecondary, fieldBg, cardBg,
   contentsByEpisode, characters = [], locations = [],
-  storylines = [], onCreateLine, lineFilter, onLineFilterChange,
+  storylines = [], onCreateLine, lineFilter, onLineFilterChange, skeletonEpisodes,
   onPushPlanScene, onUpdatePlanScene, onLinkPlanScene, onSyncOrder, onSceneClick }: {
   plan: DevPlannedScene[]
   onPlanChange: (p: DevPlannedScene[]) => void
@@ -2692,6 +2844,8 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
   onCreateLine?: (name: string) => DevStoryline
   lineFilter?: Set<string>
   onLineFilterChange?: (s: Set<string>) => void
+  /** T-362: серии-доноры для «Как в серии N» в меню Костяк (только сериал) */
+  skeletonEpisodes?: { n: number; title?: string; items: DevPlannedScene[] }[]
   onPushPlanScene?: (episode: number | null, itemId: string) => void
   onUpdatePlanScene?: (episode: number | null, itemId: string) => void
   onLinkPlanScene?: (episode: number | null, itemId: string, sceneId: string | null) => void
@@ -3391,6 +3545,12 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
               title="Добавить границу акта в конец плана — откроет новую секцию">
               + Акт
             </button>
+            <button onClick={() => addItem('teaser')}
+              className="text-[11px] font-semibold rounded-lg kp-hover"
+              style={{ color: PLAN_KIND_META.teaser.c, border: `1px dashed ${PLAN_KIND_META.teaser.c}55`, padding: '6px 12px' }}
+              title="Добавить тизер — граница холодного открытия">
+              + Тизер
+            </button>
             <button onClick={() => addItem('sequence')}
               className="text-[11px] font-semibold rounded-lg kp-hover"
               style={{ color: PLAN_KIND_META.sequence.c, border: `1px dashed ${PLAN_KIND_META.sequence.c}55`, padding: '6px 12px' }}
@@ -3403,6 +3563,11 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
               title="Добавить заметку в конец плана">
               + Заметка
             </button>
+            {/* T-362: костяк на доске тоже — каркас в конец плана, новые секции */}
+            <SkeletonMenu
+              episodes={skeletonEpisodes}
+              onInsert={(items) => onPlanChange([...plan, ...items])}
+              isDark={isDark} textPrimary={textPrimary} textSecondary={textSecondary} fieldBg={fieldBg} border={border} />
           </div>
         </div>
       )}
@@ -3763,12 +3928,33 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
           </div>
         )
       })}
+      {/* T-362: пустой план — три старта: пункт, каркас по шаблону, каркас из серии */}
+      {!boardView && plan.length === 0 && (
+        <div className="rounded-xl text-center"
+          style={{ border: `1px dashed ${border}`, padding: '28px 20px' }}>
+          <p className="text-[13px] font-semibold" style={{ color: textPrimary }}>План пуст — с чего начнём?</p>
+          <p className="text-[11px]" style={{ color: textSecondary, marginTop: 4 }}>
+            «Костяк» вставит только границы — акта/секвенции/тизер, сцены пишешь сам
+          </p>
+          <div className="flex items-center justify-center gap-2 flex-wrap" style={{ marginTop: 14 }}>
+            <button onClick={() => addItem('scene')}
+              className="text-[12px] font-semibold rounded-lg hover:brightness-125"
+              style={{ color: '#34d399', border: '1px dashed rgba(52,211,153,0.5)', background: 'rgba(52,211,153,0.06)', padding: '8px 16px' }}
+              title="Первый пункт плана — сцена">+ Пункт</button>
+            <SkeletonMenu
+              episodes={skeletonEpisodes}
+              onInsert={(items) => onPlanChange(items)}
+              isDark={isDark} textPrimary={textPrimary} textSecondary={textSecondary} fieldBg={fieldBg} border={border} />
+          </div>
+        </div>
+      )}
       {/* T-355: добавление пунктов разных типов — видимые чипы, а не скрытое меню */}
-      {!boardView && (
+      {!boardView && plan.length > 0 && (
       <div className="flex items-center gap-2 flex-wrap pt-1">
         <span className="text-[12px]" style={{ color: textSecondary }}>Добавить:</span>
         {([
           ['scene', '+ Сцена', 'Сцена — пишется в сценарий'],
+          ['teaser', '+ Тизер', 'Тизер — граница холодного открытия'],
           ['sequence', '+ Секвенция', 'Разделитель — группа сцен'],
           ['act', '+ Акт', 'Граница акта'],
           ['note', '+ Заметка', 'Заметка / референс — не пишется'],
@@ -3781,6 +3967,11 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
             {l}
           </button>
         ))}
+        {/* T-362: костяк и в непустом плане — каркас добавится в конец */}
+        <SkeletonMenu
+          episodes={skeletonEpisodes}
+          onInsert={(items) => onPlanChange([...plan, ...items])}
+          isDark={isDark} textPrimary={textPrimary} textSecondary={textSecondary} fieldBg={fieldBg} border={border} />
       </div>
       )}
     </div>
