@@ -1,4 +1,4 @@
-import { memo, useMemo, useState } from 'react'
+import { Fragment, memo, useMemo, useState } from 'react'
 import {
   Users, MapPin, FileText, ListTree, Plus, Trash2, Sparkles, X,
   Search, FolderPlus, Folder, ArrowUpDown, ChevronDown, ChevronUp, Type, GripVertical,
@@ -2745,6 +2745,48 @@ function SkeletonMenu({ episodes, onInsert, isDark, textPrimary, textSecondary, 
   )
 }
 
+/* ── T-362: hover-зазор «вставить сюда» — тонкая полоска между пунктами.
+   При наведении проявляется пунктирная линия и круглый «+»; клик → мини-меню
+   видов пункта, вставка ровно в это место (Notion-стиль) ── */
+function GapInsert({ onPick, isDark, textSecondary, border }: {
+  onPick: (kind: DevPlannedScene['kind']) => void
+  isDark: boolean
+  textSecondary: string
+  border: string
+}) {
+  const [open, setOpen] = useState(false)
+  const KINDS = ['scene', 'teaser', 'act', 'sequence', 'note'] as const
+  return (
+    <div className="relative flex items-center group/gap" style={{ height: 12, ...(open ? { zIndex: 40 } : {}) }}>
+      <div className={`absolute inset-x-0 transition-opacity ${open ? 'opacity-60' : 'opacity-0 group-hover/gap:opacity-60'}`}
+        style={{ borderTop: `1px dashed ${textSecondary}`, top: '50%' }} />
+      <button
+        onClick={() => setOpen(!open)}
+        className={`relative rounded-full transition-opacity ${open ? 'opacity-100' : 'opacity-0 group-hover/gap:opacity-100'}`}
+        style={{ marginLeft: 44, color: '#a78bfa', background: isDark ? '#151528' : '#fff', border: '1px solid rgba(167,139,250,0.55)', padding: 1 }}
+        title="Вставить пункт здесь — сцену или границу: тизер, акт, секвенция, заметка">
+        <Plus size={11} />
+      </button>
+      {open && (
+        <>
+          <div className="fixed inset-0 z-[80]" onClick={() => setOpen(false)} />
+          <div className="absolute z-[85] flex items-center gap-1 rounded-lg"
+            style={{ left: 44, top: '100%', marginTop: 2, background: isDark ? '#1b1b30' : '#fff', border: `1px solid ${border}`, boxShadow: '0 8px 24px rgba(0,0,0,0.4)', padding: '4px 6px' }}>
+            {KINDS.map((k) => (
+              <button key={k} onClick={() => { onPick(k); setOpen(false) }}
+                className="text-[10px] font-semibold rounded-md hover:brightness-110 whitespace-nowrap"
+                style={{ color: PLAN_KIND_META[k].c, border: `1px solid ${PLAN_KIND_META[k].c}55`, padding: '3px 8px' }}
+                title={`Вставить сюда: ${PLAN_KIND_META[k].l}`}>
+                + {PLAN_KIND_META[k].l}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  )
+}
+
 /* ── T-361: выбор линий на пункте/бите — поповер с чек-листом + «Новая линия» ── */
 function LineTagPicker({ lines, value, onChange, onCreateLine, isDark, textPrimary, textSecondary, fieldBg, border, mini }: {
   lines: DevStoryline[]
@@ -3072,13 +3114,14 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set())
   const focusEl = (sel: string) =>
     requestAnimationFrame(() => (document.querySelector(sel) as HTMLElement | null)?.focus())
-  const insertAfter = (idx: number, kind: DevPlannedScene['kind']) => {
+  const insertAt = (idx: number, kind: DevPlannedScene['kind']) => {
     const it: DevPlannedScene = { id: uid(), kind, text: '' }
     const next = [...plan]
-    next.splice(idx + 1, 0, it)
+    next.splice(idx, 0, it)
     onPlanChange(next)
     return it
   }
+  const insertAfter = (idx: number, kind: DevPlannedScene['kind']) => insertAt(idx + 1, kind)
 
   // T-355: драг-реордер — порядок плана = порядок сцен в сценарии (авто-синк на ScriptPage)
   const [dragIdx, setDragIdx] = useState<number | null>(null)
@@ -3584,7 +3627,12 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
         const statusColor = lost ? '#ef4444' : !p.sceneId ? '#9ca3af' : changed ? '#f59e0b' : '#34d399'
         const statusLabel = lost ? 'потеряна' : !p.sceneId ? 'в плане' : changed ? 'план изменился' : 'в сценарии'
         return (
-          <div key={p.id}
+          <Fragment key={p.id}>
+          {/* T-362: зазор «вставить сюда» — перед каждым пунктом (включая первый) */}
+          <GapInsert
+            onPick={(k) => { const it = insertAt(i, k); focusEl(`[data-plan-text="${it.id}"]`) }}
+            isDark={isDark} textSecondary={textSecondary} border={border} />
+          <div
             onDragOver={(e) => {
               e.preventDefault()
               const r = e.currentTarget.getBoundingClientRect()
@@ -3686,7 +3734,7 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
                   }
                 }}
                 onBlur={() => cleanupOnBlur(p.id)}
-                placeholder={isScene ? 'Что происходит в сцене…' : kind === 'sequence' ? 'Название секвенции…' : kind === 'act' ? 'Название акта…' : 'Заметка / референс…'}
+                placeholder={isScene ? 'Что происходит в сцене…' : kind === 'sequence' ? 'Название секвенции…' : kind === 'act' ? 'Название акта…' : kind === 'teaser' ? 'Название тизера…' : 'Заметка / референс…'}
                 rows={isScene ? 2 : 1}
                 className={`w-full rounded-lg text-sm resize-none outline-none leading-relaxed${isScene ? '' : kind === 'act' ? ' font-semibold' : ' italic'}`}
                 style={{
@@ -3926,6 +3974,7 @@ function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, te
               </button>
             </div>
           </div>
+          </Fragment>
         )
       })}
       {/* T-362: пустой план — три старта: пункт, каркас по шаблону, каркас из серии */}
