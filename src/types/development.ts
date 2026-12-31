@@ -5,7 +5,7 @@ export type DevCharacterType = 'main' | 'secondary' | 'episodic' | 'stock'
 /** Тип отношения между персонажами */
 export type DevRelationType = 'ally' | 'antagonist' | 'family' | 'love' | 'friend' | 'enemy' | 'colleague' | 'boss' | 'mentor' | 'rival' | 'other'
 
-/** Отношение персонажа к другому персонажу библии */
+/** Отношение персонажа к другому персонажу библии (legacy-поле, мигрирует в dev.relations) */
 export interface DevRelationship {
   id: string
   type: DevRelationType
@@ -15,6 +15,32 @@ export interface DevRelationship {
   note?: string
   /** что связь вытаскивает из персонажа (например, вызывает его жестокость) */
   pressurePoint?: string
+}
+
+/** T-363: одно направление отношения — что `a` думает/чувствует про `b` */
+export interface DevRelationDir {
+  type: DevRelationType
+  /** свободный комментарий («старший брат», «бывший напарник») */
+  note?: string
+  /** что связь вытаскивает из персонажа (вызывает жестокость, заставляет лгать) */
+  pressurePoint?: string
+}
+
+/** T-363: связь между парой персонажей — ОДНО ребро на пару.
+ *  Метки по направлениям независимы и асимметричны:
+ *  Марк→Петрович «враг», а Петрович→Марк может быть «друг» или отсутствовать. */
+export interface DevRelation {
+  id: string
+  /** id персонажа — конец A */
+  a: string
+  /** id персонажа — конец B */
+  b: string
+  /** что a думает про b (необязательно — связь может быть односторонней) */
+  aToB?: DevRelationDir
+  /** что b думает про a */
+  bToA?: DevRelationDir
+  /** переопределённый цвет ребра; без него — авто по типу связи */
+  color?: string
 }
 
 export interface DevCharacter {
@@ -201,4 +227,9 @@ export interface ProjectDevelopment {
   /** План сцен для НЕсериального проекта (фильм) — аналог scenePlan серии.
    *  У сериалов план сцен живёт внутри каждой DevEpisode. */
   scenePlan?: DevPlannedScene[]
+  /** T-363: граф отношений — одно ребро на пару персонажей, метки по направлениям.
+   *  Мигрируется из legacy char.relationships при первом чтении карты. */
+  relations?: DevRelation[]
+  /** T-363: позиции узлов карты отношений (persist, координаты канваса) */
+  relMapPos?: Record<string, { x: number; y: number }>
 }

@@ -21,6 +21,7 @@ import { spliceSceneHtml } from './components/SceneEditModal'
 import { extractSceneHtml, insertSceneHtml, renumberHeaders, replaceSceneInEditor, setEditorContentNoHistory } from './components/sceneHtmlOps'
 import { mergeCharacters, nameBoundaryRegex, norm } from './components/charMerge'
 import { remapPlanTags } from './components/planTags'
+import { remapRelPos, remapRelations } from '../../utils/relations'
 import { computeMoveInsertIndex } from './boardMove'
 import { mergeLocations } from './components/locMerge'
 import { deleteCharacterEverywhere, deleteLocationEverywhere } from './components/devDelete'
@@ -587,7 +588,13 @@ export default function ScriptPage() {
     })
 
     useNormalizedProjectStore.getState().updateProject(project.id, {
-      development: { ...dev, characters: r.characters, folders: r.folders, ...(remapPlanTags(dev, { [dropId]: keepId }) ?? {}) },
+      development: {
+        ...dev, characters: r.characters, folders: r.folders,
+        // T-363: граф связей и позиции узлов — концы рёбер перепривязываем к выжившему
+        relations: remapRelations(dev.relations, { [dropId]: keepId }),
+        relMapPos: remapRelPos(dev.relMapPos, { [dropId]: keepId }),
+        ...(remapPlanTags(dev, { [dropId]: keepId }) ?? {}),
+      },
     })
     showToast(`«${drop.name}» → «${keep.name}» · замен в тексте: ${r.replacedInText}`, 'success')
   }, [project, ensureProjectContents, allScenes, currentScript?.id, editorInstance, updateScript, pushUndo, showToast])
@@ -1005,7 +1012,13 @@ export default function ScriptPage() {
     })
 
     useNormalizedProjectStore.getState().updateProject(project.id, {
-      development: { ...dev, characters: r.characters, folders: r.folders, ...(remapPlanTags(dev, { [id]: null }) ?? {}) },
+      development: {
+        ...dev, characters: r.characters, folders: r.folders,
+        // T-363: ребра удалённого персонажа и его узел на карте исчезают вместе с ним
+        relations: remapRelations(dev.relations, { [id]: null }),
+        relMapPos: remapRelPos(dev.relMapPos, { [id]: null }),
+        ...(remapPlanTags(dev, { [id]: null }) ?? {}),
+      },
     })
     showToast(
       `«${char.name}» удалён · сцен затронуто: ${r.touchedScenes}${r.removedReplicas ? ` · реплик стёрто: ${r.removedReplicas}` : ''}`,

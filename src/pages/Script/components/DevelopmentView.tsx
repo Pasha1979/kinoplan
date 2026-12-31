@@ -1,12 +1,12 @@
-import { Fragment, memo, useMemo, useState } from 'react'
+import { Fragment, memo, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Users, MapPin, FileText, ListTree, Plus, Trash2, Sparkles, X,
   Search, FolderPlus, Folder, ArrowUpDown, ChevronDown, ChevronUp, Type, GripVertical,
-  List, LayoutGrid, Rows3, Download, Send, Spline,
+  List, LayoutGrid, Rows3, Download, Send, Spline, Link2, RotateCcw,
 } from 'lucide-react'
 import type { Scene } from '../../../types/scene'
 import type {
-  DevCharacter, DevCharacterType, DevEpisode, DevEpisodeStatus, DevFolder, DevLocation, DevPlannedScene, DevRelationship, DevRelationType, DevStoryline, DevSynopsis, ProjectDevelopment,
+  DevCharacter, DevCharacterType, DevEpisode, DevEpisodeStatus, DevFolder, DevLocation, DevPlannedScene, DevRelation, DevRelationDir, DevRelationType, DevStoryline, DevSynopsis, ProjectDevelopment,
 } from '../../../types/development'
 import { extractSceneHtml } from './sceneHtmlOps'
 import { orderedSceneIds, sceneActionTexts } from './planPush'
@@ -26,6 +26,10 @@ import {
 import {
   SKELETON_TEMPLATES, buildSkeleton, parseScheme, skeletonFromPlan, type SkeletonKind,
 } from '../../../utils/planSkeleton'
+import {
+  REL_TYPE_COLORS, dirOf, migrateRelations, otherEnd, pairKey, relColor,
+  removeRel, setDir, stripCharFromRelations,
+} from '../../../utils/relations'
 import ContextMenu from '../../Home/ContextMenu'
 import { useUiStore } from '../../../store/uiStore'
 
@@ -138,6 +142,8 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
   const [dragItemId, setDragItemId] = useState<string | null>(null)
   const [scenesList, setScenesList] = useState<{ title: string; color: string; sceneIds: string[] } | null>(null)
   const [noScenesOnly, setNoScenesOnly] = useState(false)
+  // T-363: вид Персонажей — сетка карточек или карта отношений
+  const [charsView, setCharsView] = useState<'grid' | 'map'>('grid')
   const [dupPairs, setDupPairs] = useState<DupPair[] | null>(null)
   // Ручное слияние (персонажи и локации): ПКМ «Объединить с…» → выбор цели → модал имени
   const [mergeSource, setMergeSource] = useState<{ kind: 'chars' | 'locs'; id: string; name: string } | null>(null)
@@ -154,6 +160,31 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
 
   const dev = development ?? emptyDev
   const folders = dev.folders ?? []
+
+  /* T-363: ленивая миграция legacy char.relationships → dev.relations.
+   *  Одно ребро на пару, встречные записи схлопываются в два направления;
+   *  источник (relationships) зачищается — граф становится единственной правдой. */
+  useEffect(() => {
+    if (!development || development.relations !== undefined) return
+    onDevelopmentChange((cur) => {
+      if (cur.relations !== undefined) return cur
+      const { relations } = migrateRelations(cur.characters ?? [], undefined, () => uid())
+      const characters = cur.characters.map((c) => (c.relationships ? { ...c, relationships: undefined } : c))
+      return { ...cur, relations, characters }
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [development?.relations])
+
+  const relations = dev.relations ?? []
+  /** Рёбра, которых касается персонаж (для счётчика «N связей») */
+  const relsOf = (charId: string) => relations.filter((r) => r.a === charId || r.b === charId)
+  /** Поставить/снять направление связи; ребро без меток исчезает */
+  const setRelDir = (from: string, to: string, dir: DevRelationDir | undefined) =>
+    setDev((cur) => ({ relations: setDir(cur.relations ?? [], from, to, dir, () => uid()) }))
+  const patchRel = (id: string, patch: Partial<DevRelation>) =>
+    setDev((cur) => ({ relations: (cur.relations ?? []).map((r) => (r.id === id ? { ...r, ...patch } : r)) }))
+  const delRel = (id: string) =>
+    setDev((cur) => ({ relations: removeRel(cur.relations ?? [], id) }))
   /* T-356: setDev — функциональный апдейт: патч накатывается на СВЕЖЕЕ состояние
    *  стора (onDevelopmentChange принимает (prev)=>next). Раньше последовательные
    *  setDev в одном handler затирали друг друга — второй читал устаревший dev
@@ -233,7 +264,12 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
       const scenesN = charSceneIds(c).length
       const replicas = countDialogues(Object.values(contentsByEpisode), c.name)
       if (scenesN === 0 && replicas === 0) {
-        setDev({ characters: dev.characters.filter((x) => x.id !== c.id), folders: folders.map(withoutItem), ...(remapPlanTags(dev, { [c.id]: null }) ?? {}) })
+        setDev({
+          characters: dev.characters.filter((x) => x.id !== c.id), folders: folders.map(withoutItem),
+          relations: stripCharFromRelations(relations, c.id),
+          relMapPos: Object.fromEntries(Object.entries(dev.relMapPos ?? {}).filter(([k]) => k !== c.id)),
+          ...(remapPlanTags(dev, { [c.id]: null }) ?? {}),
+        })
       } else {
         setDeleteTarget({ kind, id: c.id, name: c.name, scenes: scenesN, replicas })
       }
@@ -657,6 +693,22 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
                   title="Показать только персонажей, которые не появляются ни в одной сцене">
                   Без сцен
                 </button>
+                {/* T-363: тумблер вида — карточки или граф отношений */}
+                <div className="flex rounded-lg overflow-hidden" style={{ border: `1px solid ${border}` }}>
+                  {([['grid', LayoutGrid, 'Сетка'], ['map', Link2, 'Карта']] as const).map(([v, I, l]) => (
+                    <button key={v}
+                      onClick={() => setCharsView(v)}
+                      className="flex items-center text-[12px] font-semibold transition-all"
+                      style={{
+                        gap: 5, padding: '6px 12px',
+                        background: charsView === v ? 'rgba(167,139,250,0.15)' : 'transparent',
+                        color: charsView === v ? '#a78bfa' : textSecondary,
+                      }}
+                      title={v === 'grid' ? 'Карточки персонажей' : 'Карта отношений — кто с кем связан'}>
+                      <I size={13} /> {l}
+                    </button>
+                  ))}
+                </div>
                 <span style={{ fontSize: 12, color: textSecondary }}>{filteredChars.length} из {dev.characters.length}</span>
               </div>
               {mergeSource?.kind === 'chars' && (
@@ -669,7 +721,28 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
                   </button>
                 </div>
               )}
-              {filteredChars.length === 0 ? (
+              {charsView === 'map' ? (
+                dev.characters.length === 0 ? (
+                  <Empty text="Пусто — добавь или импортируй персонажей из текста" isDark={isDark} />
+                ) : (
+                  <RelationsMap
+                    characters={dev.characters}
+                    relations={relations}
+                    positions={dev.relMapPos ?? {}}
+                    onMoveChar={(id, p) => setDev((cur) => ({ relMapPos: { ...(cur.relMapPos ?? {}), [id]: p } }))}
+                    onSetDir={setRelDir}
+                    onPatchRel={patchRel}
+                    onDelRel={delRel}
+                    onEditChar={(id) => { const t = dev.characters.find((x) => x.id === id); if (t) setEditChar(t) }}
+                    isDark={isDark}
+                    textPrimary={textPrimary}
+                    textSecondary={textSecondary}
+                    cardBg={cardBg}
+                    fieldBg={fieldBg}
+                    border={border}
+                  />
+                )
+              ) : filteredChars.length === 0 ? (
                 <Empty text={dev.characters.length ? 'Никого не найдено по фильтрам' : 'Пусто — добавь или импортируй из текста'} isDark={isDark} />
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
@@ -718,9 +791,9 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
                               {c.episodeTag != null && isSerial && (
                                 <span className="text-[9px] px-1.5 py-0.5 rounded-full" style={{ background: 'rgba(99,102,241,0.15)', color: '#818cf8' }}>С{c.episodeTag}</span>
                               )}
-                              {(c.relationships?.length ?? 0) > 0 && (
+                              {relsOf(c.id).length > 0 && (
                                 <span className="text-[9px] px-1.5 py-0.5 rounded-full" style={{ background: 'rgba(52,211,153,0.12)', color: '#34d399' }}>
-                                  {c.relationships!.length} {c.relationships!.length === 1 ? 'связь' : 'связи'}
+                                  {relsOf(c.id).length} {relsOf(c.id).length === 1 ? 'связь' : 'связи'}
                                 </span>
                               )}
                               {(c.arcAct1 || c.arcAct2 || c.arcAct3) && (
@@ -1790,6 +1863,26 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
             setEditChar(null)
             setScenesList({ title: c.name, color: CHAR_TYPES[c.type].c, sceneIds: charSceneIds(c) })
           }}
+          relations={relations}
+          onSaveRelations={(cid, rows) => setDev((cur) => {
+            // перезаписать все ИСХОДЯЩИЕ направления персонажа строками модали
+            let rels = (cur.relations ?? [])
+              .map((r) => {
+                const nr = { ...r }
+                if (nr.a === cid) nr.aToB = undefined
+                if (nr.b === cid) nr.bToA = undefined
+                return nr
+              })
+              .filter((r) => r.aToB || r.bToA)
+            for (const row of rows) {
+              rels = setDir(rels, cid, row.targetId, {
+                type: row.type,
+                note: row.note?.trim() || undefined,
+                pressurePoint: row.pressurePoint?.trim() || undefined,
+              }, () => uid())
+            }
+            return { relations: rels }
+          })}
         />
       )}
 
@@ -1960,7 +2053,10 @@ function CharDivider({ l }: { l: string }) {
   )
 }
 
-function CharModal({ char, isNew, isSerial, episodesCount, isDark, scenes, charSceneIds, allCharacters, onOpenCharacter, onClose, onSave, onDelete, onShowScenes }: {
+/** T-363: строка редактора связей в модале персонажа — исходящее направление «я → X» */
+interface RelRow { targetId: string; type: DevRelationType; note?: string; pressurePoint?: string }
+
+function CharModal({ char, isNew, isSerial, episodesCount, isDark, scenes, charSceneIds, allCharacters, onOpenCharacter, onClose, onSave, onDelete, onShowScenes, relations, onSaveRelations }: {
   char: DevCharacter; isNew: boolean; isSerial?: boolean; episodesCount?: number; isDark: boolean
   scenes: Array<Scene & { _episode?: number }>
   charSceneIds: string[]
@@ -1968,6 +2064,9 @@ function CharModal({ char, isNew, isSerial, episodesCount, isDark, scenes, charS
   onOpenCharacter?: (id: string) => void
   onClose: () => void; onSave: (c: DevCharacter) => void; onDelete?: () => void
   onShowScenes?: () => void
+  /** T-363: граф связей — модаль правит исходящие направления персонажа */
+  relations: DevRelation[]
+  onSaveRelations: (charId: string, rows: RelRow[]) => void
 }) {
   const [name, setName] = useState(char.name)
   const [type, setType] = useState<DevCharacterType>(char.type)
@@ -1994,7 +2093,15 @@ function CharModal({ char, isNew, isSerial, episodesCount, isDark, scenes, charS
   const [arcAct1, setArcAct1] = useState(char.arcAct1 ?? '')
   const [arcAct2, setArcAct2] = useState(char.arcAct2 ?? '')
   const [arcAct3, setArcAct3] = useState(char.arcAct3 ?? '')
-  const [rels, setRels] = useState<DevRelationship[]>(char.relationships ?? [])
+  /* T-363: исходящие направления персонажа из графа — модаль правит только свою сторону.
+   *  Встречные (кто как относится К персонажу) показываются read-only ниже. */
+  const [rels, setRels] = useState<RelRow[]>(() =>
+    relations
+      .filter((r) => (r.a === char.id || r.b === char.id) && dirOf(r, char.id))
+      .map((r) => ({ targetId: otherEnd(r, char.id), ...dirOf(r, char.id)! })),
+  )
+  const incomingRels = relations
+    .filter((r) => (r.a === char.id || r.b === char.id) && dirOf(r, otherEnd(r, char.id)))
   const textPrimary = isDark ? '#e5e7eb' : '#111827'
   const textSecondary = isDark ? '#9ca3af' : '#6b7280'
   const border = isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)'
@@ -2168,19 +2275,20 @@ function CharModal({ char, isNew, isSerial, episodesCount, isDark, scenes, charS
             </CharField>
           </div>
 
-          {/* Отношения с другими персонажами */}
+          {/* Отношения с другими персонажами — правятся только исходящие «я → X»;
+              встречные читаются из графа и редактируются у другого персонажа / на карте */}
           <CharDivider l="ОТНОШЕНИЯ" />
           <div>
             <p className="text-[10px] mb-1.5" style={{ color: textSecondary }}>Клик по чипу — открыть карточку этого персонажа</p>
             {/* Читаемый блок связей: клик по имени → карточка этого персонажа */}
             {rels.some((r) => allCharacters.some((c) => c.id === r.targetId)) && (
               <div className="flex flex-wrap gap-1.5 mb-2.5">
-                {rels.map((r) => {
+                {rels.map((r, ri) => {
                   const target = allCharacters.find((c) => c.id === r.targetId)
                   if (!target) return null
                   return (
                     <button
-                      key={r.id}
+                      key={ri}
                       onClick={() => onOpenCharacter?.(r.targetId)}
                       title={`Открыть карточку: ${target.name}`}
                       className="flex items-center gap-1 px-2 py-1 rounded-full text-[10px] font-medium transition-all hover:brightness-125"
@@ -2194,45 +2302,69 @@ function CharModal({ char, isNew, isSerial, episodesCount, isDark, scenes, charS
                 })}
               </div>
             )}
+            {/* T-363: встречные направления — кто и как относится К персонажу (read-only) */}
+            {incomingRels.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5 mb-2.5" title="Встречные отношения — что думают про этого персонажа. Правятся у другого персонажа или на карте">
+                <span className="text-[9px] uppercase tracking-wide" style={{ color: textSecondary, opacity: 0.6 }}>к нему:</span>
+                {incomingRels.map((r) => {
+                  const src = allCharacters.find((c) => c.id === otherEnd(r, char.id))
+                  const d = dirOf(r, otherEnd(r, char.id))
+                  if (!src || !d) return null
+                  return (
+                    <button
+                      key={r.id}
+                      onClick={() => onOpenCharacter?.(src.id)}
+                      title={`${src.name} → ${REL_TYPES[d.type]} → ${char.name}${d.note ? ` (${d.note})` : ''}`}
+                      className="flex items-center gap-1 px-2 py-1 rounded-full text-[10px] font-medium transition-all hover:brightness-125"
+                      style={{ background: 'rgba(156,163,175,0.08)', color: textSecondary, border: `1px dashed ${border}` }}
+                    >
+                      <span className="font-bold">{src.name}</span>
+                      <span className="opacity-70">→ {REL_TYPES[d.type]}</span>
+                      {d.note && <span className="opacity-60">({d.note})</span>}
+                    </button>
+                  )
+                })}
+              </div>
+            )}
             <div className="space-y-2">
-              {rels.map((r) => (
-                <div key={r.id} className="rounded-lg p-2" style={{ background: fieldBg, border: `1px solid ${border}` }}>
+              {rels.map((r, ri) => (
+                <div key={ri} className="rounded-lg p-2" style={{ background: fieldBg, border: `1px solid ${border}` }}>
                   <div className="flex items-center gap-2">
                     <DevSelect
                       value={r.type}
-                      onChange={(v) => setRels(rels.map((x) => x.id === r.id ? { ...x, type: v as DevRelationType } : x))}
+                      onChange={(v) => setRels(rels.map((x, xi) => xi === ri ? { ...x, type: v as DevRelationType } : x))}
                       isDark={isDark}
                       width={170}
                       options={Object.entries(REL_TYPES).map(([v, l]) => ({ v, l }))}
                     />
                     <DevSelect
                       value={r.targetId}
-                      onChange={(v) => setRels(rels.map((x) => x.id === r.id ? { ...x, targetId: v } : x))}
+                      onChange={(v) => setRels(rels.map((x, xi) => xi === ri ? { ...x, targetId: v } : x))}
                       isDark={isDark}
                       placeholder="Персонаж…"
                       options={allCharacters.filter((c) => c.id !== char.id).map((c) => ({ v: c.id, l: c.name }))}
                     />
-                    <button onClick={() => setRels(rels.filter((x) => x.id !== r.id))} title="Удалить связь"
+                    <button onClick={() => setRels(rels.filter((_, xi) => xi !== ri))} title="Удалить связь"
                       className="p-1.5 rounded-lg transition-all kp-hover-icon" style={{ color: textSecondary }}>
                       <X size={12} />
                     </button>
                   </div>
                   <input
                     value={r.note ?? ''}
-                    onChange={(e) => setRels(rels.map((x) => x.id === r.id ? { ...x, note: e.target.value } : x))}
+                    onChange={(e) => setRels(rels.map((x, xi) => xi === ri ? { ...x, note: e.target.value } : x))}
                     placeholder="Комментарий (например, старший брат)"
                     className="w-full rounded-lg px-3 py-1.5 mt-1.5 text-[12px] outline-none"
                     style={{ background: isDark ? 'rgba(0,0,0,0.2)' : '#fff', border: `1px solid ${border}`, color: textPrimary }} />
                   <input
                     value={r.pressurePoint ?? ''}
-                    onChange={(e) => setRels(rels.map((x) => x.id === r.id ? { ...x, pressurePoint: e.target.value } : x))}
+                    onChange={(e) => setRels(rels.map((x, xi) => xi === ri ? { ...x, pressurePoint: e.target.value } : x))}
                     placeholder="Что связь вытаскивает из персонажа (необязательно)"
                     className="w-full rounded-lg px-3 py-1.5 mt-1 text-[12px] outline-none"
                     style={{ background: 'transparent', border: `1px dashed ${border}`, color: textSecondary }} />
                 </div>
               ))}
               <button
-                onClick={() => setRels([...rels, { id: uid(), type: 'ally', targetId: allCharacters.find((c) => c.id !== char.id)?.id ?? '' }])}
+                onClick={() => setRels([...rels, { type: 'ally', targetId: allCharacters.find((c) => c.id !== char.id)?.id ?? '' }])}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-medium hover:brightness-110 transition-all"
                 style={{ background: 'rgba(249,115,22,0.1)', color: '#fb923c', border: '1px dashed rgba(249,115,22,0.35)' }}
               >
@@ -2287,7 +2419,12 @@ function CharModal({ char, isNew, isSerial, episodesCount, isDark, scenes, charS
             )}
           </div>
           <button
-            onClick={() => { if (!name.trim()) return; onSave({ ...char, name: name.trim(), type, description: desc, arc, arcAct1, arcAct2, arcAct3, episodeTag: ep === '' ? undefined : ep, age, profession, appearance, temperament, prototype, distinctiveDetail, desire, need, wound, stakes, contradiction, fear, secret, conflict, voice, habitUnderPressure, voiceSample, relationships: rels }) }}
+            onClick={() => {
+              if (!name.trim()) return
+              onSave({ ...char, name: name.trim(), type, description: desc, arc, arcAct1, arcAct2, arcAct3, episodeTag: ep === '' ? undefined : ep, age, profession, appearance, temperament, prototype, distinctiveDetail, desire, need, wound, stakes, contradiction, fear, secret, conflict, voice, habitUnderPressure, voiceSample })
+              // T-363: связи сохраняются в граф — исходящие направления персонажа перезаписываются строками
+              onSaveRelations(char.id, rels.filter((r) => r.targetId && r.targetId !== char.id))
+            }}
             className="px-5 py-2 rounded-lg text-xs font-bold"
             style={{ background: '#fb923c', color: '#fff', opacity: name.trim() ? 1 : 0.5 }}
             disabled={!name.trim()}
@@ -4429,6 +4566,325 @@ function StorylinesPanel({ lines, isSerial, episodes, plan, isDark, cardBg, bord
           </div>
         )}
       </div>
+    </div>
+  )
+}
+
+/* ── T-363: «Карта» — граф отношений персонажей.
+ *  Узлы — чипы (drag = переместить, позиции persist в dev.relMapPos);
+ *  хэндл на краю узла — тянуть связь к другому узлу; клик по узлу =
+ *  фокус-режим (гасит чужое), двойной клик — карточка персонажа;
+ *  ребро = чип с метками направлений, клик = редактор, ПКМ = удалить ── */
+const NODE_W = 124
+const NODE_H = 46
+
+function RelationsMap({ characters, relations, positions, onMoveChar, onSetDir, onPatchRel, onDelRel, onEditChar, isDark, textPrimary, textSecondary, cardBg, fieldBg, border }: {
+  characters: DevCharacter[]
+  relations: DevRelation[]
+  positions: Record<string, { x: number; y: number }>
+  onMoveChar: (id: string, p: { x: number; y: number }) => void
+  onSetDir: (from: string, to: string, dir: DevRelationDir | undefined) => void
+  onPatchRel: (id: string, patch: Partial<DevRelation>) => void
+  onDelRel: (id: string) => void
+  onEditChar: (id: string) => void
+  isDark: boolean
+  textPrimary: string
+  textSecondary: string
+  cardBg: string
+  fieldBg: string
+  border: string
+}) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [zoom, setZoom] = useState(1)
+  const [pan, setPan] = useState({ x: 24, y: 24 })
+  const [live, setLive] = useState<Record<string, { x: number; y: number }>>({})
+  const [focusId, setFocusId] = useState<string | null>(null)
+  const [link, setLink] = useState<{ from: string; x: number; y: number } | null>(null)
+  const [editing, setEditing] = useState<{ from: string; to: string; x: number; y: number } | null>(null)
+  const [ctx, setCtx] = useState<{ relId: string; x: number; y: number } | null>(null)
+  const drag = useRef<{ kind: 'node' | 'pan' | 'link'; id?: string; dx: number; dy: number; startX: number; startY: number; moved: boolean; panX: number; panY: number } | null>(null)
+
+  const nameOf = useMemo(() => {
+    const m = new Map(characters.map((c) => [c.id, c.name]))
+    return (id: string) => m.get(id) ?? '…'
+  }, [characters])
+
+  // узлы с валидными id; позиции по умолчанию — круг (при первом показе раскладываем)
+  const nodes = useMemo(() => {
+    const ids = new Set(characters.map((c) => c.id))
+    const list = characters.filter((c) => ids.has(c.id))
+    const n = Math.max(list.length, 1)
+    const r = Math.min(300, 90 + n * 26)
+    const cx = 420
+    const cy = 260
+    return list.map((c, i) => {
+      const a = (i / n) * Math.PI * 2 - Math.PI / 2
+      const def = { x: Math.round(cx + r * Math.cos(a) - NODE_W / 2), y: Math.round(cy + r * Math.sin(a) - NODE_H / 2) }
+      return { c, p: live[c.id] ?? positions[c.id] ?? def }
+    })
+  }, [characters, positions, live])
+  const nodeById = useMemo(() => new Map(nodes.map((x) => [x.c.id, x])), [nodes])
+
+  const toCanvas = (clientX: number, clientY: number) => {
+    const r = ref.current!.getBoundingClientRect()
+    return { x: (clientX - r.left - pan.x) / zoom, y: (clientY - r.top - pan.y) / zoom }
+  }
+
+  // wheel-zoom без React-прокси — onWheel пассивен и preventDefault не даст
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const h = (e: WheelEvent) => {
+      e.preventDefault()
+      setZoom((z) => Math.min(2, Math.max(0.4, z * (e.deltaY > 0 ? 0.9 : 1.1))))
+    }
+    el.addEventListener('wheel', h, { passive: false })
+    return () => el.removeEventListener('wheel', h)
+  }, [])
+
+  const onDown = (e: React.PointerEvent, kind: 'node' | 'pan' | 'link', id?: string) => {
+    if (e.button !== 0) return
+    e.stopPropagation()
+    const cv = toCanvas(e.clientX, e.clientY)
+    const np = id ? nodeById.get(id)?.p : undefined
+    drag.current = {
+      kind, id, moved: false,
+      dx: np ? cv.x - np.x : 0, dy: np ? cv.y - np.y : 0,
+      startX: e.clientX, startY: e.clientY, panX: pan.x, panY: pan.y,
+    }
+    if (kind === 'link' && id) setLink({ from: id, x: cv.x, y: cv.y })
+    ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
+  }
+  const onMove = (e: React.PointerEvent) => {
+    const d = drag.current
+    if (!d) return
+    if (!d.moved && Math.hypot(e.clientX - d.startX, e.clientY - d.startY) > 4) d.moved = true
+    if (!d.moved) return
+    const cv = toCanvas(e.clientX, e.clientY)
+    if (d.kind === 'node' && d.id) setLive((s) => ({ ...s, [d.id!]: { x: cv.x - d.dx, y: cv.y - d.dy } }))
+    else if (d.kind === 'pan') setPan({ x: d.panX + e.clientX - d.startX, y: d.panY + e.clientY - d.startY })
+    else if (d.kind === 'link') setLink((l) => (l ? { ...l, x: cv.x, y: cv.y } : l))
+  }
+  const onUp = (e: React.PointerEvent) => {
+    const d = drag.current
+    drag.current = null
+    if (!d) return
+    if (d.kind === 'node' && d.id) {
+      if (d.moved) {
+        const cv = toCanvas(e.clientX, e.clientY)
+        onMoveChar(d.id, { x: Math.round(cv.x - d.dx), y: Math.round(cv.y - d.dy) })
+        setLive((s) => { const n = { ...s }; delete n[d.id!]; return n })
+      } else {
+        // простой клик = фокус-режим на этом узле
+        setFocusId((f) => (f === d.id ? null : d.id!))
+      }
+    } else if (d.kind === 'link' && link) {
+      const el = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-rel-node]') as HTMLElement | null
+      const to = el?.dataset.relNode
+      if (to && to !== link.from) {
+        onSetDir(link.from, to, { type: 'ally' })
+        // ребро ещё не в пропсах — держим пару, резолвим по pairKey на рендере
+        setEditing({ from: link.from, to, x: e.clientX, y: e.clientY })
+      }
+      setLink(null)
+    }
+  }
+
+  const dimNode = (id: string) =>
+    focusId != null && id !== focusId && !relations.some((r) => (r.a === focusId && r.b === id) || (r.b === focusId && r.a === id))
+  const dimRel = (r: DevRelation) => focusId != null && r.a !== focusId && r.b !== focusId
+
+  const editingRel = editing ? relations.find((r) => pairKey(r.a, r.b) === pairKey(editing.from, editing.to)) : undefined
+
+  return (
+    <div
+      ref={ref}
+      className="relative rounded-xl overflow-hidden select-none"
+      style={{ height: 560, background: isDark ? 'rgba(0,0,0,0.25)' : 'rgba(0,0,0,0.02)', border: `1px solid ${border}`, cursor: link ? 'crosshair' : 'default', touchAction: 'none' }}
+      onPointerDown={(e) => onDown(e, 'pan')}
+      onPointerMove={onMove}
+      onPointerUp={onUp}
+      onPointerCancel={() => { drag.current = null; setLink(null); setLive({}) }}
+    >
+      {/* слой канваса */}
+      <div className="absolute" style={{ left: 0, top: 0, transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`, transformOrigin: '0 0' }}>
+        <svg className="absolute" style={{ left: -2000, top: -2000, width: 5000, height: 4000, pointerEvents: 'none' }}>
+          {relations.map((r) => {
+            const A = nodeById.get(r.a)?.p
+            const B = nodeById.get(r.b)?.p
+            if (!A || !B) return null
+            const x1 = 2000 + A.x + NODE_W / 2
+            const y1 = 2000 + A.y + NODE_H / 2
+            const x2 = 2000 + B.x + NODE_W / 2
+            const y2 = 2000 + B.y + NODE_H / 2
+            return (
+              <line key={r.id} x1={x1} y1={y1} x2={x2} y2={y2}
+                stroke={relColor(r)} strokeWidth={2.5} strokeOpacity={dimRel(r) ? 0.12 : 0.85} />
+            )
+          })}
+          {link && (() => {
+            const A = nodeById.get(link.from)?.p
+            if (!A) return null
+            return (
+              <line x1={2000 + A.x + NODE_W / 2} y1={2000 + A.y + NODE_H / 2} x2={2000 + link.x} y2={2000 + link.y}
+                stroke="#a78bfa" strokeWidth={2} strokeDasharray="6 4" />
+            )
+          })()}
+        </svg>
+        {/* метки рёбер — чипы в середине с направлениями */}
+        {relations.map((r) => {
+          const A = nodeById.get(r.a)?.p
+          const B = nodeById.get(r.b)?.p
+          if (!A || !B) return null
+          const mx = (A.x + B.x) / 2 + NODE_W / 2
+          const my = (A.y + B.y) / 2 + NODE_H / 2
+          const label = (d: DevRelationDir | undefined, back: boolean) =>
+            d ? `${back ? '←' : '→'} ${REL_TYPES[d.type]}` : ''
+          return (
+            <div key={r.id}
+              className="absolute rounded-lg cursor-pointer hover:brightness-125 transition-all"
+              style={{
+                left: mx, top: my, transform: 'translate(-50%,-50%)',
+                background: isDark ? '#1b1b30' : '#fff',
+                border: `1.5px solid ${relColor(r)}`,
+                opacity: dimRel(r) ? 0.15 : 1,
+                padding: '2px 8px', zIndex: 5,
+              }}
+              title={`${nameOf(r.a)} ↔ ${nameOf(r.b)}${r.aToB ? `\n${nameOf(r.a)} → ${REL_TYPES[r.aToB.type]}${r.aToB.note ? ` (${r.aToB.note})` : ''}` : ''}${r.bToA ? `\n${nameOf(r.b)} → ${REL_TYPES[r.bToA.type]}${r.bToA.note ? ` (${r.bToA.note})` : ''}` : ''}\nКлик — править · ПКМ — удалить`}
+              onClick={(e) => { e.stopPropagation(); setEditing({ from: r.a, to: r.b, x: e.clientX, y: e.clientY }) }}
+              onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); setCtx({ relId: r.id, x: e.clientX, y: e.clientY }) }}
+            >
+              {r.aToB && <div className="text-[10px] font-semibold whitespace-nowrap" style={{ color: REL_TYPE_COLORS[r.aToB.type] }}>{label(r.aToB, false)}</div>}
+              {r.bToA && <div className="text-[10px] font-semibold whitespace-nowrap" style={{ color: REL_TYPE_COLORS[r.bToA.type] }}>{label(r.bToA, true)}</div>}
+            </div>
+          )
+        })}
+        {/* узлы */}
+        {nodes.map(({ c, p }) => (
+          <div key={c.id}
+            data-rel-node={c.id}
+            className="absolute rounded-xl cursor-grab active:cursor-grabbing hover:brightness-110 transition-opacity"
+            style={{
+              left: p.x, top: p.y, width: NODE_W, minHeight: NODE_H,
+              background: cardBg, borderLeft: `3px solid ${CHAR_TYPES[c.type].c}`, borderTop: `1px solid ${border}`, borderRight: `1px solid ${border}`, borderBottom: `1px solid ${border}`,
+              opacity: dimNode(c.id) ? 0.15 : 1,
+              outline: focusId === c.id ? '2px solid #a78bfa' : link ? '1px dashed rgba(167,139,250,0.6)' : undefined,
+              padding: '6px 10px', zIndex: 10,
+            }}
+            title={`${c.name} — ${CHAR_TYPES[c.type].l}\nКлик — фокус на связях · двойной клик — карточка · drag — переместить`}
+            onPointerDown={(e) => onDown(e, 'node', c.id)}
+            onDoubleClick={() => onEditChar(c.id)}
+          >
+            <div className="text-[11px] font-bold truncate" style={{ color: textPrimary }}>{c.name}</div>
+            <div className="text-[9px]" style={{ color: textSecondary }}>{CHAR_TYPES[c.type].l}</div>
+            {/* хэндл создания связи */}
+            <div
+              className="absolute rounded-full hover:scale-150 transition-transform"
+              style={{
+                right: -6, top: '50%', marginTop: -5, width: 10, height: 10,
+                background: '#a78bfa', border: `2px solid ${cardBg}`, cursor: 'crosshair', zIndex: 20,
+              }}
+              title="Тянуть связь к другому персонажу"
+              onPointerDown={(e) => onDown(e, 'link', c.id)}
+            />
+          </div>
+        ))}
+      </div>
+      {/* тулбар карты */}
+      <div className="absolute right-2 top-2 flex items-center gap-1.5 rounded-lg px-2 py-1"
+        style={{ background: isDark ? 'rgba(27,27,48,0.9)' : 'rgba(255,255,255,0.9)', border: `1px solid ${border}`, zIndex: 30 }}>
+        <span className="text-[10px]" style={{ color: textSecondary }}>{Math.round(zoom * 100)}%</span>
+        <button onClick={() => { setZoom(1); setPan({ x: 24, y: 24 }) }} title="Сбросить вид"
+          className="rounded kp-hover-icon" style={{ color: textSecondary, padding: 2 }}>
+          <RotateCcw size={12} />
+        </button>
+      </div>
+      <div className="absolute left-2 top-2 text-[10px] rounded-lg px-2 py-1"
+        style={{ color: textSecondary, background: isDark ? 'rgba(27,27,48,0.75)' : 'rgba(255,255,255,0.75)', zIndex: 30 }}>
+        drag — двигать · точка на узле — тянуть связь · клик по узлу — фокус · ПКМ по связи — удалить · колесо — зум
+      </div>
+      {focusId && (
+        <button onClick={() => setFocusId(null)}
+          className="absolute left-2 bottom-2 text-[10px] rounded-lg px-2 py-1 kp-hover"
+          style={{ color: '#a78bfa', background: isDark ? 'rgba(27,27,48,0.9)' : '#fff', border: '1px solid rgba(167,139,250,0.5)', zIndex: 30 }}>
+          фокус: {nameOf(focusId)} — × снять
+        </button>
+      )}
+
+      {/* ПКМ по ребру — удалить */}
+      {ctx && (
+        <>
+          <div className="fixed inset-0 z-[80]" onClick={() => setCtx(null)} onContextMenu={(e) => { e.preventDefault(); setCtx(null) }} />
+          <div className="fixed z-[85] rounded-lg overflow-hidden"
+            style={{ left: ctx.x, top: ctx.y, background: isDark ? '#1b1b30' : '#fff', border: `1px solid ${border}`, boxShadow: '0 8px 24px rgba(0,0,0,0.4)' }}>
+            <button
+              className="flex items-center gap-2 px-3 py-2 text-[12px] kp-hover w-full text-left"
+              style={{ color: '#ef4444' }}
+              onClick={() => { onDelRel(ctx.relId); setCtx(null); setEditing(null) }}>
+              <X size={12} /> Удалить связь
+            </button>
+          </div>
+        </>
+      )}
+
+      {/* редактор ребра */}
+      {editing && editingRel && (
+        <>
+          <div className="fixed inset-0 z-[80]" onClick={() => setEditing(null)} />
+          <div className="fixed z-[85] rounded-xl w-72"
+            style={{
+              left: Math.min(editing.x, window.innerWidth - 300), top: Math.min(editing.y, window.innerHeight - 280),
+              background: isDark ? '#1b1b30' : '#fff', border: `1px solid ${border}`, boxShadow: '0 12px 32px rgba(0,0,0,0.45)', padding: 12,
+            }}>
+            <div className="text-[12px] font-bold mb-2" style={{ color: textPrimary }}>
+              {nameOf(editingRel.a)} ↔ {nameOf(editingRel.b)}
+            </div>
+            {([['aToB', editingRel.a, editingRel.b], ['bToA', editingRel.b, editingRel.a]] as const).map(([key, from, to]) => {
+              const d = editingRel[key]
+              return (
+                <div key={key} className="mb-2">
+                  <div className="text-[10px] mb-1" style={{ color: textSecondary }}>{nameOf(from)} → {nameOf(to)}</div>
+                  <div className="flex items-center gap-1.5">
+                    <DevSelect
+                      value={d?.type ?? ''}
+                      onChange={(v) => onSetDir(from, to, v ? { type: v as DevRelationType, ...(d ?? {}) } : undefined)}
+                      isDark={isDark}
+                      placeholder="— нет —"
+                      options={[{ v: '', l: '— нет —' }, ...Object.entries(REL_TYPES).map(([v, l]) => ({ v, l }))]}
+                    />
+                  </div>
+                  {d && (
+                    <input
+                      value={d.note ?? ''}
+                      onChange={(e) => onSetDir(from, to, { ...d, note: e.target.value })}
+                      placeholder="комментарий (старший брат…)"
+                      className="w-full rounded-md text-[11px] outline-none"
+                      style={{ background: fieldBg, border: `1px solid ${border}`, color: textPrimary, padding: '5px 8px', marginTop: 4 }} />
+                  )}
+                </div>
+              )
+            })}
+            {/* цвет ребра: авто по типу или ручной */}
+            <div className="flex items-center gap-1 flex-wrap" style={{ marginTop: 8 }}>
+              <span className="text-[10px]" style={{ color: textSecondary }}>цвет:</span>
+              <button onClick={() => onPatchRel(editingRel.id, { color: undefined })}
+                className="text-[10px] rounded-full"
+                style={{ color: !editingRel.color ? textPrimary : textSecondary, border: `1px solid ${!editingRel.color ? '#a78bfa' : border}`, padding: '2px 8px' }}
+                title="Цвет по типу связи">авто</button>
+              {[...new Set(Object.values(REL_TYPE_COLORS))].map((c) => (
+                <button key={c} onClick={() => onPatchRel(editingRel.id, { color: c })}
+                  className="w-4 h-4 rounded-full hover:scale-110 transition-transform"
+                  style={{ background: c, outline: editingRel.color === c ? '2px solid #fff' : undefined, outlineOffset: 1 }} />
+              ))}
+            </div>
+            <button onClick={() => { onDelRel(editingRel.id); setEditing(null) }}
+              className="text-[11px] font-semibold rounded-lg mt-3 kp-hover flex items-center gap-1"
+              style={{ color: '#ef4444', border: '1px dashed rgba(239,68,68,0.4)', padding: '5px 10px' }}>
+              <X size={11} /> Удалить связь
+            </button>
+          </div>
+        </>
+      )}
     </div>
   )
 }
