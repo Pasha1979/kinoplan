@@ -1594,6 +1594,7 @@ export default function ScriptPage() {
             scenes={allScenes}
             isSerial={project?.type === 'serial'}
             episodesCount={project?.episodesCount || 8}
+            targetMinutes={targetDuration}
             development={project?.development}
             onSceneClick={(id) => {
               handleSceneClickRouted(id)

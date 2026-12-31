@@ -14,6 +14,8 @@ import { SceneTextEditor } from './SceneDetailModal'
 import { findCharDuplicates, norm, type DupPair } from './charMerge'
 import { mergeImportedNames } from './devImport'
 import { sceneCastNames } from '../../../utils/sceneCastSync'
+import { formatDuration } from '../../../utils/sceneTiming'
+import { SECONDS_PER_BEAT } from '../../../constants/scriptConstants'
 import { findLocDuplicates, type LocDupPair } from './locMerge'
 import { countDialogues } from './devDelete'
 import { remapPlanTags } from './planTags'
@@ -76,6 +78,8 @@ interface DevelopmentViewProps {
   devFocus?: { episode: number | null; seq: number } | null
   /** T-355/P1: ручная синхронизация порядка сцен сценария с планом */
   onPlanOrderSync?: (episode: number | null) => void
+  /** T-360: целевой хронометраж серии/фильма (мин) — Лента минут */
+  targetMinutes?: number
 }
 
 const uid = () => `dev-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`
@@ -111,7 +115,7 @@ function DevSubTab({ active, onClick, icon, label, color, panelBg, border }: {
   )
 }
 
-function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development, onDevelopmentChange, onSceneClick, contentsByEpisode = {}, scriptFormat = 'russian', onSaveSceneHtml, onMergeCharacters, onMergeLocations, onRenameCharacter, onRenameLocation, onDeleteCharacter, onDeleteLocation, onPushPlanScene, onUpdatePlanScene, onLinkPlanScene, onPlanOrderSync, devFocus }: DevelopmentViewProps) {
+function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development, onDevelopmentChange, onSceneClick, contentsByEpisode = {}, scriptFormat = 'russian', onSaveSceneHtml, onMergeCharacters, onMergeLocations, onRenameCharacter, onRenameLocation, onDeleteCharacter, onDeleteLocation, onPushPlanScene, onUpdatePlanScene, onLinkPlanScene, onPlanOrderSync, devFocus, targetMinutes }: DevelopmentViewProps) {
   const [tab, setTab] = useState<'chars' | 'locs' | 'synopsis' | 'episodes' | 'plan'>('chars')
   const [editChar, setEditChar] = useState<DevCharacter | 'new' | null>(null)
   const [selectedEpisode, setSelectedEpisode] = useState<number | null>(null)
@@ -1097,6 +1101,12 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
                         )}
                       </span>
                     </div>
+                    <PlanTimingBar
+                      items={items}
+                      scenes={scenes.filter((s) => s._episode === n)}
+                      targetMinutes={targetMinutes}
+                      border={border}
+                      textSecondary={textSecondary} />
                     <p className="text-xs mb-3" style={{ color: textSecondary }}>
                       Enter — новая сцена · Tab — бит · Enter на пустом бите — обратно к сценам
                     </p>
@@ -1181,6 +1191,12 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
                 Сцены по порядку — как их задумали. «В сценарий» создаёт реальную сцену в тексте.
                 Enter — новая сцена · Tab — бит · Enter на пустом бите — обратно к сценам.
               </p>
+              <PlanTimingBar
+                items={dev.scenePlan ?? []}
+                scenes={scenes}
+                targetMinutes={targetMinutes}
+                border={border}
+                textSecondary={textSecondary} />
               <PlanSceneList
                 plan={dev.scenePlan ?? []}
                 onPlanChange={(p) => {
@@ -2405,6 +2421,86 @@ function planNameHit(tokens: string[], name: string): boolean {
     return tokens.includes(w)
   })
 }
+
+/* T-360: «Лента минут» — хронометраж серии полосой под шапкой.
+ * Две разные метрики, как просил пользователь:
+ *  - «Сценарий» (факт): сцены, уже в сценарии — реальный хронометраж
+ *    (manualDuration ?? duration по модели проекта);
+ *  - «План» (оценка): пункты без сцены — estSec ручной, иначе биты ×
+ *    SECONDS_PER_BEAT (пустой пункт считаем за 1 бит-эквивалент).
+ * Цель — project.episodeDuration (сериал) / totalDuration (фильм);
+ * переполнение цели — оранжевая зона + «+N:NN сверх». */
+const PlanTimingBar = memo(function PlanTimingBar({ items, scenes, targetMinutes, border, textSecondary }: {
+  items: DevPlannedScene[]
+  scenes: Array<Scene & { _episode?: number }>
+  targetMinutes?: number
+  border: string
+  textSecondary: string
+}) {
+  const segs = useMemo(() => {
+    const byId = new Map(scenes.map((s) => [s.id, s]))
+    return items
+      .filter((p) => (p.kind ?? 'scene') === 'scene')
+      .map((p) => {
+        const s = p.sceneId ? byId.get(p.sceneId) : undefined
+        const fact = !!s
+        const sec = s
+          ? (s.manualDuration ?? s.duration ?? 0)
+          : (p.estSec ?? Math.max(1, p.beats?.length ?? 0) * SECONDS_PER_BEAT)
+        return { p, sec, fact }
+      })
+  }, [items, scenes])
+
+  const factSec = segs.reduce((a, x) => a + (x.fact ? x.sec : 0), 0)
+  const estSec = segs.reduce((a, x) => a + (x.fact ? 0 : x.sec), 0)
+  const total = factSec + estSec
+  if (!segs.length) return null
+  const targetSec = (targetMinutes ?? 0) * 60
+  const scale = Math.max(total, targetSec, 1)
+  const over = Math.max(0, total - targetSec)
+
+  return (
+    <div className="mb-3" style={{ paddingTop: 2 }}>
+      <div className="relative flex h-2.5 rounded-full overflow-hidden"
+        style={{ background: `${border}` }}
+        title="Лента минут: сцены в сценарии — реальный хронометраж; пункты в плане — оценка по битам. Черта — цель серии.">
+        {segs.map(({ p, sec, fact }) => (
+          <span key={p.id}
+            style={{
+              width: `${(sec / scale) * 100}%`,
+              background: fact
+                ? 'rgba(52,211,153,0.55)'
+                : 'repeating-linear-gradient(45deg, rgba(129,140,248,0.4) 0 4px, rgba(129,140,248,0.18) 4px 8px)',
+            }}
+            title={`${p.text.slice(0, 60) || 'Пункт плана'} — ${fact ? 'сценарий' : 'план ≈'} ${formatDuration(sec)}`} />
+        ))}
+        {targetSec > 0 && targetSec <= scale && (
+          <span className="absolute top-0 bottom-0 w-0.5"
+            style={{ left: `${(targetSec / scale) * 100}%`, background: '#fbbf24' }}
+            title={`Цель: ${formatDuration(targetSec)}`} />
+        )}
+        {over > 0 && targetSec > 0 && (
+          <span className="absolute top-0 bottom-0"
+            style={{ left: `${(targetSec / scale) * 100}%`, width: `${(over / scale) * 100}%`, background: 'rgba(249,115,22,0.4)' }}
+            title={`Переполнение цели: +${formatDuration(over)}`} />
+        )}
+      </div>
+      <div className="flex items-center gap-2 text-[11px] flex-wrap" style={{ color: textSecondary, paddingTop: 5 }}>
+        <span><b style={{ color: '#34d399', fontWeight: 600 }}>Сценарий</b> {formatDuration(factSec)}</span>
+        <span style={{ opacity: 0.5 }}>·</span>
+        <span><b style={{ color: '#818cf8', fontWeight: 600 }}>в плане ≈</b> {formatDuration(estSec)}</span>
+        <span style={{ opacity: 0.5 }}>·</span>
+        <span>всего ≈ {formatDuration(total)}{targetSec > 0 ? ` из ${formatDuration(targetSec)}` : ''}</span>
+        {over > 0 && targetSec > 0 && (
+          <span className="font-semibold" style={{ color: '#fb923c' }}>+{formatDuration(over)} сверх цели</span>
+        )}
+        {!targetSec && (
+          <span style={{ opacity: 0.55 }}>· цель не задана (в карточке проекта)</span>
+        )}
+      </div>
+    </div>
+  )
+})
 
 function PlanSceneList({ plan, onPlanChange, episode, scenes, isDark, border, textPrimary, textSecondary, fieldBg, cardBg,
   contentsByEpisode, characters = [], locations = [],
