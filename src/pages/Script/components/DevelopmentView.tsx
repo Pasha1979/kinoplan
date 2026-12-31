@@ -1069,13 +1069,13 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
                           </span>
                         )}
                       </span>
-                      <span className="text-xs flex items-center gap-3" style={{ color: textSecondary }}>
+                      <span className="text-[13px] flex items-center gap-3" style={{ color: textSecondary }}>
                         {statusHint && (
-                          <span className="flex items-center gap-1.5 text-[10px] rounded-lg px-2 py-1"
+                          <span className="flex items-center gap-2 text-[12px] rounded-lg px-2.5 py-1.5"
                             style={{ background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.25)' }}>
                             <span>Похоже, серия «{EP_STATUS[statusHint].l.toLowerCase()}»</span>
                             <button onClick={() => setEpDraft(n, { status: statusHint })}
-                              className="font-semibold px-1.5 py-0.5 rounded-full hover:brightness-125"
+                              className="font-semibold px-2.5 py-1 rounded-full hover:brightness-125"
                               style={{ background: 'rgba(245,158,11,0.15)', color: '#f59e0b', border: '1px solid rgba(245,158,11,0.35)' }}>
                               применить
                             </button>
@@ -1083,21 +1083,21 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
                         )}
                         {sc.length} сцен · {inScript} в сценарии · {beatsN} битов
                         <button onClick={() => selectTab('episodes')}
-                          className="text-[10px] font-semibold px-2.5 py-1 rounded-lg kp-hover"
+                          className="text-[12px] font-semibold px-3 py-1.5 rounded-lg kp-hover"
                           style={{ background: 'transparent', color: textSecondary, border: `1px dashed ${border}` }}
                           title="Задел серии: логлайн, синопсис, герой·цель·арка">
                           ← Задел
                         </button>
                         {hasDraft && (
                           <button onClick={() => saveEpisodeMerged(n)}
-                            className="text-[10px] font-bold px-3 py-1 rounded-lg transition-all hover:brightness-110"
+                            className="text-[12px] font-bold px-3.5 py-1.5 rounded-lg transition-all hover:brightness-110"
                             style={{ background: '#fb923c', color: '#fff' }}>
                             Сохранить
                           </button>
                         )}
                       </span>
                     </div>
-                    <p className="text-[11px] mb-3" style={{ color: textSecondary }}>
+                    <p className="text-xs mb-3" style={{ color: textSecondary }}>
                       Enter — новая сцена · Tab — бит · Enter на пустом бите — обратно к сценам
                     </p>
                     </div>
