@@ -1,10 +1,10 @@
-# HANDOFF (автоген) · 2026-12-31 · `main` · 2722a04 Revert "fix(css): глобальный *-сброс глуши
+# HANDOFF (автоген) · 2026-12-31 · `main` · d31cfe7 chore(brain): sync handoff/checkpoint посл
 
 Сделано:
+- d31cfe7 chore(brain): sync handoff/checkpoint после revert
 - 2722a04 Revert "fix(css): глобальный *-сброс глушил все padd
 - 2cc8ed7 fix(css): глобальный *-сброс глушил все padding/marg
 - 2f0eef8 fix(dev): шапка серии в Поэпизоднике — крупнее текст
-- 6cf2d85 fix(script): единое определение «присутствия в сцене
 
 Дальше:
 1. T-361 Линии + матрица
