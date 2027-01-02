@@ -694,21 +694,30 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
                   Без сцен
                 </button>
                 {/* T-363: тумблер вида — карточки или граф отношений */}
-                <div className="flex rounded-lg overflow-hidden" style={{ border: `1px solid ${border}` }}>
-                  {([['grid', LayoutGrid, 'Сетка'], ['map', Link2, 'Карта']] as const).map(([v, I, l]) => (
-                    <button key={v}
-                      onClick={() => setCharsView(v)}
-                      className="flex items-center text-[12px] font-semibold transition-all"
-                      style={{
-                        gap: 5, padding: '6px 12px',
-                        background: charsView === v ? 'rgba(167,139,250,0.15)' : 'transparent',
-                        color: charsView === v ? '#a78bfa' : textSecondary,
-                      }}
-                      title={v === 'grid' ? 'Карточки персонажей' : 'Карта отношений — кто с кем связан'}>
-                      <I size={13} /> {l}
-                    </button>
-                  ))}
-                </div>
+                <button
+                  onClick={() => setCharsView(charsView === 'grid' ? 'map' : 'grid')}
+                  title={charsView === 'grid' ? 'Карта отношений — кто с кем связан' : 'Сетка карточек персонажей'}
+                  className="relative flex items-center rounded-full transition-all"
+                  style={{ background: fieldBg, border: `1px solid ${border}`, padding: 3, width: 88, height: 32 }}
+                >
+                  {/* бегунок */}
+                  <span className="absolute rounded-full transition-all duration-200"
+                    style={{
+                      top: 3, bottom: 3,
+                      left: charsView === 'grid' ? 3 : 'calc(50%)',
+                      width: 'calc(50% - 3px)',
+                      background: 'rgba(167,139,250,0.22)',
+                      border: '1px solid rgba(167,139,250,0.65)',
+                    }} />
+                  <span className="flex-1 flex items-center justify-center relative z-10 transition-colors"
+                    style={{ color: charsView === 'grid' ? '#a78bfa' : textSecondary }}>
+                    <LayoutGrid size={14} />
+                  </span>
+                  <span className="flex-1 flex items-center justify-center relative z-10 transition-colors"
+                    style={{ color: charsView === 'map' ? '#a78bfa' : textSecondary }}>
+                    <Link2 size={14} />
+                  </span>
+                </button>
                 <span style={{ fontSize: 12, color: textSecondary }}>{filteredChars.length} из {dev.characters.length}</span>
               </div>
               {mergeSource?.kind === 'chars' && (
