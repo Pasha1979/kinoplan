@@ -4653,7 +4653,7 @@ function RelationsMap({ characters, relations, positions, onMoveChar, onSetDir, 
       startX: e.clientX, startY: e.clientY, panX: pan.x, panY: pan.y,
     }
     if (kind === 'link' && id) setLink({ from: id, x: cv.x, y: cv.y })
-    ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
+    try { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId) } catch { /* pointer уже неактивен — drag продолжится без захвата */ }
   }
   const onMove = (e: React.PointerEvent) => {
     const d = drag.current
@@ -4679,8 +4679,10 @@ function RelationsMap({ characters, relations, positions, onMoveChar, onSetDir, 
         setFocusId((f) => (f === d.id ? null : d.id!))
       }
     } else if (d.kind === 'link' && link) {
-      const el = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-rel-node]') as HTMLElement | null
-      const to = el?.dataset.relNode
+      // элемент под курсором может быть чипом ребра поверх узла — ищем узел в стеке
+      const to = document.elementsFromPoint(e.clientX, e.clientY)
+        .map((el) => el.closest?.('[data-rel-node]') as HTMLElement | null)
+        .find((el) => el)?.dataset.relNode
       if (to && to !== link.from) {
         onSetDir(link.from, to, { type: 'ally' })
         // ребро ещё не в пропсах — держим пару, резолвим по pairKey на рендере
@@ -4694,6 +4696,24 @@ function RelationsMap({ characters, relations, positions, onMoveChar, onSetDir, 
     focusId != null && id !== focusId && !relations.some((r) => (r.a === focusId && r.b === id) || (r.b === focusId && r.a === id))
   const dimRel = (r: DevRelation) => focusId != null && r.a !== focusId && r.b !== focusId
 
+  // сфокусированный персонаж мог быть удалён — снимаем фокус, иначе вся карта гаснет
+  useEffect(() => {
+    if (focusId && !nodeById.has(focusId)) setFocusId(null)
+  }, [focusId, nodeById])
+
+  // Escape: отмена тянущейся связи → контекст-меню/редактор → фокус (по приоритету)
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      if (link) setLink(null)
+      else if (ctx) setCtx(null)
+      else if (editing) setEditing(null)
+      else if (focusId) setFocusId(null)
+    }
+    window.addEventListener('keydown', h)
+    return () => window.removeEventListener('keydown', h)
+  }, [link, ctx, editing, focusId])
+
   const editingRel = editing ? relations.find((r) => pairKey(r.a, r.b) === pairKey(editing.from, editing.to)) : undefined
 
   return (
@@ -4701,24 +4721,22 @@ function RelationsMap({ characters, relations, positions, onMoveChar, onSetDir, 
       ref={ref}
       className="relative rounded-xl overflow-hidden select-none"
       style={{ height: 560, background: isDark ? 'rgba(0,0,0,0.25)' : 'rgba(0,0,0,0.02)', border: `1px solid ${border}`, cursor: link ? 'crosshair' : 'default', touchAction: 'none' }}
-      onPointerDown={(e) => onDown(e, 'pan')}
+      onPointerDown={(e) => { if (e.target === e.currentTarget) onDown(e, 'pan') }}
       onPointerMove={onMove}
       onPointerUp={onUp}
       onPointerCancel={() => { drag.current = null; setLink(null); setLive({}) }}
     >
       {/* слой канваса */}
       <div className="absolute" style={{ left: 0, top: 0, transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`, transformOrigin: '0 0' }}>
-        <svg className="absolute" style={{ left: -2000, top: -2000, width: 5000, height: 4000, pointerEvents: 'none' }}>
+        {/* SVG-рёбра: overflow visible — узел в любой точке канваса не обрезает линию */}
+        <svg className="absolute" style={{ left: 0, top: 0, width: 1, height: 1, overflow: 'visible', pointerEvents: 'none' }}>
           {relations.map((r) => {
             const A = nodeById.get(r.a)?.p
             const B = nodeById.get(r.b)?.p
             if (!A || !B) return null
-            const x1 = 2000 + A.x + NODE_W / 2
-            const y1 = 2000 + A.y + NODE_H / 2
-            const x2 = 2000 + B.x + NODE_W / 2
-            const y2 = 2000 + B.y + NODE_H / 2
             return (
-              <line key={r.id} x1={x1} y1={y1} x2={x2} y2={y2}
+              <line key={r.id}
+                x1={A.x + NODE_W / 2} y1={A.y + NODE_H / 2} x2={B.x + NODE_W / 2} y2={B.y + NODE_H / 2}
                 stroke={relColor(r)} strokeWidth={2.5} strokeOpacity={dimRel(r) ? 0.12 : 0.85} />
             )
           })}
@@ -4726,7 +4744,7 @@ function RelationsMap({ characters, relations, positions, onMoveChar, onSetDir, 
             const A = nodeById.get(link.from)?.p
             if (!A) return null
             return (
-              <line x1={2000 + A.x + NODE_W / 2} y1={2000 + A.y + NODE_H / 2} x2={2000 + link.x} y2={2000 + link.y}
+              <line x1={A.x + NODE_W / 2} y1={A.y + NODE_H / 2} x2={link.x} y2={link.y}
                 stroke="#a78bfa" strokeWidth={2} strokeDasharray="6 4" />
             )
           })()}
