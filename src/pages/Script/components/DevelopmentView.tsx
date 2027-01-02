@@ -583,7 +583,7 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
     <div className="flex-1 flex overflow-hidden" style={{ background: isDark ? '#0f0f20' : '#f5f5f5' }}>
       {/* ── Основной контент ── */}
       <div className="flex-1 overflow-y-auto p-6">
-        <div className={tab === 'episodes' || tab === 'lines' || (tab === 'plan' && isSerial) ? 'space-y-5' : 'max-w-5xl mx-auto space-y-5'}>
+        <div className={tab === 'episodes' || tab === 'lines' || (tab === 'plan' && isSerial) || (tab === 'chars' && charsView === 'map') ? 'space-y-5' : 'max-w-5xl mx-auto space-y-5'}>
           <h2 className="text-lg font-bold" style={{ color: textPrimary }}>Разработка</h2>
 
           {/* Закладки — язычки картотеки, активная срастается с панелью */}
@@ -600,8 +600,8 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
           <div className="rounded-b-xl rounded-tr-xl p-4 space-y-5"
             style={{ background: panelBg, border: `1px solid ${border}` }}>
 
-          {/* Панель: поиск + сортировка + тип + серия (на карте отношений фильтры не действуют — прячем) */}
-          {isContentTab && !(tab === 'chars' && charsView === 'map') && (
+          {/* Панель: поиск + сортировка + тип + серия */}
+          {isContentTab && (
             <div className="flex items-center gap-2 flex-wrap">
               <div className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5" style={{ background: fieldBg, border: `1px solid ${border}` }}>
                 <Search size={12} style={{ color: textSecondary }} />
@@ -1399,8 +1399,8 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
         </div>
       </div>
 
-      {/* ── Папки — сайдбар как в «Карточках» (на карте отношений не нужен — отдаём место карте) ── */}
-      {isContentTab && !(tab === 'chars' && charsView === 'map') && (
+      {/* ── Папки — сайдбар как в «Карточках» ── */}
+      {isContentTab && (
         <div
           className="shrink-0 border-l overflow-y-auto"
           style={{
@@ -4763,7 +4763,7 @@ function RelationsMap({ characters, relations, positions, onMoveChar, onSetDir, 
       className={`rounded-xl overflow-hidden select-none ${full ? 'fixed inset-0 z-[60] rounded-none' : 'relative'}`}
       style={full
         ? { background: isDark ? '#0d0d1a' : '#f6f6fa', cursor: link ? 'crosshair' : 'default', touchAction: 'none' }
-        : { height: 'calc(100vh - 175px)', minHeight: 480, background: isDark ? 'rgba(0,0,0,0.25)' : 'rgba(0,0,0,0.02)', border: `1px solid ${border}`, cursor: link ? 'crosshair' : 'default', touchAction: 'none' }}
+        : { height: 'calc(100vh - 205px)', minHeight: 480, background: isDark ? 'rgba(0,0,0,0.25)' : 'rgba(0,0,0,0.02)', border: `1px solid ${border}`, cursor: link ? 'crosshair' : 'default', touchAction: 'none' }}
       onPointerDown={(e) => { if (e.target === e.currentTarget) onDown(e, 'pan') }}
       onPointerMove={onMove}
       onPointerUp={onUp}
