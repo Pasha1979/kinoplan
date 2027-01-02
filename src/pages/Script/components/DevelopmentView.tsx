@@ -600,8 +600,8 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
           <div className="rounded-b-xl rounded-tr-xl p-4 space-y-5"
             style={{ background: panelBg, border: `1px solid ${border}` }}>
 
-          {/* Панель: поиск + сортировка + тип + серия */}
-          {isContentTab && (
+          {/* Панель: поиск + сортировка + тип + серия (на карте отношений фильтры не действуют — прячем) */}
+          {isContentTab && !(tab === 'chars' && charsView === 'map') && (
             <div className="flex items-center gap-2 flex-wrap">
               <div className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5" style={{ background: fieldBg, border: `1px solid ${border}` }}>
                 <Search size={12} style={{ color: textSecondary }} />
@@ -1399,8 +1399,8 @@ function DevelopmentView({ isDark, scenes, isSerial, episodesCount, development,
         </div>
       </div>
 
-      {/* ── Папки — сайдбар как в «Карточках» ── */}
-      {isContentTab && (
+      {/* ── Папки — сайдбар как в «Карточках» (на карте отношений не нужен — отдаём место карте) ── */}
+      {isContentTab && !(tab === 'chars' && charsView === 'map') && (
         <div
           className="shrink-0 border-l overflow-y-auto"
           style={{
@@ -4763,7 +4763,7 @@ function RelationsMap({ characters, relations, positions, onMoveChar, onSetDir, 
       className={`rounded-xl overflow-hidden select-none ${full ? 'fixed inset-0 z-[60] rounded-none' : 'relative'}`}
       style={full
         ? { background: isDark ? '#0d0d1a' : '#f6f6fa', cursor: link ? 'crosshair' : 'default', touchAction: 'none' }
-        : { height: 'min(780px, calc(100vh - 210px))', minHeight: 480, background: isDark ? 'rgba(0,0,0,0.25)' : 'rgba(0,0,0,0.02)', border: `1px solid ${border}`, cursor: link ? 'crosshair' : 'default', touchAction: 'none' }}
+        : { height: 'calc(100vh - 175px)', minHeight: 480, background: isDark ? 'rgba(0,0,0,0.25)' : 'rgba(0,0,0,0.02)', border: `1px solid ${border}`, cursor: link ? 'crosshair' : 'default', touchAction: 'none' }}
       onPointerDown={(e) => { if (e.target === e.currentTarget) onDown(e, 'pan') }}
       onPointerMove={onMove}
       onPointerUp={onUp}
