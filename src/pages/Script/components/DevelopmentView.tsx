@@ -2,7 +2,7 @@ import { Fragment, memo, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Users, MapPin, FileText, ListTree, Plus, Trash2, Sparkles, X,
   Search, FolderPlus, Folder, ArrowUpDown, ChevronDown, ChevronUp, Type, GripVertical,
-  List, LayoutGrid, Rows3, Download, Send, Spline, Link2, RotateCcw,
+  List, LayoutGrid, Rows3, Download, Send, Spline, Link2, RotateCcw, Maximize2,
 } from 'lucide-react'
 import type { Scene } from '../../../types/scene'
 import type {
@@ -4630,13 +4630,49 @@ function RelationsMap({ characters, relations, positions, onMoveChar, onSetDir, 
     return { x: (clientX - r.left - pan.x) / zoom, y: (clientY - r.top - pan.y) / zoom }
   }
 
-  // wheel-zoom без React-прокси — onWheel пассивен и preventDefault не даст
+  // актуальные zoom/pan для слушателей вне React (wheel вешается один раз)
+  const viewRef = useRef({ zoom, pan })
+  viewRef.current = { zoom, pan }
+
+  // вписать все узлы в видимую область (с полями)
+  const fitView = () => {
+    const el = ref.current
+    if (!el || nodes.length === 0) return
+    const w = el.clientWidth
+    const h = el.clientHeight
+    const pad = 70
+    const minX = Math.min(...nodes.map((n) => n.p.x)) - pad
+    const maxX = Math.max(...nodes.map((n) => n.p.x)) + NODE_W + pad
+    const minY = Math.min(...nodes.map((n) => n.p.y)) - pad
+    const maxY = Math.max(...nodes.map((n) => n.p.y)) + NODE_H + pad
+    const bw = Math.max(maxX - minX, 1)
+    const bh = Math.max(maxY - minY, 1)
+    const z = Math.min(1.4, Math.max(0.3, Math.min(w / bw, h / bh)))
+    setZoom(z)
+    setPan({ x: (w - bw * z) / 2 - minX * z, y: (h - bh * z) / 2 - minY * z })
+  }
+
+  // авто-вписывание при первом открытии карты (узлы могли не влезать на глаз)
+  const didFit = useRef(false)
+  useEffect(() => {
+    if (!didFit.current && nodes.length > 0) { didFit.current = true; fitView() }
+  }, [nodes.length])
+
+  // wheel-zoom к курсору — onWheel пассивен и preventDefault не даст, вешаем вручную
   useEffect(() => {
     const el = ref.current
     if (!el) return
     const h = (e: WheelEvent) => {
       e.preventDefault()
-      setZoom((z) => Math.min(2, Math.max(0.4, z * (e.deltaY > 0 ? 0.9 : 1.1))))
+      const { zoom: z, pan: p } = viewRef.current
+      const nz = Math.min(2, Math.max(0.35, z * (e.deltaY > 0 ? 0.9 : 1.1)))
+      const r = el.getBoundingClientRect()
+      const mx = e.clientX - r.left
+      const my = e.clientY - r.top
+      const cx = (mx - p.x) / z
+      const cy = (my - p.y) / z
+      setZoom(nz)
+      setPan({ x: mx - cx * nz, y: my - cy * nz })
     }
     el.addEventListener('wheel', h, { passive: false })
     return () => el.removeEventListener('wheel', h)
@@ -4720,7 +4756,7 @@ function RelationsMap({ characters, relations, positions, onMoveChar, onSetDir, 
     <div
       ref={ref}
       className="relative rounded-xl overflow-hidden select-none"
-      style={{ height: 560, background: isDark ? 'rgba(0,0,0,0.25)' : 'rgba(0,0,0,0.02)', border: `1px solid ${border}`, cursor: link ? 'crosshair' : 'default', touchAction: 'none' }}
+      style={{ height: 'min(780px, calc(100vh - 210px))', minHeight: 480, background: isDark ? 'rgba(0,0,0,0.25)' : 'rgba(0,0,0,0.02)', border: `1px solid ${border}`, cursor: link ? 'crosshair' : 'default', touchAction: 'none' }}
       onPointerDown={(e) => { if (e.target === e.currentTarget) onDown(e, 'pan') }}
       onPointerMove={onMove}
       onPointerUp={onUp}
@@ -4812,6 +4848,10 @@ function RelationsMap({ characters, relations, positions, onMoveChar, onSetDir, 
       <div className="absolute right-2 top-2 flex items-center gap-1.5 rounded-lg px-2 py-1"
         style={{ background: isDark ? 'rgba(27,27,48,0.9)' : 'rgba(255,255,255,0.9)', border: `1px solid ${border}`, zIndex: 30 }}>
         <span className="text-[10px]" style={{ color: textSecondary }}>{Math.round(zoom * 100)}%</span>
+        <button onClick={fitView} title="Вписать всех персонажей в экран"
+          className="rounded kp-hover-icon" style={{ color: textSecondary, padding: 2 }}>
+          <Maximize2 size={12} />
+        </button>
         <button onClick={() => { setZoom(1); setPan({ x: 24, y: 24 }) }} title="Сбросить вид"
           className="rounded kp-hover-icon" style={{ color: textSecondary, padding: 2 }}>
           <RotateCcw size={12} />
