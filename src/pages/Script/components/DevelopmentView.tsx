@@ -2,7 +2,7 @@ import { Fragment, memo, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Users, MapPin, FileText, ListTree, Plus, Trash2, Sparkles, X,
   Search, FolderPlus, Folder, ArrowUpDown, ChevronDown, ChevronUp, Type, GripVertical,
-  List, LayoutGrid, Rows3, Download, Send, Spline, Link2, RotateCcw, Maximize2,
+  List, LayoutGrid, Rows3, Download, Send, Spline, Link2, RotateCcw, Maximize2, Expand, Minimize2,
 } from 'lucide-react'
 import type { Scene } from '../../../types/scene'
 import type {
@@ -4602,6 +4602,7 @@ function RelationsMap({ characters, relations, positions, onMoveChar, onSetDir, 
   const [link, setLink] = useState<{ from: string; x: number; y: number } | null>(null)
   const [editing, setEditing] = useState<{ from: string; to: string; x: number; y: number } | null>(null)
   const [ctx, setCtx] = useState<{ relId: string; x: number; y: number } | null>(null)
+  const [full, setFull] = useState(false)
   const drag = useRef<{ kind: 'node' | 'pan' | 'link'; id?: string; dx: number; dy: number; startX: number; startY: number; moved: boolean; panX: number; panY: number } | null>(null)
 
   const nameOf = useMemo(() => {
@@ -4657,6 +4658,9 @@ function RelationsMap({ characters, relations, positions, onMoveChar, onSetDir, 
   useEffect(() => {
     if (!didFit.current && nodes.length > 0) { didFit.current = true; fitView() }
   }, [nodes.length])
+
+  // при входе/выходе из полноэкрана — пересчитать вписывание под новый размер
+  useEffect(() => { fitView() }, [full])
 
   // wheel-zoom к курсору — onWheel пассивен и preventDefault не даст, вешаем вручную
   useEffect(() => {
@@ -4745,18 +4749,21 @@ function RelationsMap({ characters, relations, positions, onMoveChar, onSetDir, 
       else if (ctx) setCtx(null)
       else if (editing) setEditing(null)
       else if (focusId) setFocusId(null)
+      else if (full) setFull(false)
     }
     window.addEventListener('keydown', h)
     return () => window.removeEventListener('keydown', h)
-  }, [link, ctx, editing, focusId])
+  }, [link, ctx, editing, focusId, full])
 
   const editingRel = editing ? relations.find((r) => pairKey(r.a, r.b) === pairKey(editing.from, editing.to)) : undefined
 
   return (
     <div
       ref={ref}
-      className="relative rounded-xl overflow-hidden select-none"
-      style={{ height: 'min(780px, calc(100vh - 210px))', minHeight: 480, background: isDark ? 'rgba(0,0,0,0.25)' : 'rgba(0,0,0,0.02)', border: `1px solid ${border}`, cursor: link ? 'crosshair' : 'default', touchAction: 'none' }}
+      className={`rounded-xl overflow-hidden select-none ${full ? 'fixed inset-0 z-[60] rounded-none' : 'relative'}`}
+      style={full
+        ? { background: isDark ? '#0d0d1a' : '#f6f6fa', cursor: link ? 'crosshair' : 'default', touchAction: 'none' }
+        : { height: 'min(780px, calc(100vh - 210px))', minHeight: 480, background: isDark ? 'rgba(0,0,0,0.25)' : 'rgba(0,0,0,0.02)', border: `1px solid ${border}`, cursor: link ? 'crosshair' : 'default', touchAction: 'none' }}
       onPointerDown={(e) => { if (e.target === e.currentTarget) onDown(e, 'pan') }}
       onPointerMove={onMove}
       onPointerUp={onUp}
@@ -4855,6 +4862,10 @@ function RelationsMap({ characters, relations, positions, onMoveChar, onSetDir, 
         <button onClick={() => { setZoom(1); setPan({ x: 24, y: 24 }) }} title="Сбросить вид"
           className="rounded kp-hover-icon" style={{ color: textSecondary, padding: 2 }}>
           <RotateCcw size={12} />
+        </button>
+        <button onClick={() => setFull((f) => !f)} title={full ? 'Выйти из полноэкрана (Esc)' : 'Карта на весь экран'}
+          className="rounded kp-hover-icon" style={{ color: full ? '#a78bfa' : textSecondary, padding: 2 }}>
+          {full ? <Minimize2 size={12} /> : <Expand size={12} />}
         </button>
       </div>
       <div className="absolute left-2 top-2 text-[10px] rounded-lg px-2 py-1"
